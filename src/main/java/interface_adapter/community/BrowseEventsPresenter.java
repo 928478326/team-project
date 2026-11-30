@@ -41,18 +41,7 @@ public final class BrowseEventsPresenter implements BrowseEventsOutputBoundary {
             final String formattedTime =
                     item.getStartsAt().atZone(displayZone).format(DISPLAY_FORMATTER);
             rows.add(
-                    new CommunityEventsState.EventRow(
-                            item.getEventId(),
-                            item.getCommunityId(),
-                            item.getCommunityName(),
-                            item.getCreatorDisplayName(),
-                            item.getTitle(),
-                            item.getDescription(),
-                            formattedTime,
-                            item.getJoinedCount(),
-                            item.getCapacity(),
-                            item.isJoinedByCurrentUser(),
-                            item.isOpenForJoin()));
+                    new CommunityEventsState.EventRow(item, formattedTime));
         }
         final List<CommunityEventsState.CommunityOption> options = new ArrayList<>();
         for (BrowseEventsOutputData.CommunityOption option : outputData.getCommunities()) {

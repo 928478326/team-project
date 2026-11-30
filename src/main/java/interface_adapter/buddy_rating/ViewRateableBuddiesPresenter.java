@@ -34,16 +34,7 @@ public final class ViewRateableBuddiesPresenter implements ViewRateableBuddiesOu
             final String formattedTime =
                     item.getEventStartsAt().atZone(displayZone).format(DISPLAY_FORMATTER);
             rows.add(
-                    new BuddyRatingState.RateableBuddyRow(
-                            item.getEventId(),
-                            item.getEventTitle(),
-                            formattedTime,
-                            item.getBuddyUserId(),
-                            item.getBuddyDisplayName(),
-                            item.isAlreadyRated(),
-                            item.getExistingScore(),
-                            item.isExistingWouldMeetAgain(),
-                            item.getExistingComment()));
+                    new BuddyRatingState.RateableBuddyRow(item, formattedTime));
         }
         viewModel.present(BuddyRatingViewModel.ROWS_LOADED, state -> {
             state.setItems(rows);

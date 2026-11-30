@@ -22,11 +22,11 @@ public final class EditScheduleInputData {
 
     public EditScheduleInputData(
             String userId, Action action, String courseCode, String lecSection, String tutSection) {
-        this.userId = userId == null ? "" : userId.trim();
+        this.userId = Objects.toString(userId, "").trim();
         this.action = Objects.requireNonNull(action, "action must not be null");
-        this.courseCode = courseCode == null ? "" : courseCode.trim();
-        this.lecSection = lecSection == null ? "" : lecSection.trim();
-        this.tutSection = tutSection == null ? "" : tutSection.trim();
+        this.courseCode = Objects.toString(courseCode, "").trim();
+        this.lecSection = Objects.toString(lecSection, "").trim();
+        this.tutSection = Objects.toString(tutSection, "").trim();
     }
 
     public String getUserId() {

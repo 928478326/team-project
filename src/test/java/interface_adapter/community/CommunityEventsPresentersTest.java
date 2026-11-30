@@ -11,6 +11,7 @@ import java.util.List;
 
 import org.junit.jupiter.api.Test;
 
+import entity.Event;
 import use_case.browse_events.BrowseEventsOutputData;
 import use_case.create_event.CreateEventOutputData;
 import use_case.join_event.JoinEventOutputData;
@@ -28,8 +29,11 @@ class CommunityEventsPresentersTest {
 
     private static BrowseEventsOutputData oneEvent() {
         final BrowseEventsOutputData.EventItem item = new BrowseEventsOutputData.EventItem(
-                "e-1", "study", "Study", "james", "Review", "Bring notes", 4, 4,
-                Instant.parse("2026-12-03T19:00:00Z"), false, true);
+                new Event("e-1", "study", "james", "Review", "Bring notes", 4,
+                        Instant.parse("2026-12-03T19:00:00Z")), "Study", "james",
+                4,
+                false,
+                true);
         return new BrowseEventsOutputData("study", List.of(item),
                 List.of(new BrowseEventsOutputData.CommunityOption("study", "Study")));
     }

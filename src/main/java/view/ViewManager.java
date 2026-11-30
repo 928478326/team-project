@@ -1,12 +1,14 @@
 package view;
 
-import interface_adapter.ViewManagerModel;
 import java.awt.CardLayout;
 import java.beans.PropertyChangeEvent;
 import java.beans.PropertyChangeListener;
 import java.util.Objects;
+
 import javax.swing.JPanel;
 import javax.swing.SwingUtilities;
+
+import interface_adapter.ViewManagerModel;
 
 /**
  * Observes {@link ViewManagerModel} and switches the visible top-level screen inside the root
@@ -27,18 +29,17 @@ public final class ViewManager implements PropertyChangeListener {
 
     @Override
     public void propertyChange(PropertyChangeEvent evt) {
-        if (!ViewManagerModel.STATE_PROPERTY.equals(evt.getPropertyName())) {
-            return;
-        }
-        String targetViewName = (String) evt.getNewValue();
-        if (targetViewName == null || targetViewName.isBlank()) {
-            return;
-        }
-        Runnable switchTask = () -> cardLayout.show(views, targetViewName);
-        if (SwingUtilities.isEventDispatchThread()) {
-            switchTask.run();
-        } else {
-            SwingUtilities.invokeLater(switchTask);
+        if (ViewManagerModel.STATE_PROPERTY.equals(evt.getPropertyName())) {
+            final String targetViewName = (String) evt.getNewValue();
+            if (targetViewName != null && !targetViewName.isBlank()) {
+                final Runnable switchTask = () -> cardLayout.show(views, targetViewName);
+                if (SwingUtilities.isEventDispatchThread()) {
+                    switchTask.run();
+                }
+                else {
+                    SwingUtilities.invokeLater(switchTask);
+                }
+            }
         }
     }
 }

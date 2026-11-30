@@ -1,10 +1,12 @@
 package data_access.gateway;
 
-import entity.BuddyScoreBreakdown;
-import entity.User;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
+
+import entity.BuddyScoreBreakdown;
+import entity.User;
 import use_case.recommend_buddies.LlmRecommendationGateway;
 
 /**
@@ -28,7 +30,7 @@ public final class HttpLlmRecommendationGateway implements LlmRecommendationGate
     }
 
     public HttpLlmRecommendationGateway(String apiKey) {
-        this.apiKey = apiKey == null ? "" : apiKey.trim();
+        this.apiKey = Objects.toString(apiKey, "").trim();
     }
 
     @Override
@@ -40,9 +42,6 @@ public final class HttpLlmRecommendationGateway implements LlmRecommendationGate
         // 2. Build a single batched JSON prompt summarizing currentUser + topCandidates breakdowns.
         // 3. Call Gemini/Cohere REST API via OkHttp with a <= 5s timeout, parse JSON response
         //    into BuddyExplanation(..., aiGenerated = true).
-        if (apiKey.isEmpty() || topCandidates == null || topCandidates.isEmpty()) {
-            return Collections.emptyMap();
-        }
         return Collections.emptyMap();
     }
 }

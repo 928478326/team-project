@@ -16,8 +16,7 @@ public final class BuddyRecommendationContext {
     private final Set<String> candidateEventCommunities;
     private final int sharedEventCount;
     private final BuddyRating latestRatingByCurrentUser;
-    private final Double candidateAverageRating;
-    private final int candidateRatingCount;
+    private final RatingSummary ratings;
 
     /**
      * Constructs an immutable scoring context.
@@ -28,8 +27,8 @@ public final class BuddyRecommendationContext {
      * @param candidateEventCommunities community IDs of events joined by {@code candidateUser}
      * @param sharedEventCount number of events both users participated in (>= 0)
      * @param latestRatingByCurrentUser latest rating from currentUser to candidate (nullable)
-     * @param candidateAverageRating global mean rating received by candidate (nullable if unrated)
-     * @param candidateRatingCount number of ratings received by candidate (>= 0)
+     * @param ratings aggregate ratings received by the candidate
+     * @throws IllegalArgumentException if the shared event count is negative
      */
     public BuddyRecommendationContext(
             User currentUser,
@@ -38,8 +37,7 @@ public final class BuddyRecommendationContext {
             Set<String> candidateEventCommunities,
             int sharedEventCount,
             BuddyRating latestRatingByCurrentUser,
-            Double candidateAverageRating,
-            int candidateRatingCount) {
+            RatingSummary ratings) {
         this.currentUser = Objects.requireNonNull(currentUser, "currentUser must not be null");
         this.candidateUser = Objects.requireNonNull(candidateUser, "candidateUser must not be null");
         this.currentUserEventCommunities = immutableCopy(currentUserEventCommunities);
@@ -47,13 +45,9 @@ public final class BuddyRecommendationContext {
         if (sharedEventCount < 0) {
             throw new IllegalArgumentException("sharedEventCount must be non-negative.");
         }
-        if (candidateRatingCount < 0) {
-            throw new IllegalArgumentException("candidateRatingCount must be non-negative.");
-        }
         this.sharedEventCount = sharedEventCount;
         this.latestRatingByCurrentUser = latestRatingByCurrentUser;
-        this.candidateAverageRating = candidateAverageRating;
-        this.candidateRatingCount = candidateRatingCount;
+        this.ratings = Objects.requireNonNull(ratings, "ratings must not be null");
     }
 
     public User getCurrentUser() {
@@ -81,17 +75,29 @@ public final class BuddyRecommendationContext {
     }
 
     public Double getCandidateAverageRating() {
-        return candidateAverageRating;
+        return ratings.average;
     }
 
     public int getCandidateRatingCount() {
-        return candidateRatingCount;
+        return ratings.count;
     }
 
     private static Set<String> immutableCopy(Set<String> source) {
-        if (source == null || source.isEmpty()) {
-            return Collections.emptySet();
+        return Collections.unmodifiableSet(new LinkedHashSet<>(
+                Objects.requireNonNullElse(source, Collections.emptySet())));
+    }
+
+    /** Average and sample size of the ratings received by a candidate. */
+    public static final class RatingSummary {
+        private final Double average;
+        private final int count;
+
+        public RatingSummary(Double average, int count) {
+            if (count < 0) {
+                throw new IllegalArgumentException("candidateRatingCount must be non-negative.");
+            }
+            this.average = average;
+            this.count = count;
         }
-        return Collections.unmodifiableSet(new LinkedHashSet<>(source));
     }
 }

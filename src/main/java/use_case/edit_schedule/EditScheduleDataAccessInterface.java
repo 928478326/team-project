@@ -1,7 +1,8 @@
 package use_case.edit_schedule;
 
-import entity.CourseEnrollment;
 import java.util.List;
+
+import entity.CourseEnrollment;
 
 /**
  * Narrow Data Access Interface for reading and modifying a user's course schedule (ISP).

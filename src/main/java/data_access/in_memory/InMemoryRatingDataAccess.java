@@ -12,6 +12,7 @@ import entity.User;
 import use_case.rate_buddy.RateBuddyDataAccessInterface;
 import use_case.view_rateable_buddies.ViewRateableBuddiesDataAccessInterface;
 import use_case.view_rateable_buddies.ViewRateableBuddiesOutputData.RateableBuddyItem;
+import use_case.view_rateable_buddies.ViewRateableBuddiesOutputData.SharedMeetup;
 
 /** Reads and writes feedback on shared events in the seeded development store. */
 public final class InMemoryRatingDataAccess
@@ -67,7 +68,8 @@ public final class InMemoryRatingDataAccess
             comment = prior.getComment();
             wouldMeetAgain = prior.isWouldMeetAgain();
         }
-        return new RateableBuddyItem(event.getEventId(), event.getTitle(), event.getStartsAt(), buddy.getUserId(),
-                buddy.getDisplayName(), prior != null, score, wouldMeetAgain, comment);
+        return new RateableBuddyItem(
+                new SharedMeetup(event.getEventId(), event.getTitle(), event.getStartsAt()),
+                buddy.getUserId(), buddy.getDisplayName(), prior != null, score, wouldMeetAgain, comment);
     }
 }

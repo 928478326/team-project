@@ -1,6 +1,7 @@
 package interface_adapter.community;
 
 import java.util.Objects;
+
 import use_case.create_event.CreateEventInputBoundary;
 import use_case.create_event.CreateEventInputData;
 
@@ -34,7 +35,7 @@ public final class CreateEventController {
             String description,
             String capacityText,
             String startsAtLocalText) {
-        CreateEventInputData inputData =
+        final CreateEventInputData inputData =
                 new CreateEventInputData(
                         creatorId, communityId, title, description, capacityText, startsAtLocalText);
         interactor.execute(inputData);

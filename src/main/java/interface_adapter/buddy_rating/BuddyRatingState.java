@@ -3,6 +3,9 @@ package interface_adapter.buddy_rating;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Objects;
+
+import use_case.view_rateable_buddies.ViewRateableBuddiesOutputData.RateableBuddyItem;
 
 /**
  * UI state for the Buddy Rating view.
@@ -20,9 +23,8 @@ public final class BuddyRatingState {
     }
 
     public void setItems(List<RateableBuddyRow> items) {
-        this.items = items == null
-                ? Collections.emptyList()
-                : Collections.unmodifiableList(new ArrayList<>(items));
+        this.items = Collections.unmodifiableList(new ArrayList<>(
+                Objects.requireNonNullElse(items, Collections.emptyList())));
     }
 
     public String getStatusMessage() {
@@ -30,7 +32,7 @@ public final class BuddyRatingState {
     }
 
     public void setStatusMessage(String statusMessage) {
-        this.statusMessage = statusMessage == null ? "" : statusMessage;
+        this.statusMessage = Objects.toString(statusMessage, "");
     }
 
     public String getErrorMessage() {
@@ -38,7 +40,7 @@ public final class BuddyRatingState {
     }
 
     public void setErrorMessage(String errorMessage) {
-        this.errorMessage = errorMessage == null ? "" : errorMessage;
+        this.errorMessage = Objects.toString(errorMessage, "");
     }
 
     /**
@@ -56,25 +58,16 @@ public final class BuddyRatingState {
         private final boolean existingWouldMeetAgain;
         private final String existingComment;
 
-        public RateableBuddyRow(
-                String eventId,
-                String eventTitle,
-                String eventTimeDisplay,
-                String buddyUserId,
-                String buddyDisplayName,
-                boolean alreadyRated,
-                int existingScore,
-                boolean existingWouldMeetAgain,
-                String existingComment) {
-            this.eventId = eventId;
-            this.eventTitle = eventTitle;
+        public RateableBuddyRow(RateableBuddyItem item, String eventTimeDisplay) {
+            this.eventId = item.getEventId();
+            this.eventTitle = item.getEventTitle();
             this.eventTimeDisplay = eventTimeDisplay;
-            this.buddyUserId = buddyUserId;
-            this.buddyDisplayName = buddyDisplayName;
-            this.alreadyRated = alreadyRated;
-            this.existingScore = existingScore;
-            this.existingWouldMeetAgain = existingWouldMeetAgain;
-            this.existingComment = existingComment;
+            this.buddyUserId = item.getBuddyUserId();
+            this.buddyDisplayName = item.getBuddyDisplayName();
+            this.alreadyRated = item.isAlreadyRated();
+            this.existingScore = item.getExistingScore();
+            this.existingWouldMeetAgain = item.isExistingWouldMeetAgain();
+            this.existingComment = item.getExistingComment();
         }
 
         public String getEventId() {

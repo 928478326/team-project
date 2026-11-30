@@ -1,6 +1,7 @@
 package interface_adapter.buddy_rating;
 
 import java.util.Objects;
+
 import use_case.view_rateable_buddies.ViewRateableBuddiesInputBoundary;
 import use_case.view_rateable_buddies.ViewRateableBuddiesInputData;
 
@@ -17,6 +18,10 @@ public final class ViewRateableBuddiesController {
         this.interactor = Objects.requireNonNull(interactor, "interactor must not be null");
     }
 
+    /**
+     * Loads past shared meetups and prior ratings for the signed-in student.
+     * @param userId signed-in student ID
+     */
     public void execute(String userId) {
         interactor.execute(new ViewRateableBuddiesInputData(userId));
     }

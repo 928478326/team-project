@@ -24,4 +24,14 @@ jobs:
         run: xvfb-run -a mvn -B test
 
       - name: Run CSC207 Checkstyle audit (mystyle.xml)
-        run: mvn -B checkstyle:check -Dcheckstyle.failOnViolation=false
+        run: mvn -B checkstyle:check
+
+      - name: Set up JDK 21 for Checkstyle 14
+        uses: actions/setup-java@v4
+        with:
+          java-version: '21'
+          distribution: 'temurin'
+          cache: 'maven'
+
+      - name: Run the course rules with Checkstyle 14
+        run: mvn -B -Dcheckstyle.version=14.0.0 checkstyle:check

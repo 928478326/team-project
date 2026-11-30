@@ -1,12 +1,4 @@
-
 package view;
-
-import interface_adapter.SessionState;
-import interface_adapter.SessionViewModel;
-import interface_adapter.course_match.CourseMatchState;
-import interface_adapter.course_match.CourseMatchViewModel;
-import interface_adapter.course_match.EditScheduleController;
-import interface_adapter.course_match.MatchCourseBuddiesController;
 
 import java.awt.BorderLayout;
 import java.awt.Dimension;
@@ -29,329 +21,341 @@ import javax.swing.ListSelectionModel;
 import javax.swing.SwingUtilities;
 import javax.swing.table.DefaultTableModel;
 
+import interface_adapter.SessionState;
+import interface_adapter.SessionViewModel;
+import interface_adapter.course_match.CourseMatchState;
+import interface_adapter.course_match.CourseMatchViewModel;
+import interface_adapter.course_match.EditScheduleController;
+import interface_adapter.course_match.MatchCourseBuddiesController;
+
 /**
  * Swing view for managing course schedules and finding study buddies.
  */
 public final class CourseMatchView extends JPanel
-    implements PropertyChangeListener {
+        implements PropertyChangeListener {
+    private static final int GAP = 8;
+    private static final int SECTION_GAP = 12;
+    private static final int PADDING = 16;
+    private static final int TABLE_WIDTH = 800;
+    private static final int SCHEDULE_HEIGHT = 120;
+    private static final int MATCHES_HEIGHT = 160;
+    private static final int OVERLAP_WIDTH = 350;
 
-  private final CourseMatchViewModel viewModel;
-  private final SessionViewModel sessionViewModel;
+    private final CourseMatchViewModel viewModel;
+    private final SessionViewModel sessionViewModel;
 
-  private EditScheduleController editScheduleController;
-  private MatchCourseBuddiesController matchCourseBuddiesController;
+    private EditScheduleController editScheduleController;
+    private MatchCourseBuddiesController matchCourseBuddiesController;
 
-  private final JLabel statusLabel = new JLabel(" ");
+    private final JLabel statusLabel = new JLabel(" ");
 
-  private final JTextField courseCodeField = new JTextField(10);
-  private final JTextField lecField = new JTextField(8);
-  private final JTextField tutField = new JTextField(8);
+    private final JTextField courseCodeField = new JTextField(10);
+    private final JTextField lecField = new JTextField(GAP);
+    private final JTextField tutField = new JTextField(GAP);
 
-  private final JButton addButton = new JButton("Add / Update");
-  private final JButton removeButton = new JButton("Remove Selected");
-  private final JButton matchButton = new JButton("Find Matches");
+    private final JButton addButton = new JButton("Add / Update");
+    private final JButton removeButton = new JButton("Remove Selected");
+    private final JButton matchButton = new JButton("Find Matches");
 
-  private final JComboBox<String> filterBox =
-      new JComboBox<>(new String[]{
-          "ALL", "SAME_LEC", "SAME_TUT"
-      });
+    private final JComboBox<String> filterBox =
+            new JComboBox<>(new String[]{
+                "ALL", "SAME_LEC", "SAME_TUT",
+            });
 
-  private final DefaultTableModel scheduleModel =
-      createReadOnlyModel(
-          "Course Code", "Title", "LEC", "TUT");
+    private final DefaultTableModel scheduleModel =
+            createReadOnlyModel(
+                    "Course Code", "Title", "LEC", "TUT");
 
-  private final DefaultTableModel matchModel =
-      createReadOnlyModel(
-          "Buddy", "Score", "Shared Courses", "Contact");
+    private final DefaultTableModel matchModel =
+            createReadOnlyModel(
+                    "Buddy", "Score", "Shared Courses", "Contact");
 
-  private final JTable scheduleTable = new JTable(scheduleModel);
-  private final JTable matchTable = new JTable(matchModel);
+    private final JTable scheduleTable = new JTable(scheduleModel);
+    private final JTable matchTable = new JTable(matchModel);
 
-  private String activeUserId = "";
+    private String activeUserId = "";
 
-  public CourseMatchView(
-      CourseMatchViewModel viewModel,
-      SessionViewModel sessionViewModel) {
+    public CourseMatchView(
+            CourseMatchViewModel viewModel,
+            SessionViewModel sessionViewModel) {
 
-    this.viewModel = Objects.requireNonNull(viewModel);
-    this.sessionViewModel =
-        Objects.requireNonNull(sessionViewModel);
+        this.viewModel = Objects.requireNonNull(viewModel);
+        this.sessionViewModel =
+                Objects.requireNonNull(sessionViewModel);
 
-    setLayout(new BorderLayout(12, 12));
-    setBorder(BorderFactory.createEmptyBorder(
-        16, 16, 16, 16));
+        setLayout(new BorderLayout(SECTION_GAP, SECTION_GAP));
+        setBorder(BorderFactory.createEmptyBorder(
+                PADDING, PADDING, PADDING, PADDING));
 
-    JPanel content = new JPanel(
-        new GridLayout(2, 1, 0, 12));
+        final JPanel content = new JPanel(
+                new GridLayout(2, 1, 0, SECTION_GAP));
 
-    content.add(createSchedulePanel());
-    content.add(createMatchPanel());
+        content.add(createSchedulePanel());
+        content.add(createMatchPanel());
 
-    add(content, BorderLayout.CENTER);
-    add(statusLabel, BorderLayout.SOUTH);
+        add(content, BorderLayout.CENTER);
+        add(statusLabel, BorderLayout.SOUTH);
 
-    registerListeners();
+        registerListeners();
 
-    this.viewModel.addPropertyChangeListener(this);
-    this.sessionViewModel.addPropertyChangeListener(this);
-  }
-
-  private JPanel createSchedulePanel() {
-    JPanel panel = new JPanel(new BorderLayout(8, 8));
-
-    panel.setBorder(BorderFactory.createTitledBorder(
-        "My Course Schedule"));
-
-    scheduleTable.setSelectionMode(
-        ListSelectionModel.SINGLE_SELECTION);
-
-    scheduleTable.setPreferredScrollableViewportSize(
-        new Dimension(800, 120));
-
-    panel.add(new JScrollPane(scheduleTable),
-        BorderLayout.CENTER);
-
-    JPanel controls = new JPanel(
-        new FlowLayout(FlowLayout.LEFT));
-
-    controls.add(new JLabel("Course Code:"));
-    controls.add(courseCodeField);
-
-    controls.add(new JLabel("LEC:"));
-    controls.add(lecField);
-
-    controls.add(new JLabel("TUT:"));
-    controls.add(tutField);
-
-    controls.add(addButton);
-    controls.add(removeButton);
-
-    panel.add(controls, BorderLayout.SOUTH);
-
-    return panel;
-  }
-
-  private JPanel createMatchPanel() {
-    JPanel panel = new JPanel(new BorderLayout(8, 8));
-
-    panel.setBorder(BorderFactory.createTitledBorder(
-        "Find Course Buddies"));
-
-    JPanel controls = new JPanel(
-        new FlowLayout(FlowLayout.LEFT));
-
-    controls.add(new JLabel("Filter:"));
-    controls.add(filterBox);
-    controls.add(matchButton);
-
-    panel.add(controls, BorderLayout.NORTH);
-
-    matchTable.setPreferredScrollableViewportSize(
-        new Dimension(800, 160));
-
-    matchTable.getColumnModel()
-        .getColumn(2).setPreferredWidth(350);
-
-    panel.add(new JScrollPane(matchTable),
-        BorderLayout.CENTER);
-
-    return panel;
-  }
-
-  private void registerListeners() {
-    addButton.addActionListener(e -> addCourse());
-
-    removeButton.addActionListener(e -> removeCourse());
-
-    matchButton.addActionListener(e -> findMatches());
-
-    filterBox.addActionListener(e -> findMatches());
-  }
-
-  private void addCourse() {
-    syncSession();
-
-    if (activeUserId.isBlank()
-        || editScheduleController == null) {
-      return;
+        this.viewModel.addPropertyChangeListener(this);
+        this.sessionViewModel.addPropertyChangeListener(this);
     }
 
-    editScheduleController.addCourse(
-        activeUserId,
-        courseCodeField.getText(),
-        lecField.getText(),
-        tutField.getText());
+    private JPanel createSchedulePanel() {
+        final JPanel panel = new JPanel(new BorderLayout(GAP, GAP));
 
-    if (viewModel.getState().getErrorMessage().isBlank()) {
-      invalidateMatches();
-    }
-  }
+        panel.setBorder(BorderFactory.createTitledBorder(
+                "My Course Schedule"));
 
-  private void removeCourse() {
-    syncSession();
+        scheduleTable.setSelectionMode(
+                ListSelectionModel.SINGLE_SELECTION);
 
-    if (activeUserId.isBlank()
-        || editScheduleController == null) {
-      return;
-    }
+        scheduleTable.setPreferredScrollableViewportSize(
+                new Dimension(TABLE_WIDTH, SCHEDULE_HEIGHT));
 
-    int selectedRow = scheduleTable.getSelectedRow();
+        panel.add(new JScrollPane(scheduleTable),
+                BorderLayout.CENTER);
 
-    if (selectedRow == -1) {
-      statusLabel.setText("Select a course to remove.");
-      return;
-    }
+        final JPanel controls = new JPanel(
+                new FlowLayout(FlowLayout.LEFT));
 
-    int modelRow =
-        scheduleTable.convertRowIndexToModel(selectedRow);
+        controls.add(new JLabel("Course Code:"));
+        controls.add(courseCodeField);
 
-    String courseCode =
-        (String) scheduleModel.getValueAt(modelRow, 0);
+        controls.add(new JLabel("LEC:"));
+        controls.add(lecField);
 
-    editScheduleController.removeCourse(
-        activeUserId, courseCode);
+        controls.add(new JLabel("TUT:"));
+        controls.add(tutField);
 
-    if (viewModel.getState().getErrorMessage().isBlank()) {
-      invalidateMatches();
-    }
-  }
+        controls.add(addButton);
+        controls.add(removeButton);
 
-  private void findMatches() {
-    syncSession();
+        panel.add(controls, BorderLayout.SOUTH);
 
-    if (activeUserId.isBlank()
-        || matchCourseBuddiesController == null) {
-      return;
+        return panel;
     }
 
-    String filterMode =
-        (String) filterBox.getSelectedItem();
+    private JPanel createMatchPanel() {
+        final JPanel panel = new JPanel(new BorderLayout(GAP, GAP));
 
-    matchCourseBuddiesController.execute(
-        activeUserId, filterMode);
-  }
+        panel.setBorder(BorderFactory.createTitledBorder(
+                "Find Course Buddies"));
 
-  public String getViewName() {
-    return viewModel.getViewName();
-  }
+        final JPanel controls = new JPanel(
+                new FlowLayout(FlowLayout.LEFT));
 
-  public void setEditScheduleController(
-      EditScheduleController controller) {
-    this.editScheduleController = controller;
-  }
+        controls.add(new JLabel("Filter:"));
+        controls.add(filterBox);
+        controls.add(matchButton);
 
-  public void setMatchCourseBuddiesController(
-      MatchCourseBuddiesController controller) {
-    this.matchCourseBuddiesController = controller;
-  }
+        panel.add(controls, BorderLayout.NORTH);
 
-  /**
-   * Reloads the current user's schedule when
-   * the Course Match tab becomes active.
-   */
-  public void refreshData() {
-    syncSession();
+        matchTable.setPreferredScrollableViewportSize(
+                new Dimension(TABLE_WIDTH, MATCHES_HEIGHT));
 
-    if (!activeUserId.isBlank()
-        && editScheduleController != null) {
+        matchTable.getColumnModel()
+                .getColumn(2).setPreferredWidth(OVERLAP_WIDTH);
 
-      invalidateMatches();
+        panel.add(new JScrollPane(matchTable),
+                BorderLayout.CENTER);
 
-      editScheduleController.loadSchedule(activeUserId);
+        return panel;
     }
-  }
 
-  private void invalidateMatches() {
-    viewModel.getState().setMatches(List.of());
-    matchModel.setRowCount(0);
-  }
+    private void registerListeners() {
+        addButton.addActionListener(event -> addCourse());
 
-  private void syncSession() {
-    SessionState session = sessionViewModel.getState();
+        removeButton.addActionListener(event -> removeCourse());
 
-    String currentUserId = session.isLoggedIn()
-        ? session.getUserId()
-        : "";
+        matchButton.addActionListener(event -> findMatches());
 
-    if (!currentUserId.equals(activeUserId)) {
-      activeUserId = currentUserId;
-
-      viewModel.setState(new CourseMatchState());
-
-      courseCodeField.setText("");
-      lecField.setText("");
-      tutField.setText("");
-
-      renderState();
+        filterBox.addActionListener(event -> findMatches());
     }
-  }
 
-  @Override
-  public void propertyChange(PropertyChangeEvent event) {
-    Runnable updateTask = () -> {
-      if (event.getSource() == sessionViewModel) {
+    private void addCourse() {
         syncSession();
-      } else if (event.getSource() == viewModel) {
-        renderState();
-      }
-    };
 
-    if (SwingUtilities.isEventDispatchThread()) {
-      updateTask.run();
-    } else {
-      SwingUtilities.invokeLater(updateTask);
-    }
-  }
+        if (!activeUserId.isBlank() && editScheduleController != null) {
+            editScheduleController.addCourse(
+                    activeUserId,
+                    courseCodeField.getText(),
+                    lecField.getText(),
+                    tutField.getText());
 
-  private void renderState() {
-    CourseMatchState state = viewModel.getState();
-
-    scheduleModel.setRowCount(0);
-    matchModel.setRowCount(0);
-
-    if (activeUserId.isBlank()) {
-      statusLabel.setText("Signed out.");
-      return;
+            if (viewModel.getState().getErrorMessage().isBlank()) {
+                invalidateMatches();
+            }
+        }
     }
 
-    for (CourseMatchState.EnrollmentRow row
-        : state.getEnrollments()) {
+    private void removeCourse() {
+        syncSession();
 
-      scheduleModel.addRow(new Object[]{
-          row.getCourseCode(),
-          row.getCourseTitle(),
-          row.getLecSection(),
-          row.getTutSection()
-      });
+        if (!activeUserId.isBlank() && editScheduleController != null) {
+            final int selectedRow = scheduleTable.getSelectedRow();
+
+            if (selectedRow == -1) {
+                statusLabel.setText("Select a course to remove.");
+            }
+            else {
+                final int modelRow =
+                        scheduleTable.convertRowIndexToModel(selectedRow);
+
+                final String courseCode =
+                        (String) scheduleModel.getValueAt(modelRow, 0);
+
+                editScheduleController.removeCourse(
+                        activeUserId, courseCode);
+
+                if (viewModel.getState().getErrorMessage().isBlank()) {
+                    invalidateMatches();
+                }
+            }
+        }
     }
 
-    for (CourseMatchState.MatchRow row
-        : state.getMatches()) {
+    private void findMatches() {
+        syncSession();
 
-      matchModel.addRow(new Object[]{
-          row.getDisplayName(),
-          row.getMatchScore(),
-          String.join(", ", row.getOverlapSummaries()),
-          row.getContactInfo()
-      });
+        if (!activeUserId.isBlank() && matchCourseBuddiesController != null) {
+            final String filterMode =
+                    (String) filterBox.getSelectedItem();
+
+            matchCourseBuddiesController.execute(
+                    activeUserId, filterMode);
+        }
     }
 
-    if (!state.getErrorMessage().isBlank()) {
-      statusLabel.setText(
-          "Error: " + state.getErrorMessage());
-    } else {
-      statusLabel.setText(state.getStatusMessage());
+    public String getViewName() {
+        return viewModel.getViewName();
     }
-  }
 
-  private static DefaultTableModel createReadOnlyModel(
-      String... columns) {
+    public void setEditScheduleController(
+            EditScheduleController controller) {
+        this.editScheduleController = controller;
+    }
 
-    return new DefaultTableModel(columns, 0) {
-      @Override
-      public boolean isCellEditable(int row, int column) {
-        return false;
-      }
-    };
-  }
+    public void setMatchCourseBuddiesController(
+            MatchCourseBuddiesController controller) {
+        this.matchCourseBuddiesController = controller;
+    }
+
+    /**
+      * Reloads the current user's schedule when
+      * the Course Match tab becomes active.
+      */
+    public void refreshData() {
+        syncSession();
+
+        if (!activeUserId.isBlank()
+                && editScheduleController != null) {
+
+            invalidateMatches();
+
+            editScheduleController.loadSchedule(activeUserId);
+        }
+    }
+
+    private void invalidateMatches() {
+        viewModel.getState().setMatches(List.of());
+        matchModel.setRowCount(0);
+    }
+
+    private void syncSession() {
+        final SessionState session = sessionViewModel.getState();
+
+        final String currentUserId;
+        if (session.isLoggedIn()) {
+            currentUserId = session.getUserId();
+        }
+        else {
+            currentUserId = "";
+        }
+
+        if (!currentUserId.equals(activeUserId)) {
+            activeUserId = currentUserId;
+
+            viewModel.setState(new CourseMatchState());
+
+            courseCodeField.setText("");
+            lecField.setText("");
+            tutField.setText("");
+
+            renderState();
+        }
+    }
+
+    @Override
+    public void propertyChange(PropertyChangeEvent event) {
+        final Runnable updateTask = () -> {
+            if (event.getSource() == sessionViewModel) {
+                syncSession();
+            }
+            else if (event.getSource() == viewModel) {
+                renderState();
+            }
+        };
+
+        if (SwingUtilities.isEventDispatchThread()) {
+            updateTask.run();
+        }
+        else {
+            SwingUtilities.invokeLater(updateTask);
+        }
+    }
+
+    private void renderState() {
+        final CourseMatchState state = viewModel.getState();
+
+        scheduleModel.setRowCount(0);
+        matchModel.setRowCount(0);
+
+        if (activeUserId.isBlank()) {
+            statusLabel.setText("Signed out.");
+        }
+        else {
+            for (CourseMatchState.EnrollmentRow row
+                    : state.getEnrollments()) {
+
+                scheduleModel.addRow(new Object[]{
+                        row.getCourseCode(),
+                        row.getCourseTitle(),
+                        row.getLecSection(),
+                        row.getTutSection(),
+                });
+            }
+
+            for (CourseMatchState.MatchRow row
+                    : state.getMatches()) {
+
+                matchModel.addRow(new Object[]{
+                        row.getDisplayName(),
+                        row.getMatchScore(),
+                        String.join(", ", row.getOverlapSummaries()),
+                        row.getContactInfo(),
+                });
+            }
+
+            if (!state.getErrorMessage().isBlank()) {
+                statusLabel.setText(
+                        "Error: " + state.getErrorMessage());
+            }
+            else {
+                statusLabel.setText(state.getStatusMessage());
+            }
+        }
+    }
+
+    private static DefaultTableModel createReadOnlyModel(
+            String... columns) {
+
+        return new DefaultTableModel(columns, 0) {
+            @Override
+            public boolean isCellEditable(int row, int column) {
+                return false;
+            }
+        };
+    }
 }

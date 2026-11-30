@@ -1,5 +1,7 @@
 package interface_adapter;
 
+import java.util.Objects;
+
 /**
  * Immutable session state held by {@link SessionViewModel}.
  * Observed by the main shell and feature views so logout and profile-name changes
@@ -14,9 +16,9 @@ public final class SessionState {
 
     private SessionState(boolean loggedIn, String userId, String username, String displayName) {
         this.loggedIn = loggedIn;
-        this.userId = userId == null ? "" : userId;
-        this.username = username == null ? "" : username;
-        this.displayName = displayName == null ? "" : displayName;
+        this.userId = Objects.toString(userId, "");
+        this.username = Objects.toString(username, "");
+        this.displayName = Objects.toString(displayName, "");
     }
 
     /**

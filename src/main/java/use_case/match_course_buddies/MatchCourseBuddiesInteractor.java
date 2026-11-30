@@ -1,10 +1,4 @@
-
 package use_case.match_course_buddies;
-
-import entity.CourseEnrollment;
-import entity.CourseMatchScore;
-import entity.CourseMatchStrategy;
-import entity.User;
 
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -14,6 +8,11 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+
+import entity.CourseEnrollment;
+import entity.CourseMatchScore;
+import entity.CourseMatchStrategy;
+import entity.User;
 
 /**
  * Interactor for finding study buddies based on
@@ -39,33 +38,34 @@ public final class MatchCourseBuddiesInteractor
     @Override
     public void execute(MatchCourseBuddiesInputData inputData) {
 
-        String userId = inputData.getUserId();
-        String filterMode = inputData.getFilterMode();
+        final String userId = inputData.getUserId();
+        final String filterMode = inputData.getFilterMode();
 
         // Validate input.
         if (userId.isBlank()) {
             outputBoundary.prepareFailView(
                 "User ID must not be blank.");
-            return;
         }
 
-        if (!isValidFilter(filterMode)) {
+        else if (!isValidFilter(filterMode)) {
             outputBoundary.prepareFailView(
                 "Invalid match filter.");
-            return;
         }
 
-        try {
-            findMatches(userId, filterMode);
-        } catch (UnsupportedOperationException | IllegalStateException exception) {
-            outputBoundary.prepareFailView(
-                "Course matching storage is unavailable. Please try again.");
+        else {
+            try {
+                findMatches(userId, filterMode);
+            }
+            catch (UnsupportedOperationException | IllegalStateException exception) {
+                outputBoundary.prepareFailView(
+                    "Course matching storage is unavailable. Please try again.");
+            }
         }
     }
 
     private void findMatches(String userId, String filterMode) {
         // Load the current user's schedule.
-        List<CourseEnrollment> myEnrollments =
+        final List<CourseEnrollment> myEnrollments =
             dataAccess.findEnrollmentsByUser(userId);
 
         if (myEnrollments.isEmpty()) {
@@ -74,22 +74,26 @@ public final class MatchCourseBuddiesInteractor
                     filterMode,
                     List.of(),
                     "Add courses to your schedule first."));
-            return;
         }
+        else {
+            presentMatches(userId, filterMode, myEnrollments);
+        }
+    }
 
+    private void presentMatches(String userId, String filterMode, List<CourseEnrollment> myEnrollments) {
         // Collect course codes.
-        Set<String> courseCodes = new HashSet<>();
+        final Set<String> courseCodes = new HashSet<>();
 
         for (CourseEnrollment enrollment : myEnrollments) {
             courseCodes.add(enrollment.getCourseCode());
         }
 
         // Find enrollments sharing those course codes.
-        List<CourseEnrollment> allEnrollments =
+        final List<CourseEnrollment> allEnrollments =
             dataAccess.findEnrollmentsByCourseCodes(courseCodes);
 
         // Group candidate enrollments and exclude the current user.
-        Map<String, List<CourseEnrollment>> candidateEnrollments =
+        final Map<String, List<CourseEnrollment>> candidateEnrollments =
             new HashMap<>();
 
         for (CourseEnrollment enrollment : allEnrollments) {
@@ -106,16 +110,16 @@ public final class MatchCourseBuddiesInteractor
         }
 
         // Retrieve candidate users.
-        Map<String, User> candidates =
+        final Map<String, User> candidates =
             dataAccess.findUsersByIds(
                 candidateEnrollments.keySet());
 
         // Evaluate and filter matches.
-        List<CourseMatchScore> scores = new ArrayList<>();
+        final List<CourseMatchScore> scores = new ArrayList<>();
 
         for (User candidate : candidates.values()) {
 
-            CourseMatchScore score = scoringStrategy.evaluate(
+            final CourseMatchScore score = scoringStrategy.evaluate(
                 myEnrollments,
                 candidate,
                 candidateEnrollments.get(candidate.getUserId()));
@@ -135,16 +139,20 @@ public final class MatchCourseBuddiesInteractor
                     score -> score.getCandidate().getUserId()));
 
         // Convert domain results into output data.
-        List<MatchCourseBuddiesOutputData.MatchItem> matches =
+        final List<MatchCourseBuddiesOutputData.MatchItem> matches =
             new ArrayList<>();
 
         for (CourseMatchScore score : scores) {
             matches.add(toMatchItem(score));
         }
 
-        String message = matches.isEmpty()
-            ? "No matching buddies found."
-            : matches.size() + " matching buddies found.";
+        final String message;
+        if (matches.isEmpty()) {
+            message = "No matching buddies found.";
+        }
+        else {
+            message = matches.size() + " matching buddies found.";
+        }
 
         outputBoundary.prepareSuccessView(
             new MatchCourseBuddiesOutputData(
@@ -161,30 +169,31 @@ public final class MatchCourseBuddiesInteractor
 
     private boolean matchesFilter(
         CourseMatchScore score, String filterMode) {
-
+        final boolean matches;
         switch (filterMode) {
             case MatchCourseBuddiesInputData.FILTER_SAME_LEC:
-                return score.hasSameLec();
-
+                matches = score.hasSameLec();
+                break;
             case MatchCourseBuddiesInputData.FILTER_SAME_TUT:
-                return score.hasSameTut();
-
+                matches = score.hasSameTut();
+                break;
             default:
-                return true;
+                matches = true;
         }
+        return matches;
     }
 
     private MatchCourseBuddiesOutputData.MatchItem toMatchItem(
         CourseMatchScore score) {
 
-        User candidate = score.getCandidate();
+        final User candidate = score.getCandidate();
 
-        List<String> summaries = new ArrayList<>();
+        final List<String> summaries = new ArrayList<>();
 
         for (CourseMatchScore.MatchedCourse course
             : score.getMatchedCourses()) {
 
-            StringBuilder summary =
+            final StringBuilder summary =
                 new StringBuilder(course.getCourseCode());
 
             if (course.isSameLec()) {

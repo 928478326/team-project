@@ -1,9 +1,11 @@
 package use_case.recommend_buddies;
 
-import entity.BuddyScoreBreakdown;
-import entity.User;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
+
+import entity.BuddyScoreBreakdown;
+import entity.User;
 
 /**
  * External gateway abstraction for generating natural-language match reasons and icebreakers
@@ -34,8 +36,8 @@ public interface LlmRecommendationGateway {
         private final boolean aiGenerated;
 
         public BuddyExplanation(String reason, String icebreaker, boolean aiGenerated) {
-            this.reason = reason == null ? "" : reason;
-            this.icebreaker = icebreaker == null ? "" : icebreaker;
+            this.reason = Objects.toString(reason, "");
+            this.icebreaker = Objects.toString(icebreaker, "");
             this.aiGenerated = aiGenerated;
         }
 

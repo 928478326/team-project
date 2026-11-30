@@ -77,15 +77,8 @@ public final class BrowseEventsInteractor implements BrowseEventsInputBoundary {
             final String creatorName =
                     creatorNames.computeIfAbsent(event.getCreatorId(), this::creatorDisplayName);
             items.add(new BrowseEventsOutputData.EventItem(
-                    event.getEventId(),
-                    event.getCommunityId(),
-                    communityNames.getOrDefault(event.getCommunityId(), event.getCommunityId()),
-                    creatorName,
-                    event.getTitle(),
-                    event.getDescription(),
-                    event.getCapacity(),
+                    event, communityNames.getOrDefault(event.getCommunityId(), event.getCommunityId()), creatorName,
                     dataAccess.countParticipants(event.getEventId()),
-                    event.getStartsAt(),
                     !currentUserId.isEmpty() && dataAccess.hasUserJoined(currentUserId, event.getEventId()),
                     event.isOpenAt(now)));
         }

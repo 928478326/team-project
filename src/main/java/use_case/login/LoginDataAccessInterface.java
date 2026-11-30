@@ -1,7 +1,8 @@
 package use_case.login;
 
-import entity.User;
 import java.util.Optional;
+
+import entity.User;
 
 /**
  * Narrow Data Access Interface for the Login use case (ISP).

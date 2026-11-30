@@ -6,6 +6,8 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
 
+import entity.Event;
+
 /**
  * Immutable output data for browsing community events.
  * Contains pure DTOs with no {@code entity} types exposed across the outer boundary.
@@ -87,27 +89,17 @@ public final class BrowseEventsOutputData {
         private final boolean joinedByCurrentUser;
         private final boolean openForJoin;
 
-        public EventItem(
-                String eventId,
-                String communityId,
-                String communityName,
-                String creatorDisplayName,
-                String title,
-                String description,
-                int capacity,
-                int joinedCount,
-                Instant startsAt,
-                boolean joinedByCurrentUser,
-                boolean openForJoin) {
-            this.eventId = eventId;
-            this.communityId = communityId;
+        public EventItem(Event event, String communityName, String creatorDisplayName, int joinedCount,
+                boolean joinedByCurrentUser, boolean openForJoin) {
+            this.eventId = event.getEventId();
+            this.communityId = event.getCommunityId();
             this.communityName = communityName;
             this.creatorDisplayName = creatorDisplayName;
-            this.title = title;
-            this.description = description;
-            this.capacity = capacity;
+            this.title = event.getTitle();
+            this.description = event.getDescription();
+            this.capacity = event.getCapacity();
             this.joinedCount = joinedCount;
-            this.startsAt = startsAt;
+            this.startsAt = event.getStartsAt();
             this.joinedByCurrentUser = joinedByCurrentUser;
             this.openForJoin = openForJoin;
         }

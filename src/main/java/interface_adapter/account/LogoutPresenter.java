@@ -1,9 +1,10 @@
 package interface_adapter.account;
 
+import java.util.Objects;
+
 import interface_adapter.SessionState;
 import interface_adapter.SessionViewModel;
 import interface_adapter.ViewManagerModel;
-import java.util.Objects;
 import use_case.logout.LogoutOutputBoundary;
 import use_case.logout.LogoutOutputData;
 
@@ -37,12 +38,13 @@ public final class LogoutPresenter implements LogoutOutputBoundary {
         sessionViewModel.setState(SessionState.loggedOut());
         sessionViewModel.firePropertyChanged();
 
-        AccountState state = accountViewModel.getState();
+        final AccountState state = accountViewModel.getState();
         state.setErrorMessage("");
-        state.setStatusMessage(
-                outputData.getLoggedOutUsername().isBlank()
-                        ? "Logged out."
-                        : "Logged out from " + outputData.getLoggedOutUsername() + ".");
+        String message = "Logged out.";
+        if (!outputData.getLoggedOutUsername().isBlank()) {
+            message = "Logged out from " + outputData.getLoggedOutUsername() + ".";
+        }
+        state.setStatusMessage(message);
         accountViewModel.firePropertyChanged();
 
         viewManagerModel.setState(ViewManagerModel.ACCOUNT_VIEW);

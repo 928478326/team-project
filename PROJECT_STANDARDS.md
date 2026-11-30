@@ -157,9 +157,9 @@ src/
 - **仓库已接入配置**：
   - 根目录 [`mystyle.xml`](./mystyle.xml)：CSC207 课程标准 Checkstyle 规则集（与 Track A 已使用的规则完全一致）。
   - [`pom.xml`](./pom.xml)：已集成 `maven-checkstyle-plugin`（Checkstyle `10.17.0`），不绑定 `validate` 阶段，确保日常 `mvn test` / `mvn compile` 不会被样式警告阻塞。
-  - [`.github/workflows/ci.yml`](./.github/workflows/ci.yml)：`main` 分支每次 Push 及**所有目标分支的 PR（含 Stacked PR）**均自动运行单元测试与非阻塞式 Checkstyle 扫描，自动沉淀 PR 质量检查记录。
+  - [`.github/workflows/ci.yml`](./.github/workflows/ci.yml)：`main` 分支每次 Push 及**所有目标分支的 PR（含 Stacked PR）**均运行单元测试，并使用 10.17.0 和 14.0.0 两个版本对 `src/main/java`、`src/test/java` 执行课程规则。任一版本发现违规，CI 即失败。
 - **本地与 IDE 使用方式**：
-  - **全量扫描**：`mvn checkstyle:check`（若仅查看报告不返回非零退出码，可加 `"-Dcheckstyle.failOnViolation=false"`；PowerShell 下 `-D` 参数需加双引号）。
+  - **全量扫描**：`mvn checkstyle:check`（Java 11、Checkstyle 10.17.0）；使用 JDK 21 运行 `mvn "-Dcheckstyle.version=14.0.0" checkstyle:check` 复核课程版本。
   - **按负责模块定向扫描**（推荐提 PR 前自检）：`mvn checkstyle:check "-Dcheckstyle.includes=use_case/your_module/**,interface_adapter/your_module/**"`。
   - **IntelliJ IDEA 实时提示**：安装 `CheckStyle-IDEA` 插件 -> `Settings -> Tools -> Checkstyle` -> Checkstyle version 选 `10.17.0`（或兼容的 `10.x`–`14.x`）-> 点击 `+` 添加仓库根目录下的 `mystyle.xml` 并勾选启用。
 - **编码与提交红线**：

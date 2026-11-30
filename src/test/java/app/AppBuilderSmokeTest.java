@@ -5,7 +5,9 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 
 import java.awt.GraphicsEnvironment;
 import java.time.Clock;
+
 import javax.swing.JFrame;
+
 import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.Test;
 
@@ -21,8 +23,8 @@ class AppBuilderSmokeTest {
                 GraphicsEnvironment.isHeadless(),
                 "Skipping JFrame assembly check in headless environment.");
 
-        DataAccessBundle bundle = new InMemoryDataAccessBundle();
-        JFrame frame =
+        final DataAccessBundle bundle = new InMemoryDataAccessBundle();
+        final JFrame frame =
                 new AppBuilder(bundle, Clock.systemUTC(), AppBuilder.TORONTO_ZONE)
                         .addAccountAndShellViews()
                         .addCommunityAndCalendarViews()
@@ -36,7 +38,7 @@ class AppBuilderSmokeTest {
                         .build();
 
         assertNotNull(frame);
-        assertEquals("CampusBuddy — UofT Student Buddy Finder", frame.getTitle());
+        assertEquals("CampusBuddy " + "\u2014" + " UofT Student Buddy Finder", frame.getTitle());
         frame.dispose();
     }
 }

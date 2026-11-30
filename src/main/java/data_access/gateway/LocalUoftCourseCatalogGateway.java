@@ -2,6 +2,7 @@ package data_access.gateway;
 
 import java.util.Map;
 import java.util.Optional;
+
 import use_case.edit_schedule.CourseCatalogGateway;
 
 /**
@@ -27,11 +28,6 @@ public final class LocalUoftCourseCatalogGateway implements CourseCatalogGateway
 
     @Override
     public Optional<String> findCourseTitle(String normalizedCourseCode) {
-        // TODO [Track C]: Expand UofT St. George course catalog or optionally decorate with a
-        // remote timetable lookup fallback.
-        if (normalizedCourseCode == null) {
-            return Optional.empty();
-        }
-        return Optional.ofNullable(CATALOG.get(normalizedCourseCode));
+        return Optional.ofNullable(normalizedCourseCode).map(CATALOG::get);
     }
 }

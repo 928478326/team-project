@@ -2,19 +2,10 @@ package view;
 
 import java.awt.BorderLayout;
 import java.awt.Color;
-import java.awt.Component;
-import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.awt.Font;
-import java.awt.GridBagConstraints;
-import java.awt.GridBagLayout;
-import java.awt.Insets;
 import java.beans.PropertyChangeEvent;
 import java.beans.PropertyChangeListener;
-import java.time.LocalDate;
-import java.time.LocalTime;
-import java.time.ZoneId;
-import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -27,12 +18,9 @@ import javax.swing.JComboBox;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
-import javax.swing.JSpinner;
 import javax.swing.JTable;
 import javax.swing.JTextArea;
-import javax.swing.JTextField;
 import javax.swing.ListSelectionModel;
-import javax.swing.SpinnerNumberModel;
 import javax.swing.SwingUtilities;
 import javax.swing.table.DefaultTableModel;
 
@@ -66,18 +54,13 @@ public final class CommunityEventsView extends JPanel implements PropertyChangeL
     private static final int[] COLUMN_WIDTHS = {130, 80, 220, 90, 55, 70};
     private static final int GAP = 8;
     private static final int OUTER_MARGIN = 12;
-    private static final int FORM_WIDTH = 290;
+
     private static final int TEXT_COLUMNS = 16;
-    private static final int DESCRIPTION_ROWS = 3;
+
     private static final int DETAILS_ROWS = 6;
-    private static final int DEFAULT_CAPACITY = 4;
-    private static final int MIN_CAPACITY = 1;
-    private static final int MAX_CAPACITY = 100;
-    private static final int DEFAULT_START_HOUR = 19;
+
     private static final Color SUCCESS_COLOR = new Color(0, 120, 0);
     private static final Color ERROR_COLOR = new Color(180, 0, 0);
-    private static final ZoneId TORONTO = ZoneId.of("America/Toronto");
-    private static final DateTimeFormatter START_FORMAT = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm");
 
     private final CommunityEventsViewModel viewModel;
     private final SessionViewModel sessionViewModel;
@@ -97,15 +80,7 @@ public final class CommunityEventsView extends JPanel implements PropertyChangeL
     private final JTextArea detailsArea = new JTextArea(DETAILS_ROWS, TEXT_COLUMNS);
     private final JButton joinButton = new JButton(JOIN_TEXT);
 
-    private final DefaultComboBoxModel<CommunityOption> createCommunityModel = new DefaultComboBoxModel<>();
-    private final JComboBox<CommunityOption> createCommunityCombo = new JComboBox<>(createCommunityModel);
-    private final JTextField titleField = new JTextField(TEXT_COLUMNS);
-    private final JTextArea descriptionArea = new JTextArea(DESCRIPTION_ROWS, TEXT_COLUMNS);
-    private final JSpinner capacitySpinner =
-            new JSpinner(new SpinnerNumberModel(DEFAULT_CAPACITY, MIN_CAPACITY, MAX_CAPACITY, 1));
-    private final JTextField startsAtField = new JTextField(TEXT_COLUMNS);
-    private final JButton publishButton = new JButton("Publish event");
-
+    private final CommunityEventForm createForm = new CommunityEventForm();
     private final JLabel feedbackLabel = new JLabel(BLANK_LABEL);
 
     private List<EventRow> rows = Collections.emptyList();
@@ -128,12 +103,12 @@ public final class CommunityEventsView extends JPanel implements PropertyChangeL
         setBorder(BorderFactory.createEmptyBorder(OUTER_MARGIN, OUTER_MARGIN, OUTER_MARGIN, OUTER_MARGIN));
         add(buildFilterBar(), BorderLayout.NORTH);
         add(buildListPanel(), BorderLayout.CENTER);
-        add(buildCreateForm(), BorderLayout.EAST);
+        add(createForm.build(this::publishEvent), BorderLayout.EAST);
         feedbackLabel.setFont(feedbackLabel.getFont().deriveFont(Font.BOLD));
         add(feedbackLabel, BorderLayout.SOUTH);
 
         filterModel.addElement(allCommunitiesOption());
-        resetCreateForm();
+        createForm.reset();
         showSelectedEvent();
     }
 
@@ -212,58 +187,10 @@ public final class CommunityEventsView extends JPanel implements PropertyChangeL
         return panel;
     }
 
-    private JPanel buildCreateForm() {
-        final JPanel form = new JPanel(new GridBagLayout());
-        form.setBorder(BorderFactory.createTitledBorder("Publish an event"));
-        form.setPreferredSize(new Dimension(FORM_WIDTH, 0));
-        final GridBagConstraints gbc = new GridBagConstraints();
-        gbc.insets = new Insets(2, GAP / 2, 2, GAP / 2);
-        gbc.anchor = GridBagConstraints.WEST;
-        gbc.fill = GridBagConstraints.HORIZONTAL;
-        gbc.weightx = 1;
-        gbc.gridx = 0;
-        gbc.gridy = 0;
-
-        descriptionArea.setLineWrap(true);
-        descriptionArea.setWrapStyleWord(true);
-        startsAtField.setToolTipText("Toronto time, for example 2026-12-03 14:00");
-
-        addFormRow(form, gbc, "Community", createCommunityCombo);
-        addFormRow(form, gbc, "Title", titleField);
-        addFormRow(form, gbc, "Description (optional)", new JScrollPane(descriptionArea));
-        addFormRow(form, gbc, "Max people (" + MIN_CAPACITY + "-" + MAX_CAPACITY + ")", capacitySpinner);
-        addFormRow(form, gbc, "Starts at (yyyy-MM-dd HH:mm, Toronto)", startsAtField);
-
-        gbc.fill = GridBagConstraints.NONE;
-        gbc.anchor = GridBagConstraints.EAST;
-        gbc.insets = new Insets(GAP, GAP / 2, 2, GAP / 2);
-        form.add(publishButton, gbc);
-        gbc.gridy++;
-        gbc.weighty = 1;
-        form.add(new JLabel(BLANK_LABEL), gbc);
-
-        publishButton.addActionListener(event -> publishEvent());
-        return form;
-    }
-
-    private static void addFormRow(JPanel form, GridBagConstraints gbc, String label, Component field) {
-        form.add(new JLabel(label), gbc);
-        gbc.gridy++;
-        form.add(field, gbc);
-        gbc.gridy++;
-    }
-
     private void publishEvent() {
         final SessionState session = sessionViewModel.getState();
-        final CommunityOption community = (CommunityOption) createCommunityCombo.getSelectedItem();
         if (createEventController != null && session.isLoggedIn()) {
-            createEventController.execute(
-                    session.getUserId(),
-                    communityIdOf(community),
-                    titleField.getText(),
-                    descriptionArea.getText(),
-                    String.valueOf(capacitySpinner.getValue()),
-                    startsAtField.getText());
+            createForm.publish(createEventController, session.getUserId());
             refreshData();
         }
     }
@@ -310,7 +237,7 @@ public final class CommunityEventsView extends JPanel implements PropertyChangeL
             showFeedback(state.getStatusMessage(), false);
         }
         if (state.isClearCreateForm()) {
-            resetCreateForm();
+            createForm.reset();
         }
     }
 
@@ -361,16 +288,12 @@ public final class CommunityEventsView extends JPanel implements PropertyChangeL
         updatingFilter = true;
         if (!sameCommunities(communities)) {
             knownCommunities = new ArrayList<>(communities);
-            final Object createSelection = createCommunityCombo.getSelectedItem();
+            createForm.setCommunities(communities);
             filterModel.removeAllElements();
             filterModel.addElement(allCommunitiesOption());
-            createCommunityModel.removeAllElements();
             for (CommunityOption option : communities) {
                 filterModel.addElement(option);
-                createCommunityModel.addElement(option);
             }
-            selectById(createCommunityCombo, createCommunityModel,
-                    communityIdOf((CommunityOption) createSelection));
         }
         selectById(filterCombo, filterModel, selectedId);
         updatingFilter = false;
@@ -471,14 +394,6 @@ public final class CommunityEventsView extends JPanel implements PropertyChangeL
         return communityId;
     }
 
-    private static String communityIdOf(CommunityOption option) {
-        String communityId = "";
-        if (option != null) {
-            communityId = option.getCommunityId();
-        }
-        return communityId;
-    }
-
     private void showFeedback(String message, boolean error) {
         if (error) {
             feedbackLabel.setForeground(ERROR_COLOR);
@@ -494,14 +409,6 @@ public final class CommunityEventsView extends JPanel implements PropertyChangeL
         }
     }
 
-    private void resetCreateForm() {
-        titleField.setText("");
-        descriptionArea.setText("");
-        capacitySpinner.setValue(DEFAULT_CAPACITY);
-        startsAtField.setText(LocalDate.now(TORONTO).plusDays(1).atTime(LocalTime.of(DEFAULT_START_HOUR, 0))
-                .format(START_FORMAT));
-    }
-
     private void clearForLogout() {
         rows = Collections.emptyList();
         tableModel.setRowCount(0);
@@ -510,7 +417,7 @@ public final class CommunityEventsView extends JPanel implements PropertyChangeL
         updatingFilter = false;
         listHintLabel.setText(BLANK_LABEL);
         showFeedback("", false);
-        resetCreateForm();
+        createForm.reset();
         showSelectedEvent();
     }
 

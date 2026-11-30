@@ -1,8 +1,9 @@
 package use_case.join_event;
 
-import entity.Event;
 import java.time.Instant;
 import java.util.Optional;
+
+import entity.Event;
 
 /**
  * Narrow Data Access Interface for joining an event atomically (ISP).

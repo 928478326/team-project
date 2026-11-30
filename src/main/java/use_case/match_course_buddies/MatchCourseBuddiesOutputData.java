@@ -3,6 +3,7 @@ package use_case.match_course_buddies;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Objects;
 
 /**
  * Immutable output data for study-buddy course matches.
@@ -16,10 +17,9 @@ public final class MatchCourseBuddiesOutputData {
     public MatchCourseBuddiesOutputData(
             String filterMode, List<MatchItem> matches, String infoMessage) {
         this.filterMode = filterMode;
-        this.matches = matches == null
-                ? Collections.emptyList()
-                : Collections.unmodifiableList(new ArrayList<>(matches));
-        this.infoMessage = infoMessage == null ? "" : infoMessage;
+        this.matches = Collections.unmodifiableList(new ArrayList<>(
+                Objects.requireNonNullElse(matches, Collections.emptyList())));
+        this.infoMessage = Objects.toString(infoMessage, "");
     }
 
     public String getFilterMode() {
@@ -56,11 +56,10 @@ public final class MatchCourseBuddiesOutputData {
             this.userId = userId;
             this.displayName = displayName;
             this.weekendStyleLabel = weekendStyleLabel;
-            this.contactInfo = contactInfo == null ? "" : contactInfo;
+            this.contactInfo = Objects.toString(contactInfo, "");
             this.matchScore = matchScore;
-            this.overlapSummaries = overlapSummaries == null
-                    ? Collections.emptyList()
-                    : Collections.unmodifiableList(new ArrayList<>(overlapSummaries));
+            this.overlapSummaries = Collections.unmodifiableList(new ArrayList<>(
+                    Objects.requireNonNullElse(overlapSummaries, Collections.emptyList())));
         }
 
         public String getUserId() {

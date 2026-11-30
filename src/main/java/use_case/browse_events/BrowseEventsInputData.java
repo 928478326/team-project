@@ -1,5 +1,7 @@
 package use_case.browse_events;
 
+import java.util.Objects;
+
 /**
  * Immutable input data for browsing community events.
  */
@@ -12,10 +14,13 @@ public final class BrowseEventsInputData {
     private final String communityId;
 
     public BrowseEventsInputData(String currentUserId, String communityId) {
-        this.currentUserId = currentUserId == null ? "" : currentUserId.trim();
-        this.communityId = (communityId == null || communityId.isBlank())
-                ? ALL_COMMUNITIES
-                : communityId.trim();
+        this.currentUserId = Objects.toString(currentUserId, "").trim();
+        if (communityId == null || communityId.isBlank()) {
+            this.communityId = ALL_COMMUNITIES;
+        }
+        else {
+            this.communityId = communityId.trim();
+        }
     }
 
     public String getCurrentUserId() {

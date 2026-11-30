@@ -1,5 +1,7 @@
 package interface_adapter.account;
 
+import java.util.Objects;
+
 /**
  * Mutable UI state for the Account (Login / Signup) screen.
  *
@@ -17,7 +19,7 @@ public final class AccountState {
     }
 
     public void setLoginUsername(String loginUsername) {
-        this.loginUsername = loginUsername == null ? "" : loginUsername;
+        this.loginUsername = Objects.toString(loginUsername, "");
     }
 
     public String getSignupUsername() {
@@ -25,7 +27,7 @@ public final class AccountState {
     }
 
     public void setSignupUsername(String signupUsername) {
-        this.signupUsername = signupUsername == null ? "" : signupUsername;
+        this.signupUsername = Objects.toString(signupUsername, "");
     }
 
     public String getStatusMessage() {
@@ -33,7 +35,7 @@ public final class AccountState {
     }
 
     public void setStatusMessage(String statusMessage) {
-        this.statusMessage = statusMessage == null ? "" : statusMessage;
+        this.statusMessage = Objects.toString(statusMessage, "");
     }
 
     public String getErrorMessage() {
@@ -41,6 +43,6 @@ public final class AccountState {
     }
 
     public void setErrorMessage(String errorMessage) {
-        this.errorMessage = errorMessage == null ? "" : errorMessage;
+        this.errorMessage = Objects.toString(errorMessage, "");
     }
 }

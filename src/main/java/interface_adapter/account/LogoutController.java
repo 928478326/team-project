@@ -1,6 +1,7 @@
 package interface_adapter.account;
 
 import java.util.Objects;
+
 import use_case.logout.LogoutInputBoundary;
 import use_case.logout.LogoutInputData;
 

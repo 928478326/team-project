@@ -4,9 +4,11 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Objects;
 import java.util.Set;
 
 import use_case.edit_profile.EditProfileOutputData;
+import use_case.recommend_buddies.RecommendBuddiesOutputData.BuddyRecommendationItem;
 
 /**
  * UI state for the Profile &amp; 3+4 Buddy Recommendation view.
@@ -50,7 +52,7 @@ public final class RecommendationState {
     }
 
     public void setDisplayName(String displayName) {
-        this.displayName = displayName == null ? "" : displayName;
+        this.displayName = Objects.toString(displayName, "");
     }
 
     public String getBio() {
@@ -58,7 +60,7 @@ public final class RecommendationState {
     }
 
     public void setBio(String bio) {
-        this.bio = bio == null ? "" : bio;
+        this.bio = Objects.toString(bio, "");
     }
 
     public String getContactInfo() {
@@ -66,7 +68,7 @@ public final class RecommendationState {
     }
 
     public void setContactInfo(String contactInfo) {
-        this.contactInfo = contactInfo == null ? "" : contactInfo;
+        this.contactInfo = Objects.toString(contactInfo, "");
     }
 
     void setPrivateStatus(String ownerUtorid, boolean recorded, boolean shared, boolean verified) {
@@ -100,11 +102,17 @@ public final class RecommendationState {
         return weekendStyleCode;
     }
 
+    /**
+     * Selects a preset or free-text weekend preference for the editor.
+     * @param weekendStyleCode saved preference, or blank to use the default preset
+     */
     public void setWeekendStyleCode(String weekendStyleCode) {
-        this.weekendStyleCode =
-                (weekendStyleCode == null || weekendStyleCode.isBlank())
-                        ? "INDOOR_CHILL"
-                        : weekendStyleCode;
+        if (weekendStyleCode == null || weekendStyleCode.isBlank()) {
+            this.weekendStyleCode = "INDOOR_CHILL";
+        }
+        else {
+            this.weekendStyleCode = weekendStyleCode;
+        }
     }
 
     public Set<String> getInterestedCommunityIds() {
@@ -112,9 +120,8 @@ public final class RecommendationState {
     }
 
     public void setInterestedCommunityIds(Set<String> interestedCommunityIds) {
-        this.interestedCommunityIds = interestedCommunityIds == null
-                ? Collections.emptySet()
-                : Collections.unmodifiableSet(new LinkedHashSet<>(interestedCommunityIds));
+        this.interestedCommunityIds = Collections.unmodifiableSet(new LinkedHashSet<>(
+                Objects.requireNonNullElse(interestedCommunityIds, Collections.emptySet())));
     }
 
     public List<RecommendationCard> getRecommendations() {
@@ -122,9 +129,8 @@ public final class RecommendationState {
     }
 
     public void setRecommendations(List<RecommendationCard> recommendations) {
-        this.recommendations = recommendations == null
-                ? Collections.emptyList()
-                : Collections.unmodifiableList(new ArrayList<>(recommendations));
+        this.recommendations = Collections.unmodifiableList(new ArrayList<>(
+                Objects.requireNonNullElse(recommendations, Collections.emptyList())));
     }
 
     public List<SuggestedEventRow> getSuggestedEvents() {
@@ -132,9 +138,8 @@ public final class RecommendationState {
     }
 
     public void setSuggestedEvents(List<SuggestedEventRow> suggestedEvents) {
-        this.suggestedEvents = suggestedEvents == null
-                ? Collections.emptyList()
-                : Collections.unmodifiableList(new ArrayList<>(suggestedEvents));
+        this.suggestedEvents = Collections.unmodifiableList(new ArrayList<>(
+                Objects.requireNonNullElse(suggestedEvents, Collections.emptyList())));
     }
 
     public boolean isAiGenerated() {
@@ -150,7 +155,7 @@ public final class RecommendationState {
     }
 
     public void setStatusMessage(String statusMessage) {
-        this.statusMessage = statusMessage == null ? "" : statusMessage;
+        this.statusMessage = Objects.toString(statusMessage, "");
     }
 
     public String getErrorMessage() {
@@ -158,7 +163,7 @@ public final class RecommendationState {
     }
 
     public void setErrorMessage(String errorMessage) {
-        this.errorMessage = errorMessage == null ? "" : errorMessage;
+        this.errorMessage = Objects.toString(errorMessage, "");
     }
 
     /**
@@ -179,33 +184,19 @@ public final class RecommendationState {
         private final String explanation;
         private final String icebreaker;
 
-        public RecommendationCard(
-                String userId,
-                String displayName,
-                String contactInfo,
-                String weekendStyleLabel,
-                String totalScoreLabel,
-                String breakdownLabel,
-                List<String> sharedCommunities,
-                int sharedEventCount,
-                String averageRatingDisplay,
-                boolean penalized,
-                String explanation,
-                String icebreaker) {
-            this.userId = userId;
-            this.displayName = displayName;
-            this.contactInfo = contactInfo;
-            this.weekendStyleLabel = weekendStyleLabel;
+        public RecommendationCard(BuddyRecommendationItem item, String totalScoreLabel, String breakdownLabel) {
+            this.userId = item.getUserId();
+            this.displayName = item.getDisplayName();
+            this.contactInfo = item.getContactInfo();
+            this.weekendStyleLabel = item.getWeekendStyleLabel();
             this.totalScoreLabel = totalScoreLabel;
             this.breakdownLabel = breakdownLabel;
-            this.sharedCommunities = sharedCommunities == null
-                    ? Collections.emptyList()
-                    : Collections.unmodifiableList(new ArrayList<>(sharedCommunities));
-            this.sharedEventCount = sharedEventCount;
-            this.averageRatingDisplay = averageRatingDisplay;
-            this.penalized = penalized;
-            this.explanation = explanation;
-            this.icebreaker = icebreaker;
+            this.sharedCommunities = item.getSharedCommunities();
+            this.sharedEventCount = item.getSharedEventCount();
+            this.averageRatingDisplay = item.getAverageRatingDisplay();
+            this.penalized = item.isPenalized();
+            this.explanation = item.getExplanation();
+            this.icebreaker = item.getIcebreaker();
         }
 
         public String getUserId() {

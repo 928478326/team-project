@@ -252,8 +252,9 @@ class EditProfileInteractorTest {
     @Test
     void editingBioKeepsGeneratedSummaryWhenApprovedPreferencesAreUnchanged() {
         final FakeEditProfileDataAccess storage = new FakeEditProfileDataAccess();
-        final User student = new User("student", "student", "hash", "Student", "", "",
-                WeekendStyle.INDOOR_CHILL, Set.of("study")).withLlmPersona(LlmPersona.of("Generated summary"));
+        final User student = new User("student", "student", "hash",
+                new PublicProfile("Student", "", "", WeekendStyle.INDOOR_CHILL, Set.of("study")))
+                .withLlmPersona(LlmPersona.of("Generated summary"));
         storage.seed(student);
         final FakeEditProfilePresenter presenter = new FakeEditProfilePresenter();
         final EditProfileInteractor editor = new EditProfileInteractor(storage, presenter, snapshot -> {

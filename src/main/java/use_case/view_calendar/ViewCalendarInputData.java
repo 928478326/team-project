@@ -1,5 +1,7 @@
 package use_case.view_calendar;
 
+import java.util.Objects;
+
 /**
  * Immutable input data for viewing or exporting a monthly calendar.
  */
@@ -19,10 +21,10 @@ public final class ViewCalendarInputData {
      * @param exportFilePath optional target path for {@code .ics} export (null/blank for view only)
      */
     public ViewCalendarInputData(String userId, int year, int month, String exportFilePath) {
-        this.userId = userId == null ? "" : userId.trim();
+        this.userId = Objects.toString(userId, "").trim();
         this.year = year;
         this.month = month;
-        this.exportFilePath = exportFilePath == null ? "" : exportFilePath.trim();
+        this.exportFilePath = Objects.toString(exportFilePath, "").trim();
     }
 
     public String getUserId() {

@@ -19,6 +19,7 @@ public final class Participation {
      * @param userId participant user ID (non-blank)
      * @param eventId joined event ID (non-blank)
      * @param joinedAt UTC instant when the user first joined (non-null)
+     * @throws IllegalArgumentException if a user or event identifier is blank
      */
     public Participation(String userId, String eventId, Instant joinedAt) {
         if (userId == null || userId.isBlank()) {

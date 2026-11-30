@@ -1,10 +1,11 @@
 package use_case.browse_events;
 
+import java.util.List;
+import java.util.Optional;
+
 import entity.Community;
 import entity.Event;
 import entity.User;
-import java.util.List;
-import java.util.Optional;
 
 /**
  * Narrow Data Access Interface for browsing community events (ISP).

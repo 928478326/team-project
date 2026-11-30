@@ -1,6 +1,7 @@
 package interface_adapter.course_match;
 
 import java.util.Objects;
+
 import use_case.match_course_buddies.MatchCourseBuddiesInputBoundary;
 import use_case.match_course_buddies.MatchCourseBuddiesInputData;
 

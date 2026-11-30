@@ -1,6 +1,7 @@
 package interface_adapter.community;
 
 import java.util.Objects;
+
 import use_case.join_event.JoinEventInputBoundary;
 import use_case.join_event.JoinEventInputData;
 

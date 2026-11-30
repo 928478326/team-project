@@ -21,6 +21,7 @@ public final class CourseMatchScore {
      * @param candidate candidate peer user (non-null)
      * @param totalScore deterministic overlap score (>= 0)
      * @param matchedCourses list of overlapping course details
+     * @throws IllegalArgumentException if the score is negative
      */
     public CourseMatchScore(User candidate, int totalScore, List<MatchedCourse> matchedCourses) {
         this.candidate = Objects.requireNonNull(candidate, "candidate must not be null");
@@ -28,9 +29,8 @@ public final class CourseMatchScore {
             throw new IllegalArgumentException("totalScore must be non-negative.");
         }
         this.totalScore = totalScore;
-        this.matchedCourses = matchedCourses == null
-                ? Collections.emptyList()
-                : Collections.unmodifiableList(new ArrayList<>(matchedCourses));
+        this.matchedCourses = Collections.unmodifiableList(new ArrayList<>(
+                Objects.requireNonNullElse(matchedCourses, Collections.emptyList())));
     }
 
     public User getCandidate() {
@@ -51,12 +51,7 @@ public final class CourseMatchScore {
      * @return {@code true} if any matched course shares the same LEC
      */
     public boolean hasSameLec() {
-        for (MatchedCourse course : matchedCourses) {
-            if (course.isSameLec()) {
-                return true;
-            }
-        }
-        return false;
+        return matchedCourses.stream().anyMatch(MatchedCourse::isSameLec);
     }
 
     /**
@@ -65,12 +60,7 @@ public final class CourseMatchScore {
      * @return {@code true} if any matched course shares the same TUT
      */
     public boolean hasSameTut() {
-        for (MatchedCourse course : matchedCourses) {
-            if (course.isSameTut()) {
-                return true;
-            }
-        }
-        return false;
+        return matchedCourses.stream().anyMatch(MatchedCourse::isSameTut);
     }
 
     /**
@@ -93,8 +83,8 @@ public final class CourseMatchScore {
                 boolean sameTut,
                 int points) {
             this.courseCode = Objects.requireNonNull(courseCode, "courseCode must not be null");
-            this.lecSection = lecSection == null ? "" : lecSection;
-            this.tutSection = tutSection == null ? "" : tutSection;
+            this.lecSection = Objects.toString(lecSection, "");
+            this.tutSection = Objects.toString(tutSection, "");
             this.sameLec = sameLec;
             this.sameTut = sameTut;
             this.points = points;

@@ -1,6 +1,7 @@
 package interface_adapter.account;
 
 import java.util.Objects;
+
 import use_case.signup.SignupInputBoundary;
 import use_case.signup.SignupInputData;
 
@@ -25,7 +26,7 @@ public final class SignupController {
      * @param confirmPassword repeated password
      */
     public void execute(String username, String password, String confirmPassword) {
-        SignupInputData inputData = new SignupInputData(username, password, confirmPassword);
+        final SignupInputData inputData = new SignupInputData(username, password, confirmPassword);
         interactor.execute(inputData);
     }
 }

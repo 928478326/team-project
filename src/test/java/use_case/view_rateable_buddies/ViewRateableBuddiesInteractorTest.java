@@ -19,6 +19,7 @@ import org.junit.jupiter.params.provider.NullAndEmptySource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 import use_case.view_rateable_buddies.ViewRateableBuddiesOutputData.RateableBuddyItem;
+import use_case.view_rateable_buddies.ViewRateableBuddiesOutputData.SharedMeetup;
 
 class ViewRateableBuddiesInteractorTest implements ViewRateableBuddiesOutputBoundary {
 
@@ -33,7 +34,8 @@ class ViewRateableBuddiesInteractorTest implements ViewRateableBuddiesOutputBoun
         final RateableBuddyItem laterEventId = unrated("beta", "amy", NOW);
         final RateableBuddyItem laterBuddyId = unrated("alpha", "zoe", NOW);
         final RateableBuddyItem rated = new RateableBuddyItem(
-                "alpha", "Study", NOW, "bob", "Bob", true, 4, true, "Fun");
+                new SharedMeetup("alpha", "Study", NOW),
+                "bob", "Bob", true, 4, true, "Fun");
         final ViewRateableBuddiesInteractor interactor = new ViewRateableBuddiesInteractor((user, cutoff) -> {
             assertEquals("alice", user);
             assertEquals(NOW, cutoff);
@@ -109,6 +111,8 @@ class ViewRateableBuddiesInteractorTest implements ViewRateableBuddiesOutputBoun
     }
 
     private static RateableBuddyItem unrated(String event, String buddy, Instant start) {
-        return new RateableBuddyItem(event, "Study", start, buddy, buddy, false, 0, false, null);
+        return new RateableBuddyItem(
+                new SharedMeetup(event, "Study", start),
+                buddy, buddy, false, 0, false, null);
     }
 }
