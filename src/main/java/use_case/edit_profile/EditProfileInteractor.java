@@ -72,6 +72,10 @@ public final class EditProfileInteractor implements EditProfileInputBoundary {
                 outputBoundary.prepareSuccessView(
                         toOutputData(existing.get(), "Profile loaded."));
             }
+            else if (!inputData.acceptsCurrentProfile(toOutputData(existing.get(), ""))) {
+                outputBoundary.prepareFailView(inputData.getUserId(),
+                        "Your profile changed since it was loaded. Reload it and try again.");
+            }
             else {
                 handleSave(existing.get(), inputData);
             }
@@ -82,7 +86,7 @@ public final class EditProfileInteractor implements EditProfileInputBoundary {
         EditProfileOutputData savedProfile = null;
         try {
             final WeekendStyle weekendStyle = WeekendStyle.of(inputData.getWeekendStyleCode());
-            final PublicProfile updatedPublic = PublicProfile.createValidated(
+            final PublicProfile updatedPublic = new PublicProfile(
                     inputData.getDisplayName(),
                     inputData.getBio(),
                     inputData.getContactInfo(),
@@ -92,7 +96,7 @@ public final class EditProfileInteractor implements EditProfileInputBoundary {
 
             final User withVisibleEdits =
                     currentUser.withEditableProfile(updatedPublic, updatedPrivate);
-            final LlmPersona enrichedPersona = enrichPersonaSafely(withVisibleEdits);
+            final LlmPersona enrichedPersona = enrichPersonaSafely(currentUser, withVisibleEdits);
             final User finalUser = withVisibleEdits.withLlmPersona(enrichedPersona);
 
             if (dataAccess.updateIfUnchanged(currentUser, finalUser)) {
@@ -128,12 +132,15 @@ public final class EditProfileInteractor implements EditProfileInputBoundary {
         return resolved;
     }
 
-    private LlmPersona enrichPersonaSafely(User updatedUser) {
+    private LlmPersona enrichPersonaSafely(User original, User updatedUser) {
         LlmPersona resolved = updatedUser.getLlmPersona();
         final LlmProfileEnrichmentGateway.SanitizedProfileSnapshot snapshot =
                 new LlmProfileEnrichmentGateway.SanitizedProfileSnapshot(
                         updatedUser.getWeekendStyle(), updatedUser.getInterestedCommunityIds());
-        if (!snapshot.isEmpty()) {
+        final LlmProfileEnrichmentGateway.SanitizedProfileSnapshot previous =
+                new LlmProfileEnrichmentGateway.SanitizedProfileSnapshot(
+                        original.getWeekendStyle(), original.getInterestedCommunityIds());
+        if (!snapshot.isEmpty() && (resolved.isEmpty() || !snapshot.hasSamePreferences(previous))) {
             try {
                 final LlmPersona candidate = personaGateway.enrichPersona(snapshot);
                 if (candidate != null) {

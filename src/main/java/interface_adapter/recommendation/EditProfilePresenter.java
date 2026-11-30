@@ -81,6 +81,7 @@ public final class EditProfilePresenter implements EditProfileOutputBoundary {
 
     private void showProfile(EditProfileOutputData outputData) {
         final RecommendationState state = viewModel.getState();
+        state.setLoadedProfile(outputData);
         state.setDisplayName(outputData.getDisplayName());
         state.setBio(outputData.getBio());
         state.setContactInfo(outputData.getContactInfo());

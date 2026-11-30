@@ -35,6 +35,33 @@ class ProfileConcurrentSaveTest {
         checkOverlappingSaves(data, data);
     }
 
+    @Test
+    void olderSqliteDraftCannotUndoContactOptOut(@TempDir Path directory) {
+        final String path = directory.resolve("profiles.db").toString();
+        final DataAccessBundle first = new SqliteDataAccessBundle(path);
+        final DataAccessBundle second = new SqliteDataAccessBundle(path);
+        assertTrue(first.signupDataAccess().saveUser(new CommonUserFactory().create(ID, "student", "hash")));
+        final RecordingPresenter firstForm = new RecordingPresenter();
+        final RecordingPresenter secondForm = new RecordingPresenter();
+        final EditProfileInteractor older = new EditProfileInteractor(first.editProfileDataAccess(), firstForm);
+        final EditProfileInteractor newer = new EditProfileInteractor(second.editProfileDataAccess(), secondForm);
+        final EditProfileInputData load = new EditProfileInputData(ID, EditProfileInputData.Action.LOAD,
+                "", "", "", "", Set.of());
+        older.execute(load);
+        newer.execute(load);
+        final EditProfileInputData edit = new EditProfileInputData(ID, EditProfileInputData.Action.SAVE,
+                "student", "Edited bio", "", "INDOOR_CHILL", Set.of());
+        newer.execute(edit.withPrivateSettings("", false, secondForm.success));
+        assertEquals("Profile saved.", secondForm.success.getStatusMessage());
+        older.execute(edit.withPrivateSettings("", true, firstForm.success));
+        assertTrue(firstForm.error.contains("Reload"));
+        final User saved = first.editProfileDataAccess().findUserById(ID).orElseThrow();
+        assertFalse(saved.getPrivateProfile().isShareContactInfo());
+        older.execute(load);
+        older.execute(edit.withPrivateSettings("", false, firstForm.success));
+        assertEquals("Profile saved.", firstForm.success.getStatusMessage());
+    }
+
     private void checkOverlappingSaves(DataAccessBundle first, DataAccessBundle second) {
         final User student = new CommonUserFactory().create(ID, "fixture", "fixture-hash");
         assertTrue(first.signupDataAccess().saveUser(student));
