@@ -10,7 +10,7 @@ CampusBuddy is a Java Swing app for University of Toronto students to find peopl
 
 | Use case | What the student does | Result |
 | --- | --- | --- |
-| Sign up | From the account screen, enter a new username and the same password twice. | A new account opens with the username as its display name. A taken name, a blank or short password, or mismatched entries leave the form open. |
+| Sign up | From the account screen, enter a new username and the same password twice. | A new account opens its required matching questionnaire with the username as its display name. A taken name, a blank or short password, or mismatched entries leave the form open. |
 | Log out | From the signed-in screen, select **Logout**. | The account screen returns. The next student must enter their own credentials. |
 | Log in | From the account screen, enter an existing username and password. | Valid credentials open that student's account. Incorrect credentials leave the student signed out. |
 
@@ -40,7 +40,7 @@ Use Java 11 and Maven. From an IDE, run `app.Main` with the program argument `--
 mvn compile org.codehaus.mojo:exec-maven-plugin:3.5.0:java -Dexec.mainClass=app.Main -Dexec.args=--sqlite
 ```
 
-Register a new account, log out, close the app, and run it again from the same directory. Log in with the original password. Accounts are saved in `data/campusbuddy.db`. Launching without arguments uses the team's in-memory demo data.
+Register a new account, log out, close the app, and run it again from the same directory. Log in with the original password. Accounts are saved in `data/campusbuddy.db`. A normal launch opens this same database. Use `--demo` for the temporary seeded campus or `--dev-user=henry` to enter it already signed in.
 
 Run `mvn clean verify` for the tests, including the architecture dependency check. The coverage report is generated at `target/site/jacoco/index.html`.
 
@@ -104,3 +104,47 @@ Without a key or when the service fails, the app builds the summary locally from
 To see a populated profile immediately, run `app.Main` with `--dev-user=henry` and select **Profile & Recommend**. The left side shows the signed-in student’s editable profile and private settings. The match card on the right shows the saved public details.
 
 For a persistence demo, run with `--sqlite`, sign up or log in, and open **Profile & Recommend**. Type a custom weekend style, select communities, and set contact sharing under **Private Settings**. Click **Save Profile**. Quit and relaunch from the same directory, then log back in to see the saved profile. A recorded UTORid stays pending until verification.
+
+## Community introductions and messages
+
+As a student, I want to find people who share my goals and message the ones who also want to meet me.
+
+| Use case | In the app |
+| --- | --- |
+| Complete registration | Choose current goals, interests, preferred group formats and card visibility. The options are private, public, or public with matching enabled. Registration resumes here after an interrupted first visit. |
+| Edit a card | Open **People & Messages → Edit matching profile**. Add an optional bio and up to five JPEG/PNG photos. Click a thumbnail to remove it. People can open public cards from introductions, conversations and event organizer profiles. |
+| Add private availability | Enter weekly Toronto-time free blocks and an optional preferred meeting place. To preview free time from a UofT timetable, select a PDF, PNG or JPEG, confirm sending it to Gemini, then edit the proposed times before saving. Manual entry works offline. |
+| Meet people | On the first eligible sign-in, view up to three previously unseen profiles with photos. Use the left/right arrow keys or click **Pass** or **Like**. Fewer available people produce fewer cards. |
+| Find activities | Select **Recommended for you** in Community. The feed ranks upcoming events with space that you have yet to join. Your explicit interests, free time and past likes and passes influence the order. |
+| Send a message | After a mutual like, open **People & Messages → Messages**. Select a match, type a message and press Enter or **Send**. An open conversation refreshes as the other student replies. Pausing matching pauses new messages, and both participants retain their history. |
+
+### Desktop walkthrough
+
+For a temporary demo, run `app.Main --dev-user=henry`, like Gracie, then sign in as Gracie in the same running app and like Henry. Open Messages to start their conversation. The seeded login details are in `InMemoryCampusBuddyStore`. For persistence, launch normally or with `--sqlite`. Two instances launched from the same directory share the campus database.
+
+| Registration | Introduction | Conversation |
+| --- | --- | --- |
+| ![Required choices and optional details](docs/images/social-registration.png) | ![Photo introduction with pass and like controls](docs/images/social-introduction.png) | ![A mutual match exchanging messages](docs/images/social-inbox.png) |
+
+### Ranking and persistence
+
+A SQLite transaction claims a batch once per account on entry and starts a rolling 210-minute cooldown, including when there are zero eligible candidates. Tab refreshes and simultaneous app instances cannot issue a second batch. Each decision trains a small per-account online logistic regression model on the categories of the offered card. Persisted weights rank future people and community events. Shared availability and preferred location also influence people ranking. The model uses declared categories and decisions. Private chats and photographs are stored separately.
+
+```mermaid
+sequenceDiagram
+    participant Student
+    participant App as CampusBuddy
+    participant DB as Campus database
+    Student->>App: Sign in and complete profile
+    App->>DB: Save answers and claim introductions
+    DB-->>App: Up to three eligible photo cards
+    Student->>App: Like or pass
+    App->>DB: Record decision and update category weights
+    DB-->>App: Mutual likes open a conversation
+    Student->>App: Send a message
+    App->>DB: Append to the shared thread
+```
+
+Timetable import uses the existing Gemini configuration. The application sends the selected timetable after confirmation and saves only the free times the owner accepts. [Gemini document input](https://ai.google.dev/gemini-api/docs/document-processing)
+
+The demo uses three CC0 photographs. *Camera* is by Lav Varshney, *Chelsea* by Stefan van der Walt and *Coffee* by Rachel Michetti. [Image credits](https://scikit-image.org/docs/stable/api/skimage.data.html)

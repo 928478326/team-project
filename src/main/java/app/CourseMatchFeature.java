@@ -1,5 +1,6 @@
 package app;
 
+import data_access.social.CardStore;
 import entity.DefaultCourseMatchStrategy;
 import interface_adapter.SessionViewModel;
 import interface_adapter.course_match.CourseMatchViewModel;
@@ -38,7 +39,7 @@ final class CourseMatchFeature {
         final var matchInteractor = new MatchCourseBuddiesInteractor(
                 dataAccessBundle.matchCourseBuddiesDataAccess(),
                 new DefaultCourseMatchStrategy(),
-                matchPresenter);
+                matchPresenter, new CardStore(dataAccessBundle.socialTransactions())::acceptsMatches);
         courseMatchView.setMatchCourseBuddiesController(
                 new MatchCourseBuddiesController(matchInteractor));
     }

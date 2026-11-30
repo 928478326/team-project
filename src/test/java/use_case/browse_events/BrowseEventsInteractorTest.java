@@ -46,6 +46,24 @@ class BrowseEventsInteractorTest {
         store.putParticipation(new Participation("u-other", "e-2", NOW));
     }
 
+    @Test
+    void recommendedFeedRanksEligibleEventsUsingPersonalPreferences() {
+        final var ranked = new BrowseEventsInteractor(new InMemoryEventDataAccess(store), presenter,
+                Clock.fixed(NOW, TORONTO),
+                actor -> (category, starts) -> Boolean.compare(category.equals("gaming"), false));
+        ranked.execute(new BrowseEventsInputData("u-viewer", "recommended"));
+        assertEquals(List.of("e-1", "e-3"), ids(presenter.success.getEvents()));
+        interactor.execute(new BrowseEventsInputData("u-viewer", "recommended"));
+        assertEquals(List.of("e-3", "e-1"), ids(presenter.success.getEvents()));
+        final var failed = new BrowseEventsInteractor(new InMemoryEventDataAccess(store), presenter,
+                Clock.fixed(NOW, TORONTO), actor -> {
+                    throw new IllegalStateException("Unavailable preference store");
+                });
+        failed.execute(new BrowseEventsInputData("u-viewer", "recommended"));
+        assertNotNull(presenter.error);
+        assertTrue(new BrowseEventsOutputData("study", List.of()).getCommunities().isEmpty());
+    }
+
     private static Instant at(int year, int month, int day, int hour) {
         return ZonedDateTime.of(year, month, day, hour, 0, 0, 0, TORONTO).toInstant();
     }

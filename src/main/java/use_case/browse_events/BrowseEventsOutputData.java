@@ -80,6 +80,7 @@ public final class BrowseEventsOutputData {
         private final String eventId;
         private final String communityId;
         private final String communityName;
+        private final String creatorId;
         private final String creatorDisplayName;
         private final String title;
         private final String description;
@@ -94,6 +95,7 @@ public final class BrowseEventsOutputData {
             this.eventId = event.getEventId();
             this.communityId = event.getCommunityId();
             this.communityName = communityName;
+            this.creatorId = event.getCreatorId();
             this.creatorDisplayName = creatorDisplayName;
             this.title = event.getTitle();
             this.description = event.getDescription();
@@ -114,6 +116,10 @@ public final class BrowseEventsOutputData {
 
         public String getCommunityName() {
             return communityName;
+        }
+
+        public String getCreatorId() {
+            return creatorId;
         }
 
         public String getCreatorDisplayName() {

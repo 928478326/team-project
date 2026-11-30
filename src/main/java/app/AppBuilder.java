@@ -127,6 +127,10 @@ public final class AppBuilder {
      */
     public AppBuilder addProfileAndRecommendUseCases() {
         profileFeature.wire(dataAccessBundle, sessionViewModel, clock, zoneId);
+        final var social = SocialFeature.install(mainShellView, sessionViewModel, dataAccessBundle, clock);
+        if (communityFeature != null) {
+            communityFeature.enablePublicCards(social);
+        }
         return this;
     }
 

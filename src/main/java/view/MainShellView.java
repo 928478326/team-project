@@ -43,6 +43,7 @@ public final class MainShellView extends JPanel implements PropertyChangeListene
 
     private LogoutController logoutController;
     private String activeTabKey;
+    private String requiredTab;
 
     public MainShellView(SessionViewModel sessionViewModel) {
         this.sessionViewModel =
@@ -126,12 +127,24 @@ public final class MainShellView extends JPanel implements PropertyChangeListene
      * @param tabKey registered tab key
      */
     public void showTab(String tabKey) {
-        if (tabRefreshCallbacks.containsKey(tabKey)) {
+        if ((requiredTab == null || requiredTab.equals(tabKey)) && tabRefreshCallbacks.containsKey(tabKey)) {
             activeTabKey = tabKey;
             contentLayout.show(contentPanel, tabKey);
             if (sessionViewModel.getState().isLoggedIn()) {
                 tabRefreshCallbacks.get(tabKey).run();
             }
+        }
+    }
+
+    /**
+     * Locks navigation during required onboarding and keeps logout available.
+     * @param tab registration tab or null to restore navigation
+     */
+    public void restrictTo(String tab) {
+        requiredTab = tab;
+        tabButtonsPanel.setVisible(tab == null);
+        if (tab != null) {
+            showTab(tab);
         }
     }
 

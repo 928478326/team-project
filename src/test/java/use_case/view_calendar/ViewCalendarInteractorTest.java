@@ -70,6 +70,15 @@ class ViewCalendarInteractorTest {
         return ids;
     }
 
+    @Test
+    void internationalOrMissingHolidayNamesKeepCalendarReadable() {
+        final LocalDate day = LocalDate.of(2026, 12, 1);
+        holidays.result = List.of(new PublicHoliday(day, "", "Fallback"), new PublicHoliday(day.plusDays(1), "", null));
+        interactor.execute(new ViewCalendarInputData(USER, 2026, 12, ""));
+        assertEquals("Fallback", presenter.success.getHolidays().get(0).getName());
+        assertEquals("", presenter.success.getHolidays().get(1).getName());
+    }
+
     private static List<LocalDate> holidayDates(List<HolidayItem> items) {
         final List<LocalDate> dates = new ArrayList<>();
         for (HolidayItem item : items) {

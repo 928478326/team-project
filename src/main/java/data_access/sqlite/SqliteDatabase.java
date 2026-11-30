@@ -82,6 +82,8 @@ public final class SqliteDatabase {
         try {
             initializeUsers(sql);
             createMeetupTables(sql);
+            sql.execute("CREATE TABLE IF NOT EXISTS social_data (bucket TEXT NOT NULL, owner TEXT NOT NULL, "
+                    + "item TEXT NOT NULL, value TEXT NOT NULL, PRIMARY KEY(bucket,owner,item))");
             sql.execute("COMMIT");
         }
         catch (SQLException ex) {
