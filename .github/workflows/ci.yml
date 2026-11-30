@@ -21,7 +21,7 @@ jobs:
           cache: 'maven'
 
       - name: Run JUnit 5 & Clean Architecture tests (with JaCoCo coverage)
-        run: mvn -B test
+        run: xvfb-run -a mvn -B test
 
       - name: Run CSC207 Checkstyle audit (mystyle.xml)
         run: mvn -B checkstyle:check -Dcheckstyle.failOnViolation=false
