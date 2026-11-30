@@ -41,7 +41,7 @@ class ProfileAndRecommendViewTest {
     private final SessionViewModel session = new SessionViewModel();
     private final RecommendationViewModel model = new RecommendationViewModel();
     private final AtomicReference<EditProfileInputData> submitted = new AtomicReference<>();
-    private final CountDownLatch failureQueued = new CountDownLatch(1);
+    private final CountDownLatch resultQueued = new CountDownLatch(1);
     private final CountDownLatch started = new CountDownLatch(1);
     private final CountDownLatch release = new CountDownLatch(1);
     private EditProfilePresenter presenter;
@@ -91,15 +91,19 @@ class ProfileAndRecommendViewTest {
             assertFalse(SwingUtilities.isEventDispatchThread());
             submitted.set(input);
             started.countDown();
-            try {
-                assertTrue(release.await(WAIT_SECONDS, TimeUnit.SECONDS));
-            }
-            catch (InterruptedException ex) {
-                Thread.currentThread().interrupt();
-                throw new IllegalStateException(ex);
-            }
+            awaitRelease();
             presenter.prepareFailView(input.getUserId(), "Invalid UTORid");
-            failureQueued.countDown();
+            resultQueued.countDown();
+        }
+    }
+
+    private void awaitRelease() {
+        try {
+            assertTrue(release.await(WAIT_SECONDS, TimeUnit.SECONDS));
+        }
+        catch (InterruptedException ex) {
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException(ex);
         }
     }
 
@@ -111,7 +115,7 @@ class ProfileAndRecommendViewTest {
             assertEquals("Indoor Chill", combo().getEditor().getItem());
             assertEquals("UofT verified", label("UofT verified").getText());
             assertTrue(button("chill").isSelected());
-            assertEquals(HIDDEN, find(view, JTextArea.class), area -> HIDDEN.equals(area.getText())).getText());
+            assertEquals(HIDDEN, find(view, JTextArea.class, area -> HIDDEN.equals(area.getText())).getText());
             return null;
         });
         onEdt(() -> {
@@ -193,7 +197,7 @@ class ProfileAndRecommendViewTest {
         });
         release.countDown();
         // Drain the old presenter's failure callback before inspecting the second account.
-        assertTrue(failureQueued.await(WAIT_SECONDS, TimeUnit.SECONDS));
+        assertTrue(resultQueued.await(WAIT_SECONDS, TimeUnit.SECONDS));
         awaitEnabled();
         onEdt(() -> {
             assertEquals("Rowan", text(NAME).getText());
@@ -209,15 +213,9 @@ class ProfileAndRecommendViewTest {
         onEdt(() -> {
             view.setEditProfileController(new EditProfileController(input -> {
                 started.countDown();
-                try {
-                    assertTrue(release.await(WAIT_SECONDS, TimeUnit.SECONDS));
-                }
-                catch (InterruptedException ex) {
-                    Thread.currentThread().interrupt();
-                    throw new IllegalStateException(ex);
-                }
+                awaitRelease();
                 handle(input);
-                failureQueued.countDown();
+                resultQueued.countDown();
             }));
             signIn("Rowan");
             return null;
@@ -235,7 +233,7 @@ class ProfileAndRecommendViewTest {
         finally {
             release.countDown();
         }
-        assertTrue(failureQueued.await(WAIT_SECONDS, TimeUnit.SECONDS));
+        assertTrue(resultQueued.await(WAIT_SECONDS, TimeUnit.SECONDS));
         assertEquals("alex123", onEdt(() -> text(ID).getText()));
     }
 
@@ -268,7 +266,7 @@ class ProfileAndRecommendViewTest {
     }
 
     private JLabel label(String value) {
-        return find(view, JLabel.class), item -> value.equals(item.getText()));
+        return find(view, JLabel.class, item -> value.equals(item.getText()));
     }
 
     private JTextField text(String caption) {
@@ -280,6 +278,6 @@ class ProfileAndRecommendViewTest {
     }
 
     private AbstractButton button(String caption) {
-        return find(view, AbstractButton.class), item -> caption.equals(item.getText()));
+        return find(view, AbstractButton.class, item -> caption.equals(item.getText()));
     }
 }

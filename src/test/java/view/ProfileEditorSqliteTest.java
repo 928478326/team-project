@@ -42,9 +42,9 @@ class ProfileEditorSqliteTest {
         assertTrue(first.signupDataAccess().saveUser(student));
         onEdt(() -> {
             view = new ProfileAndRecommendView(model, session);
-            final EditProfilePresenter presenter = new EditProfilePresenter(model, session, SwingUtilities::invokeLater);
+            final EditProfilePresenter output = new EditProfilePresenter(model, session, SwingUtilities::invokeLater);
             view.setEditProfileController(new EditProfileController(
-                    new EditProfileInteractor(first.editProfileDataAccess(), presenter)));
+                    new EditProfileInteractor(first.editProfileDataAccess(), output)));
             session.setState(SessionState.loggedIn("Rowan", "rowan", "rowan"));
             session.firePropertyChanged();
             view.refreshData();
