@@ -6,6 +6,8 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
 
+import use_case.edit_profile.EditProfileOutputData;
+
 /**
  * UI state for the Profile &amp; 3+4 Buddy Recommendation view.
  *
@@ -13,6 +15,7 @@ import java.util.Set;
  */
 public final class RecommendationState {
 
+    private EditProfileOutputData loadedProfile;
     private String displayName = "";
     private String bio = "";
     private String contactInfo = "";
@@ -27,6 +30,20 @@ public final class RecommendationState {
     private boolean aiGenerated;
     private String statusMessage = "";
     private String errorMessage = "";
+
+    void setLoadedProfile(EditProfileOutputData profile) {
+        loadedProfile = profile;
+    }
+
+    /**
+     * Binds the form inputs to the owner profile displayed by the presenter.
+     * @param enteredUtorid self-entered identifier
+     * @param shared selected contact visibility
+     * @return settings for a conditional save
+     */
+    public PrivateSettingsInput editedPrivateSettings(String enteredUtorid, boolean shared) {
+        return new PrivateSettingsInput(enteredUtorid, shared, loadedProfile);
+    }
 
     public String getDisplayName() {
         return displayName;

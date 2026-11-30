@@ -76,7 +76,7 @@ public final class EditProfileController {
             PrivateSettingsInput settings) {
         final EditProfileInputData edits = publicEdits(userId, displayName, bio, contactInfo,
                 weekendStyleCode, interestedCommunityIds);
-        interactor.execute(edits.withPrivateSettings(settings.getUtorid(), settings.isShareContactInfo()));
+        interactor.execute(settings.applyTo(edits));
     }
 
     private static EditProfileInputData publicEdits(String userId, String displayName, String bio,
