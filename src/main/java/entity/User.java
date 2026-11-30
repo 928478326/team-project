@@ -136,13 +136,7 @@ public final class User {
                 newContactInfo,
                 newWeekendStyle,
                 newInterestedCommunityIds);
-        return new User(
-                this.userId,
-                this.username,
-                this.passwordHash,
-                updatedPublic,
-                this.privateProfile,
-                this.llmPersona);
+        return withEditableProfile(updatedPublic, privateProfile);
     }
 
     /**
@@ -155,6 +149,7 @@ public final class User {
      */
     public User withEditableProfile(
             PublicProfile newPublicProfile, PrivateProfile newPrivateProfile) {
+        newPublicProfile.validateForEdit();
         return new User(
                 this.userId,
                 this.username,
