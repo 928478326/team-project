@@ -282,6 +282,17 @@ class EntityInvariantsTest {
     }
 
     @Test
+    void bothEditPathsEnforceBioLimitWhileStoredProfilesRemainReadable() {
+        final User user = new CommonUserFactory().create("u-1", "student", "hash");
+        final String bio = "b".repeat(PublicProfile.MAX_BIO_LENGTH + 1);
+        final PublicProfile legacy = new PublicProfile("Student", bio, "", WeekendStyle.STUDY_FOCUS, Set.of());
+        assertEquals(bio, legacy.getBio());
+        assertThrows(IllegalArgumentException.class,
+                () -> user.withProfile("Student", bio, "", WeekendStyle.STUDY_FOCUS, Set.of()));
+        assertThrows(IllegalArgumentException.class, () -> user.withEditableProfile(legacy, user.getPrivateProfile()));
+    }
+
+    @Test
     void testUserCombinedUpdateAndIdentityValidation() {
         final User base = new CommonUserFactory().create("u-1", "henry", "hash123");
         final LlmPersona persona = LlmPersona.of("Consistent study buddy.");

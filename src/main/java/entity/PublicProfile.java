@@ -74,10 +74,14 @@ public final class PublicProfile {
             Set<String> interestedCommunityIds) {
         final PublicProfile candidate = new PublicProfile(
                 displayName, bio, contactInfo, weekendStyle, interestedCommunityIds);
-        enforceMaxLength(candidate.displayName, MAX_DISPLAY_NAME_LENGTH, "displayName");
-        enforceMaxLength(candidate.bio, MAX_BIO_LENGTH, "bio");
-        enforceMaxLength(candidate.contactInfo, MAX_CONTACT_LENGTH, "contactInfo");
+        candidate.validateForEdit();
         return candidate;
+    }
+
+    void validateForEdit() {
+        enforceMaxLength(displayName, MAX_DISPLAY_NAME_LENGTH, "displayName");
+        enforceMaxLength(bio, MAX_BIO_LENGTH, "bio");
+        enforceMaxLength(contactInfo, MAX_CONTACT_LENGTH, "contactInfo");
     }
 
     public String getDisplayName() {
