@@ -31,9 +31,11 @@ class SqliteCommunitySignupTest {
     void signupAutomaticallyLoadsCommunityChoices(@TempDir Path directory) throws Exception {
         Assumptions.assumeFalse(GraphicsEnvironment.isHeadless(), "Needs a display for JFrame assembly.");
         final SqliteDataAccessBundle data = new SqliteDataAccessBundle(directory.resolve("campus.db").toString());
-        final JFrame frame = onEdt(() -> new AppBuilder(data, Clock.systemUTC(), AppBuilder.TORONTO_ZONE)
-                .addAccountAndShellViews().addCommunityAndCalendarViews()
-                .addAuthUseCases().addCommunityAndCalendarUseCases().build());
+        final JFrame frame = onEdt(() -> {
+            return new AppBuilder(data, Clock.systemUTC(), AppBuilder.TORONTO_ZONE)
+                    .addAccountAndShellViews().addCommunityAndCalendarViews()
+                    .addAuthUseCases().addCommunityAndCalendarUseCases().build();
+        });
         try {
             final JComboBox<?> filter = onEdt(() -> {
                 final CommunityEventsView community = find(frame, CommunityEventsView.class, item -> true);
