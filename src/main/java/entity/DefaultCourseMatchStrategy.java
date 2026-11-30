@@ -9,7 +9,7 @@ import java.util.Map;
 /**
  * Default deterministic study-buddy matching strategy.
  *
- * Same course: +10 points.
+ * <p>Same course: +10 points.
  * Same lecture: additional +20 points.
  * Same non-empty tutorial: additional +30 points.
  */
@@ -26,30 +26,30 @@ public final class DefaultCourseMatchStrategy
         User candidate,
         List<CourseEnrollment> candidateEnrollments) {
 
-        Map<String, CourseEnrollment> myCourses = new HashMap<>();
+        final Map<String, CourseEnrollment> myCourses = new HashMap<>();
 
         for (CourseEnrollment enrollment : myEnrollments) {
             myCourses.put(enrollment.getCourseCode(), enrollment);
         }
 
-        List<CourseMatchScore.MatchedCourse> matchedCourses =
+        final List<CourseMatchScore.MatchedCourse> matchedCourses =
             new ArrayList<>();
 
         int totalScore = 0;
 
         for (CourseEnrollment other : candidateEnrollments) {
 
-            CourseEnrollment mine =
+            final CourseEnrollment mine =
                 myCourses.get(other.getCourseCode());
 
             if (mine == null) {
                 continue;
             }
 
-            boolean sameLec = mine.getLecSection()
+            final boolean sameLec = mine.getLecSection()
                 .equals(other.getLecSection());
 
-            boolean sameTut = mine.hasTutSection()
+            final boolean sameTut = mine.hasTutSection()
                 && other.hasTutSection()
                 && mine.getTutSection()
                 .equals(other.getTutSection());

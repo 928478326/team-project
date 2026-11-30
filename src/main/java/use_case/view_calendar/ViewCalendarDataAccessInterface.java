@@ -1,9 +1,10 @@
 package use_case.view_calendar;
 
-import entity.Community;
-import entity.Event;
 import java.time.Instant;
 import java.util.List;
+
+import entity.Community;
+import entity.Event;
 
 /**
  * Narrow Data Access Interface for querying a user's joined events within a time window (ISP).

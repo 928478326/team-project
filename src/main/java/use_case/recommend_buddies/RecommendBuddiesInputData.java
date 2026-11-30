@@ -1,5 +1,7 @@
 package use_case.recommend_buddies;
 
+import java.util.Objects;
+
 /**
  * Immutable input data for buddy recommendations.
  */
@@ -13,9 +15,14 @@ public final class RecommendBuddiesInputData {
     private final int maxResults;
 
     public RecommendBuddiesInputData(String userId, boolean hideDoNotMeetAgain, int maxResults) {
-        this.userId = userId == null ? "" : userId.trim();
+        this.userId = Objects.toString(userId, "").trim();
         this.hideDoNotMeetAgain = hideDoNotMeetAgain;
-        this.maxResults = maxResults <= 0 ? DEFAULT_MAX_RESULTS : maxResults;
+        if (maxResults <= 0) {
+            this.maxResults = DEFAULT_MAX_RESULTS;
+        }
+        else {
+            this.maxResults = maxResults;
+        }
     }
 
     public String getUserId() {

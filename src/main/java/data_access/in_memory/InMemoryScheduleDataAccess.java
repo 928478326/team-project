@@ -1,7 +1,5 @@
 package data_access.in_memory;
 
-import entity.CourseEnrollment;
-import entity.User;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
@@ -9,6 +7,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+
+import entity.CourseEnrollment;
+import entity.User;
 import use_case.edit_schedule.EditScheduleDataAccessInterface;
 import use_case.match_course_buddies.MatchCourseBuddiesDataAccessInterface;
 
@@ -27,7 +28,7 @@ public final class InMemoryScheduleDataAccess
     @Override
     public List<CourseEnrollment> findEnrollmentsByUser(String userId) {
         synchronized (store) {
-            List<CourseEnrollment> result = new ArrayList<>();
+            final List<CourseEnrollment> result = new ArrayList<>();
             for (CourseEnrollment enrollment : store.enrollmentsByKey().values()) {
                 if (enrollment.getUserId().equals(userId)) {
                     result.add(enrollment);
@@ -56,13 +57,12 @@ public final class InMemoryScheduleDataAccess
     @Override
     public List<CourseEnrollment> findEnrollmentsByCourseCodes(Set<String> courseCodes) {
         synchronized (store) {
-            List<CourseEnrollment> result = new ArrayList<>();
-            if (courseCodes == null || courseCodes.isEmpty()) {
-                return result;
-            }
-            for (CourseEnrollment enrollment : store.enrollmentsByKey().values()) {
-                if (courseCodes.contains(enrollment.getCourseCode())) {
-                    result.add(enrollment);
+            final List<CourseEnrollment> result = new ArrayList<>();
+            if (courseCodes != null && !courseCodes.isEmpty()) {
+                for (CourseEnrollment enrollment : store.enrollmentsByKey().values()) {
+                    if (courseCodes.contains(enrollment.getCourseCode())) {
+                        result.add(enrollment);
+                    }
                 }
             }
             return result;
@@ -72,14 +72,13 @@ public final class InMemoryScheduleDataAccess
     @Override
     public Map<String, User> findUsersByIds(Set<String> userIds) {
         synchronized (store) {
-            Map<String, User> result = new LinkedHashMap<>();
-            if (userIds == null) {
-                return result;
-            }
-            for (String userId : userIds) {
-                User user = store.usersById().get(userId);
-                if (user != null) {
-                    result.put(userId, user);
+            final Map<String, User> result = new LinkedHashMap<>();
+            if (userIds != null) {
+                for (String userId : userIds) {
+                    final User user = store.usersById().get(userId);
+                    if (user != null) {
+                        result.put(userId, user);
+                    }
                 }
             }
             return result;

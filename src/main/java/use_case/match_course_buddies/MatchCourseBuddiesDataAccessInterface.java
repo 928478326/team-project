@@ -1,10 +1,11 @@
 package use_case.match_course_buddies;
 
-import entity.CourseEnrollment;
-import entity.User;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+
+import entity.CourseEnrollment;
+import entity.User;
 
 /**
  * Narrow Data Access Interface for course-schedule buddy matching (ISP).

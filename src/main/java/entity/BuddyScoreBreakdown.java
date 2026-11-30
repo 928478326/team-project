@@ -24,36 +24,26 @@ public final class BuddyScoreBreakdown {
     /**
      * Constructs an immutable {@code BuddyScoreBreakdown}.
      *
-     * @param candidate candidate buddy user (non-null)
+     * @param context candidate and shared activity used to calculate the score
      * @param totalScore final score on a 0..100 scale
      * @param styleScore dimension A score (0..35)
      * @param interestAndHistoryScore dimension B score (0..35)
      * @param ratingScore dimension C score (0..30)
      * @param sharedInterestCommunityIds intersection of interested communities
-     * @param sharedEventCount number of shared past/upcoming events
-     * @param candidateAverageRating candidate global average rating (nullable)
      * @param penalizedByPriorRating true if downgraded due to low prior rating / not meet again
      */
-    public BuddyScoreBreakdown(
-            User candidate,
-            double totalScore,
-            double styleScore,
-            double interestAndHistoryScore,
-            double ratingScore,
-            Set<String> sharedInterestCommunityIds,
-            int sharedEventCount,
-            Double candidateAverageRating,
+    public BuddyScoreBreakdown(BuddyRecommendationContext context, double totalScore, double styleScore,
+            double interestAndHistoryScore, double ratingScore, Set<String> sharedInterestCommunityIds,
             boolean penalizedByPriorRating) {
-        this.candidate = Objects.requireNonNull(candidate, "candidate must not be null");
+        this.candidate = context.getCandidateUser();
         this.totalScore = totalScore;
         this.styleScore = styleScore;
         this.interestAndHistoryScore = interestAndHistoryScore;
         this.ratingScore = ratingScore;
-        this.sharedInterestCommunityIds = sharedInterestCommunityIds == null
-                ? Collections.emptySet()
-                : Collections.unmodifiableSet(new LinkedHashSet<>(sharedInterestCommunityIds));
-        this.sharedEventCount = sharedEventCount;
-        this.candidateAverageRating = candidateAverageRating;
+        this.sharedInterestCommunityIds = Collections.unmodifiableSet(new LinkedHashSet<>(
+                Objects.requireNonNullElse(sharedInterestCommunityIds, Collections.emptySet())));
+        this.sharedEventCount = context.getSharedEventCount();
+        this.candidateAverageRating = context.getCandidateAverageRating();
         this.penalizedByPriorRating = penalizedByPriorRating;
     }
 

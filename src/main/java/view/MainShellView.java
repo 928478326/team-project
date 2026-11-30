@@ -1,9 +1,5 @@
 package view;
 
-import interface_adapter.SessionState;
-import interface_adapter.SessionViewModel;
-import interface_adapter.ViewManagerModel;
-import interface_adapter.account.LogoutController;
 import java.awt.BorderLayout;
 import java.awt.CardLayout;
 import java.awt.FlowLayout;
@@ -13,11 +9,17 @@ import java.beans.PropertyChangeListener;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Objects;
+
 import javax.swing.BorderFactory;
 import javax.swing.JButton;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.SwingUtilities;
+
+import interface_adapter.SessionState;
+import interface_adapter.SessionViewModel;
+import interface_adapter.ViewManagerModel;
+import interface_adapter.account.LogoutController;
 
 /**
  * Shared post-login navigation shell hosting all feature tabs in a central {@link CardLayout}.
@@ -27,9 +29,12 @@ import javax.swing.SwingUtilities;
  * does not require editing this shell.
  */
 public final class MainShellView extends JPanel implements PropertyChangeListener {
+    private static final int GAP = 8;
+    private static final int PADDING = 12;
+    private static final float TITLE_SIZE = 16f;
 
     private final SessionViewModel sessionViewModel;
-    private final JPanel tabButtonsPanel = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 4));
+    private final JPanel tabButtonsPanel = new JPanel(new FlowLayout(FlowLayout.LEFT, GAP, 4));
     private final CardLayout contentLayout = new CardLayout();
     private final JPanel contentPanel = new JPanel(contentLayout);
     private final JLabel userLabel = new JLabel("Not signed in");
@@ -46,16 +51,16 @@ public final class MainShellView extends JPanel implements PropertyChangeListene
 
         setLayout(new BorderLayout());
 
-        JPanel headerPanel = new JPanel(new BorderLayout());
-        headerPanel.setBorder(BorderFactory.createEmptyBorder(8, 12, 8, 12));
+        final JPanel headerPanel = new JPanel(new BorderLayout());
+        headerPanel.setBorder(BorderFactory.createEmptyBorder(GAP, PADDING, GAP, PADDING));
 
-        JLabel titleLabel = new JLabel("CampusBuddy");
-        titleLabel.setFont(titleLabel.getFont().deriveFont(Font.BOLD, 16f));
+        final JLabel titleLabel = new JLabel("CampusBuddy");
+        titleLabel.setFont(titleLabel.getFont().deriveFont(Font.BOLD, TITLE_SIZE));
 
-        JPanel leftHeader = new JPanel(new FlowLayout(FlowLayout.LEFT, 12, 0));
+        final JPanel leftHeader = new JPanel(new FlowLayout(FlowLayout.LEFT, PADDING, 0));
         leftHeader.add(titleLabel);
 
-        JPanel rightHeader = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
+        final JPanel rightHeader = new JPanel(new FlowLayout(FlowLayout.RIGHT, GAP, 0));
         rightHeader.add(userLabel);
         rightHeader.add(logoutButton);
 
@@ -66,7 +71,7 @@ public final class MainShellView extends JPanel implements PropertyChangeListene
         headerPanel.add(tabButtonsPanel, BorderLayout.SOUTH);
 
         logoutButton.addActionListener(
-                e -> {
+                event -> {
                     if (logoutController != null) {
                         logoutController.execute(sessionViewModel.getState().getUsername());
                     }
@@ -101,10 +106,10 @@ public final class MainShellView extends JPanel implements PropertyChangeListene
         Objects.requireNonNull(panel, "panel must not be null");
 
         contentPanel.add(panel, tabKey);
-        tabRefreshCallbacks.put(tabKey, onActivated == null ? () -> {} : onActivated);
+        tabRefreshCallbacks.put(tabKey, Objects.requireNonNullElse(onActivated, () -> { }));
 
-        JButton tabButton = new JButton(tabLabel);
-        tabButton.addActionListener(e -> showTab(tabKey));
+        final JButton tabButton = new JButton(tabLabel);
+        tabButton.addActionListener(event -> showTab(tabKey));
         tabButtonsPanel.add(tabButton);
 
         if (activeTabKey == null) {
@@ -121,33 +126,32 @@ public final class MainShellView extends JPanel implements PropertyChangeListene
      * @param tabKey registered tab key
      */
     public void showTab(String tabKey) {
-        if (!tabRefreshCallbacks.containsKey(tabKey)) {
-            return;
-        }
-        activeTabKey = tabKey;
-        contentLayout.show(contentPanel, tabKey);
-        if (sessionViewModel.getState().isLoggedIn()) {
-            tabRefreshCallbacks.get(tabKey).run();
+        if (tabRefreshCallbacks.containsKey(tabKey)) {
+            activeTabKey = tabKey;
+            contentLayout.show(contentPanel, tabKey);
+            if (sessionViewModel.getState().isLoggedIn()) {
+                tabRefreshCallbacks.get(tabKey).run();
+            }
         }
     }
 
     @Override
     public void propertyChange(PropertyChangeEvent evt) {
-        if (!SessionViewModel.STATE_PROPERTY.equals(evt.getPropertyName())) {
-            return;
-        }
-        SessionState sessionState = (SessionState) evt.getNewValue();
-        Runnable updateTask =
-                () -> {
-                    refreshSessionHeader(sessionState);
-                    if (sessionState != null && sessionState.isLoggedIn() && activeTabKey != null) {
-                        tabRefreshCallbacks.get(activeTabKey).run();
-                    }
-                };
-        if (SwingUtilities.isEventDispatchThread()) {
-            updateTask.run();
-        } else {
-            SwingUtilities.invokeLater(updateTask);
+        if (SessionViewModel.STATE_PROPERTY.equals(evt.getPropertyName())) {
+            final SessionState sessionState = (SessionState) evt.getNewValue();
+            final Runnable updateTask =
+                    () -> {
+                        refreshSessionHeader(sessionState);
+                        if (sessionState != null && sessionState.isLoggedIn() && activeTabKey != null) {
+                            tabRefreshCallbacks.get(activeTabKey).run();
+                        }
+                    };
+            if (SwingUtilities.isEventDispatchThread()) {
+                updateTask.run();
+            }
+            else {
+                SwingUtilities.invokeLater(updateTask);
+            }
         }
     }
 
@@ -155,7 +159,8 @@ public final class MainShellView extends JPanel implements PropertyChangeListene
         if (state != null && state.isLoggedIn()) {
             userLabel.setText("Logged in: " + state.getDisplayName());
             logoutButton.setEnabled(true);
-        } else {
+        }
+        else {
             userLabel.setText("Not signed in");
             logoutButton.setEnabled(false);
         }

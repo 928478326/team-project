@@ -1,5 +1,7 @@
 package use_case.create_event;
 
+import java.util.Objects;
+
 /**
  * Immutable input data for creating a community event.
  * Keeps raw strings for capacity and date-time so business validation remains inside the Interactor.
@@ -20,12 +22,12 @@ public final class CreateEventInputData {
             String description,
             String capacityText,
             String startsAtLocalText) {
-        this.creatorId = creatorId == null ? "" : creatorId.trim();
-        this.communityId = communityId == null ? "" : communityId.trim();
-        this.title = title == null ? "" : title;
-        this.description = description == null ? "" : description;
-        this.capacityText = capacityText == null ? "" : capacityText.trim();
-        this.startsAtLocalText = startsAtLocalText == null ? "" : startsAtLocalText.trim();
+        this.creatorId = Objects.toString(creatorId, "").trim();
+        this.communityId = Objects.toString(communityId, "").trim();
+        this.title = Objects.toString(title, "");
+        this.description = Objects.toString(description, "");
+        this.capacityText = Objects.toString(capacityText, "").trim();
+        this.startsAtLocalText = Objects.toString(startsAtLocalText, "").trim();
     }
 
     public String getCreatorId() {

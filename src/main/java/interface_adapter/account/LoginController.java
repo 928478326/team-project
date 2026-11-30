@@ -1,6 +1,7 @@
 package interface_adapter.account;
 
 import java.util.Objects;
+
 import use_case.login.LoginInputBoundary;
 import use_case.login.LoginInputData;
 
@@ -24,7 +25,7 @@ public final class LoginController {
      * @param password entered password
      */
     public void execute(String username, String password) {
-        LoginInputData inputData = new LoginInputData(username, password);
+        final LoginInputData inputData = new LoginInputData(username, password);
         interactor.execute(inputData);
     }
 }

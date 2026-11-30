@@ -1,9 +1,10 @@
 package use_case.view_calendar;
 
-import entity.Event;
 import java.io.IOException;
 import java.time.ZoneId;
 import java.util.List;
+
+import entity.Event;
 
 /**
  * External gateway abstraction for exporting events to standard iCalendar ({@code .ics}) format.

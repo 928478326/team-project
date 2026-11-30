@@ -1,0 +1,124 @@
+package view;
+
+import java.awt.Component;
+import java.awt.Dimension;
+import java.awt.GridBagConstraints;
+import java.awt.GridBagLayout;
+import java.awt.Insets;
+import java.time.LocalDate;
+import java.time.LocalTime;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
+import java.util.List;
+
+import javax.swing.BorderFactory;
+import javax.swing.DefaultComboBoxModel;
+import javax.swing.JButton;
+import javax.swing.JComboBox;
+import javax.swing.JLabel;
+import javax.swing.JPanel;
+import javax.swing.JScrollPane;
+import javax.swing.JSpinner;
+import javax.swing.JTextArea;
+import javax.swing.JTextField;
+import javax.swing.SpinnerNumberModel;
+
+import interface_adapter.community.CommunityEventsState.CommunityOption;
+import interface_adapter.community.CreateEventController;
+
+/** Collects the community, time and capacity for a new event. */
+final class CommunityEventForm {
+    private static final int GAP = 8;
+    private static final int TEXT_COLUMNS = 16;
+    private static final String BLANK_LABEL = " ";
+    private static final int FORM_WIDTH = 290;
+    private static final int DESCRIPTION_ROWS = 3;
+    private static final int DEFAULT_CAPACITY = 4;
+    private static final int MIN_CAPACITY = 1;
+    private static final int MAX_CAPACITY = 100;
+    private static final int DEFAULT_START_HOUR = 19;
+    private static final ZoneId TORONTO = ZoneId.of("America/Toronto");
+    private static final DateTimeFormatter START_FORMAT = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm");
+    private final DefaultComboBoxModel<CommunityOption> createCommunityModel = new DefaultComboBoxModel<>();
+    private final JComboBox<CommunityOption> createCommunityCombo = new JComboBox<>(createCommunityModel);
+    private final JTextField titleField = new JTextField(TEXT_COLUMNS);
+    private final JTextArea descriptionArea = new JTextArea(DESCRIPTION_ROWS, TEXT_COLUMNS);
+    private final JSpinner capacitySpinner =
+            new JSpinner(new SpinnerNumberModel(DEFAULT_CAPACITY, MIN_CAPACITY, MAX_CAPACITY, 1));
+    private final JTextField startsAtField = new JTextField(TEXT_COLUMNS);
+    private final JButton publishButton = new JButton("Publish event");
+
+    JPanel build(Runnable publish) {
+        final JPanel form = new JPanel(new GridBagLayout());
+        form.setBorder(BorderFactory.createTitledBorder("Publish an event"));
+        form.setPreferredSize(new Dimension(FORM_WIDTH, 0));
+        final GridBagConstraints gbc = new GridBagConstraints();
+        gbc.insets = new Insets(2, GAP / 2, 2, GAP / 2);
+        gbc.anchor = GridBagConstraints.WEST;
+        gbc.fill = GridBagConstraints.HORIZONTAL;
+        gbc.weightx = 1;
+        gbc.gridx = 0;
+        gbc.gridy = 0;
+
+        descriptionArea.setLineWrap(true);
+        descriptionArea.setWrapStyleWord(true);
+        startsAtField.setToolTipText("Toronto time, for example 2026-12-03 14:00");
+
+        addFormRow(form, gbc, "Community", createCommunityCombo);
+        addFormRow(form, gbc, "Title", titleField);
+        addFormRow(form, gbc, "Description (optional)", new JScrollPane(descriptionArea));
+        addFormRow(form, gbc, "Max people (" + MIN_CAPACITY + "-" + MAX_CAPACITY + ")", capacitySpinner);
+        addFormRow(form, gbc, "Starts at (yyyy-MM-dd HH:mm, Toronto)", startsAtField);
+
+        gbc.fill = GridBagConstraints.NONE;
+        gbc.anchor = GridBagConstraints.EAST;
+        gbc.insets = new Insets(GAP, GAP / 2, 2, GAP / 2);
+        form.add(publishButton, gbc);
+        gbc.gridy++;
+        gbc.weighty = 1;
+        form.add(new JLabel(BLANK_LABEL), gbc);
+
+        publishButton.addActionListener(event -> publish.run());
+        return form;
+    }
+
+    private static void addFormRow(JPanel form, GridBagConstraints gbc, String label, Component field) {
+        form.add(new JLabel(label), gbc);
+        gbc.gridy++;
+        form.add(field, gbc);
+        gbc.gridy++;
+    }
+
+    private static String communityIdOf(CommunityOption option) {
+        String communityId = "";
+        if (option != null) {
+            communityId = option.getCommunityId();
+        }
+        return communityId;
+    }
+
+    void reset() {
+        titleField.setText("");
+        descriptionArea.setText("");
+        capacitySpinner.setValue(DEFAULT_CAPACITY);
+        startsAtField.setText(LocalDate.now(TORONTO).plusDays(1).atTime(LocalTime.of(DEFAULT_START_HOUR, 0))
+                .format(START_FORMAT));
+    }
+
+    void setCommunities(List<CommunityOption> communities) {
+        final String selected = communityIdOf((CommunityOption) createCommunityCombo.getSelectedItem());
+        createCommunityModel.removeAllElements();
+        for (CommunityOption community : communities) {
+            createCommunityModel.addElement(community);
+            if (community.getCommunityId().equalsIgnoreCase(selected)) {
+                createCommunityCombo.setSelectedItem(community);
+            }
+        }
+    }
+
+    void publish(CreateEventController controller, String userId) {
+        final CommunityOption community = (CommunityOption) createCommunityCombo.getSelectedItem();
+        controller.execute(userId, communityIdOf(community), titleField.getText(), descriptionArea.getText(),
+                String.valueOf(capacitySpinner.getValue()), startsAtField.getText());
+    }
+}

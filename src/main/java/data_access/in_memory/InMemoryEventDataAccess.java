@@ -1,15 +1,16 @@
 package data_access.in_memory;
 
-import entity.Community;
-import entity.Event;
-import entity.Participation;
-import entity.User;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
+
+import entity.Community;
+import entity.Event;
+import entity.Participation;
+import entity.User;
 import use_case.browse_events.BrowseEventsDataAccessInterface;
 import use_case.browse_events.BrowseEventsInputData;
 import use_case.create_event.CreateEventDataAccessInterface;
@@ -51,10 +52,10 @@ public final class InMemoryEventDataAccess
     @Override
     public List<Event> findEventsByCommunity(String communityId) {
         synchronized (store) {
-            boolean all = communityId == null
+            final boolean all = communityId == null
                     || communityId.isBlank()
                     || BrowseEventsInputData.ALL_COMMUNITIES.equalsIgnoreCase(communityId);
-            List<Event> result = new ArrayList<>();
+            final List<Event> result = new ArrayList<>();
             for (Event event : store.eventsById().values()) {
                 if (all || event.getCommunityId().equalsIgnoreCase(communityId)) {
                     result.add(event);
@@ -110,45 +111,51 @@ public final class InMemoryEventDataAccess
     @Override
     public JoinAttemptResult joinAtomically(String userId, String eventId, Instant now) {
         synchronized (store) {
-            Event event = store.eventsById().get(eventId);
+            final Event event = store.eventsById().get(eventId);
+            final JoinAttemptResult result;
             if (event == null) {
-                return new JoinAttemptResult(Outcome.EVENT_NOT_FOUND, 0, 0, null);
+                result = new JoinAttemptResult(Outcome.EVENT_NOT_FOUND, 0, 0, null);
             }
-            String key = InMemoryCampusBuddyStore.participationKey(userId, eventId);
-            Participation existing = store.participationsByKey().get(key);
-            int currentCount = countParticipants(eventId);
-            if (existing != null) {
-                return new JoinAttemptResult(
-                        Outcome.ALREADY_JOINED,
-                        currentCount,
-                        event.getCapacity(),
-                        existing.getJoinedAt());
+            else {
+                result = joinExistingEvent(userId, event, now);
             }
-            if (!event.isOpenAt(now)) {
-                return new JoinAttemptResult(
-                        Outcome.EVENT_CLOSED, currentCount, event.getCapacity(), null);
-            }
-            if (!event.hasRemainingSeat(currentCount)) {
-                return new JoinAttemptResult(
-                        Outcome.FULL, currentCount, event.getCapacity(), null);
-            }
-            Participation created = new Participation(userId, eventId, now);
-            store.putParticipation(created);
-            return new JoinAttemptResult(
-                    Outcome.JOINED, currentCount + 1, event.getCapacity(), now);
+            return result;
         }
+    }
+
+    private JoinAttemptResult joinExistingEvent(String userId, Event event, Instant now) {
+        final String eventId = event.getEventId();
+        final String key = InMemoryCampusBuddyStore.participationKey(userId, eventId);
+        final Participation existing = store.participationsByKey().get(key);
+        final int count = countParticipants(eventId);
+        final int capacity = event.getCapacity();
+        final JoinAttemptResult result;
+        if (existing != null) {
+            result = new JoinAttemptResult(Outcome.ALREADY_JOINED, count, capacity, existing.getJoinedAt());
+        }
+        else if (!event.isOpenAt(now)) {
+            result = new JoinAttemptResult(Outcome.EVENT_CLOSED, count, capacity, null);
+        }
+        else if (!event.hasRemainingSeat(count)) {
+            result = new JoinAttemptResult(Outcome.FULL, count, capacity, null);
+        }
+        else {
+            store.putParticipation(new Participation(userId, eventId, now));
+            result = new JoinAttemptResult(Outcome.JOINED, count + 1, capacity, now);
+        }
+        return result;
     }
 
     @Override
     public List<Event> findJoinedEventsBetween(
             String userId, Instant inclusiveStart, Instant exclusiveEnd) {
         synchronized (store) {
-            List<Event> result = new ArrayList<>();
+            final List<Event> result = new ArrayList<>();
             for (Participation participation : store.participationsByKey().values()) {
                 if (!participation.getUserId().equals(userId)) {
                     continue;
                 }
-                Event event = store.eventsById().get(participation.getEventId());
+                final Event event = store.eventsById().get(participation.getEventId());
                 if (event != null
                         && !event.getStartsAt().isBefore(inclusiveStart)
                         && event.getStartsAt().isBefore(exclusiveEnd)) {

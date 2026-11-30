@@ -3,6 +3,7 @@ package interface_adapter.course_match;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
+
 import use_case.match_course_buddies.MatchCourseBuddiesOutputBoundary;
 import use_case.match_course_buddies.MatchCourseBuddiesOutputData;
 
@@ -21,7 +22,7 @@ public final class MatchCourseBuddiesPresenter implements MatchCourseBuddiesOutp
 
     @Override
     public void prepareSuccessView(MatchCourseBuddiesOutputData outputData) {
-        List<CourseMatchState.MatchRow> rows = new ArrayList<>();
+        final List<CourseMatchState.MatchRow> rows = new ArrayList<>();
         for (MatchCourseBuddiesOutputData.MatchItem item : outputData.getMatches()) {
             rows.add(
                     new CourseMatchState.MatchRow(
@@ -32,7 +33,7 @@ public final class MatchCourseBuddiesPresenter implements MatchCourseBuddiesOutp
                             item.getMatchScore(),
                             item.getOverlapSummaries()));
         }
-        CourseMatchState state = viewModel.getState();
+        final CourseMatchState state = viewModel.getState();
         state.setFilterMode(outputData.getFilterMode());
         state.setMatches(rows);
         state.setErrorMessage("");
@@ -42,7 +43,7 @@ public final class MatchCourseBuddiesPresenter implements MatchCourseBuddiesOutp
 
     @Override
     public void prepareFailView(String errorMessage) {
-        CourseMatchState state = viewModel.getState();
+        final CourseMatchState state = viewModel.getState();
         state.setStatusMessage("");
         state.setErrorMessage(errorMessage);
         viewModel.firePropertyChanged();

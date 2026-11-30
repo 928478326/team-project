@@ -1,5 +1,7 @@
 package use_case.rate_buddy;
 
+import java.util.Objects;
+
 /**
  * Immutable input data for submitting or updating a buddy rating.
  */
@@ -19,12 +21,12 @@ public final class RateBuddyInputData {
             int score,
             boolean wouldMeetAgain,
             String comment) {
-        this.raterId = raterId == null ? "" : raterId.trim();
-        this.rateeId = rateeId == null ? "" : rateeId.trim();
-        this.eventId = eventId == null ? "" : eventId.trim();
+        this.raterId = Objects.toString(raterId, "").trim();
+        this.rateeId = Objects.toString(rateeId, "").trim();
+        this.eventId = Objects.toString(eventId, "").trim();
         this.score = score;
         this.wouldMeetAgain = wouldMeetAgain;
-        this.comment = comment == null ? "" : comment;
+        this.comment = Objects.toString(comment, "");
     }
 
     public String getRaterId() {

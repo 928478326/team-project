@@ -1,13 +1,14 @@
 package data_access.in_memory;
 
-import entity.BuddyRating;
-import entity.Event;
-import entity.Participation;
-import entity.User;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
+
+import entity.BuddyRating;
+import entity.Event;
+import entity.Participation;
+import entity.User;
 import use_case.recommend_buddies.RecommendBuddiesDataAccessInterface;
 
 /**
@@ -32,7 +33,7 @@ public final class InMemoryRecommendationDataAccess
     @Override
     public List<User> findAllOtherUsers(String excludeUserId) {
         synchronized (store) {
-            List<User> result = new ArrayList<>();
+            final List<User> result = new ArrayList<>();
             for (User user : store.usersById().values()) {
                 if (!user.getUserId().equals(excludeUserId)) {
                     result.add(user);

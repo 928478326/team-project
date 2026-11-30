@@ -13,6 +13,7 @@ import entity.BuddyRating;
 import use_case.rate_buddy.RateBuddyDataAccessInterface;
 import use_case.view_rateable_buddies.ViewRateableBuddiesDataAccessInterface;
 import use_case.view_rateable_buddies.ViewRateableBuddiesOutputData.RateableBuddyItem;
+import use_case.view_rateable_buddies.ViewRateableBuddiesOutputData.SharedMeetup;
 
 /** Reads shared meetups and stores feedback for eligible participants. */
 public final class SqliteRatingDataAccess
@@ -55,10 +56,11 @@ public final class SqliteRatingDataAccess
     private RateableBuddyItem readItem(ResultSet row) throws SQLException {
         final int score = row.getInt("score");
         final boolean alreadyRated = !row.wasNull();
-        return new RateableBuddyItem(row.getString("event_id"), row.getString("title"),
-                Instant.ofEpochMilli(row.getLong("starts_at_ms")), row.getString("user_id"),
-                row.getString("display_name"), alreadyRated, score, row.getBoolean("would_meet_again"),
-                row.getString("comment"));
+        return new RateableBuddyItem(
+                new SharedMeetup(row.getString("event_id"), row.getString("title"),
+                        Instant.ofEpochMilli(row.getLong("starts_at_ms"))),
+                row.getString("user_id"), row.getString("display_name"), alreadyRated, score,
+                row.getBoolean("would_meet_again"), row.getString("comment"));
     }
 
     @Override

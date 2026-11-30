@@ -1,6 +1,7 @@
 package interface_adapter.recommendation;
 
 import java.util.Objects;
+
 import use_case.recommend_buddies.RecommendBuddiesInputBoundary;
 import use_case.recommend_buddies.RecommendBuddiesInputData;
 

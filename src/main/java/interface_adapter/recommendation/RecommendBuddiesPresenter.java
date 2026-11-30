@@ -6,6 +6,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
+
 import use_case.recommend_buddies.RecommendBuddiesOutputBoundary;
 import use_case.recommend_buddies.RecommendBuddiesOutputData;
 
@@ -29,36 +30,24 @@ public final class RecommendBuddiesPresenter implements RecommendBuddiesOutputBo
 
     @Override
     public void prepareSuccessView(RecommendBuddiesOutputData outputData) {
-        List<RecommendationState.RecommendationCard> cards = new ArrayList<>();
-        for (RecommendBuddiesOutputData.BuddyRecommendationItem item :
-                outputData.getRecommendations()) {
-            String totalLabel = String.format(Locale.ROOT, "%.0f/100", item.getTotalScore());
-            String breakdown = String.format(
+        final List<RecommendationState.RecommendationCard> cards = new ArrayList<>();
+        for (RecommendBuddiesOutputData.BuddyRecommendationItem item
+                : outputData.getRecommendations()) {
+            final String totalLabel = String.format(Locale.ROOT, "%.0f/100", item.getTotalScore());
+            final String breakdown = String.format(
                     Locale.ROOT,
                     "Style %.0f/35 | Interests & History %.0f/35 | Rating %.0f/30",
                     item.getStyleScore(),
                     item.getInterestAndHistoryScore(),
                     item.getRatingScore());
             cards.add(
-                    new RecommendationState.RecommendationCard(
-                            item.getUserId(),
-                            item.getDisplayName(),
-                            item.getContactInfo(),
-                            item.getWeekendStyleLabel(),
-                            totalLabel,
-                            breakdown,
-                            item.getSharedCommunities(),
-                            item.getSharedEventCount(),
-                            item.getAverageRatingDisplay(),
-                            item.isPenalized(),
-                            item.getExplanation(),
-                            item.getIcebreaker()));
+                    new RecommendationState.RecommendationCard(item, totalLabel, breakdown));
         }
 
-        List<RecommendationState.SuggestedEventRow> eventRows = new ArrayList<>();
-        for (RecommendBuddiesOutputData.SuggestedEventItem eventItem :
-                outputData.getSuggestedEvents()) {
-            String startsAtText =
+        final List<RecommendationState.SuggestedEventRow> eventRows = new ArrayList<>();
+        for (RecommendBuddiesOutputData.SuggestedEventItem eventItem
+                : outputData.getSuggestedEvents()) {
+            final String startsAtText =
                     eventItem.getStartsAt().atZone(displayZone).format(EVENT_FORMATTER);
             eventRows.add(
                     new RecommendationState.SuggestedEventRow(
@@ -68,7 +57,7 @@ public final class RecommendBuddiesPresenter implements RecommendBuddiesOutputBo
                             startsAtText));
         }
 
-        RecommendationState state = viewModel.getState();
+        final RecommendationState state = viewModel.getState();
         state.setRecommendations(cards);
         state.setSuggestedEvents(eventRows);
         state.setAiGenerated(outputData.isAiGenerated());
@@ -79,7 +68,7 @@ public final class RecommendBuddiesPresenter implements RecommendBuddiesOutputBo
 
     @Override
     public void prepareFailView(String errorMessage) {
-        RecommendationState state = viewModel.getState();
+        final RecommendationState state = viewModel.getState();
         state.setStatusMessage("");
         state.setErrorMessage(errorMessage);
         viewModel.firePropertyChanged();

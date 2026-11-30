@@ -3,6 +3,7 @@ package use_case.edit_schedule;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Objects;
 
 /**
  * Immutable output data for a student's course schedule.
@@ -13,10 +14,9 @@ public final class EditScheduleOutputData {
     private final String statusMessage;
 
     public EditScheduleOutputData(List<EnrollmentItem> enrollments, String statusMessage) {
-        this.enrollments = enrollments == null
-                ? Collections.emptyList()
-                : Collections.unmodifiableList(new ArrayList<>(enrollments));
-        this.statusMessage = statusMessage == null ? "" : statusMessage;
+        this.enrollments = Collections.unmodifiableList(new ArrayList<>(
+                Objects.requireNonNullElse(enrollments, Collections.emptyList())));
+        this.statusMessage = Objects.toString(statusMessage, "");
     }
 
     public List<EnrollmentItem> getEnrollments() {
@@ -40,9 +40,9 @@ public final class EditScheduleOutputData {
         public EnrollmentItem(
                 String courseCode, String courseTitle, String lecSection, String tutSection) {
             this.courseCode = courseCode;
-            this.courseTitle = courseTitle == null ? "" : courseTitle;
+            this.courseTitle = Objects.toString(courseTitle, "");
             this.lecSection = lecSection;
-            this.tutSection = tutSection == null ? "" : tutSection;
+            this.tutSection = Objects.toString(tutSection, "");
         }
 
         public String getCourseCode() {

@@ -1,11 +1,12 @@
 package use_case.recommend_buddies;
 
+import java.util.List;
+import java.util.Optional;
+
 import entity.BuddyRating;
 import entity.Event;
 import entity.Participation;
 import entity.User;
-import java.util.List;
-import java.util.Optional;
 
 /**
  * Narrow Data Access Interface for loading the read-only snapshot required by the

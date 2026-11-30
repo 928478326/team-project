@@ -34,6 +34,7 @@ public final class BuddyRating {
      * @param wouldMeetAgain whether the rater wants to hang out with the ratee again
      * @param comment optional feedback comment (max {@value #MAX_COMMENT_LENGTH} chars)
      * @param ratedAt UTC timestamp when the rating was recorded (non-null)
+     * @throws IllegalArgumentException if the rating is invalid or the user rates themselves
      */
     public BuddyRating(
             String raterId,
@@ -53,7 +54,7 @@ public final class BuddyRating {
             throw new IllegalArgumentException(
                     "Rating score must be between " + MIN_SCORE + " and " + MAX_SCORE + ".");
         }
-        String sanitizedComment = comment == null ? "" : comment.trim();
+        final String sanitizedComment = Objects.toString(comment, "").trim();
         if (sanitizedComment.length() > MAX_COMMENT_LENGTH) {
             throw new IllegalArgumentException(
                     "Comment must not exceed " + MAX_COMMENT_LENGTH + " characters.");

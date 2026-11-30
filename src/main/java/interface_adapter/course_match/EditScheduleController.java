@@ -1,6 +1,7 @@
 package interface_adapter.course_match;
 
 import java.util.Objects;
+
 import use_case.edit_schedule.EditScheduleInputBoundary;
 import use_case.edit_schedule.EditScheduleInputData;
 
@@ -17,11 +18,22 @@ public final class EditScheduleController {
         this.interactor = Objects.requireNonNull(interactor, "interactor must not be null");
     }
 
+    /**
+     * Loads the saved course schedule.
+     * @param userId signed-in student ID
+     */
     public void loadSchedule(String userId) {
         interactor.execute(
                 new EditScheduleInputData(userId, EditScheduleInputData.Action.LOAD, "", "", ""));
     }
 
+    /**
+     * Adds or updates a course enrollment.
+     * @param userId signed-in student ID
+     * @param courseCode course identifier
+     * @param lecSection lecture section
+     * @param tutSection optional tutorial section
+     */
     public void addCourse(String userId, String courseCode, String lecSection, String tutSection) {
         interactor.execute(
                 new EditScheduleInputData(
@@ -32,6 +44,11 @@ public final class EditScheduleController {
                         tutSection));
     }
 
+    /**
+     * Removes a course from the saved schedule.
+     * @param userId signed-in student ID
+     * @param courseCode course identifier
+     */
     public void removeCourse(String userId, String courseCode) {
         interactor.execute(
                 new EditScheduleInputData(

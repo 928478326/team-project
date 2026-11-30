@@ -32,6 +32,7 @@ public final class Event {
      * @param description optional event description
      * @param capacity maximum number of participants ({@value #MIN_CAPACITY}..{@value #MAX_CAPACITY})
      * @param startsAt UTC instant when the event begins (non-null)
+     * @throws IllegalArgumentException if a required field or capacity is invalid
      */
     public Event(
             String eventId,
@@ -45,7 +46,7 @@ public final class Event {
         this.communityId = requireNonBlank(communityId, "communityId").toLowerCase(Locale.ROOT);
         this.creatorId = requireNonBlank(creatorId, "creatorId");
         this.title = requireNonBlank(title, "title");
-        this.description = description == null ? "" : description.trim();
+        this.description = Objects.toString(description, "").trim();
         if (capacity < MIN_CAPACITY || capacity > MAX_CAPACITY) {
             throw new IllegalArgumentException(
                     "Event capacity must be between " + MIN_CAPACITY + " and " + MAX_CAPACITY + ".");

@@ -29,6 +29,7 @@ public final class Community {
      *
      * @param communityId canonical lowercase identifier (non-blank)
      * @param name human-readable community name (non-blank)
+     * @throws IllegalArgumentException if the community ID or name is blank
      */
     public Community(String communityId, String name) {
         if (communityId == null || communityId.isBlank()) {

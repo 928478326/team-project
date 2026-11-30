@@ -5,6 +5,8 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
 
+import use_case.browse_events.BrowseEventsOutputData.EventItem;
+
 /**
  * UI state for the Community Events view.
  *
@@ -114,29 +116,18 @@ public final class CommunityEventsState {
         private final boolean joinedByCurrentUser;
         private final boolean openForJoin;
 
-        public EventRow(
-                String eventId,
-                String communityId,
-                String communityName,
-                String creatorDisplayName,
-                String title,
-                String description,
-                String startsAtDisplay,
-                int joinedCount,
-                int capacity,
-                boolean joinedByCurrentUser,
-                boolean openForJoin) {
-            this.eventId = eventId;
-            this.communityId = communityId;
-            this.communityName = communityName;
-            this.creatorDisplayName = creatorDisplayName;
-            this.title = title;
-            this.description = description;
+        public EventRow(EventItem item, String startsAtDisplay) {
+            this.eventId = item.getEventId();
+            this.communityId = item.getCommunityId();
+            this.communityName = item.getCommunityName();
+            this.creatorDisplayName = item.getCreatorDisplayName();
+            this.title = item.getTitle();
+            this.description = item.getDescription();
             this.startsAtDisplay = startsAtDisplay;
-            this.joinedCount = joinedCount;
-            this.capacity = capacity;
-            this.joinedByCurrentUser = joinedByCurrentUser;
-            this.openForJoin = openForJoin;
+            this.joinedCount = item.getJoinedCount();
+            this.capacity = item.getCapacity();
+            this.joinedByCurrentUser = item.isJoinedByCurrentUser();
+            this.openForJoin = item.isOpenForJoin();
         }
 
         public String getEventId() {

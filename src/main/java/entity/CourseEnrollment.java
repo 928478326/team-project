@@ -29,6 +29,7 @@ public final class CourseEnrollment {
      * @param courseCode UofT course code (e.g., {@code CSC207H1F})
      * @param lecSection lecture section code (e.g., {@code LEC0101})
      * @param tutSection optional tutorial/practical section (e.g., {@code TUT0201}, or blank/null)
+     * @throws IllegalArgumentException if a required value is blank or a course or section code is invalid
      */
     public CourseEnrollment(
             String userId, String courseCode, String lecSection, String tutSection) {
@@ -46,12 +47,13 @@ public final class CourseEnrollment {
      *
      * @param rawCourseCode raw course code input
      * @return canonical uppercase course code
+     * @throws IllegalArgumentException if a required value is blank or a course or section code is invalid
      */
     public static String normalizeCourseCode(String rawCourseCode) {
         if (rawCourseCode == null || rawCourseCode.isBlank()) {
             throw new IllegalArgumentException("Course code must not be blank.");
         }
-        String normalized = rawCourseCode.trim().toUpperCase(Locale.ROOT);
+        final String normalized = rawCourseCode.trim().toUpperCase(Locale.ROOT);
         if (!COURSE_CODE_PATTERN.matcher(normalized).matches()) {
             throw new IllegalArgumentException(
                     "Invalid UofT course code (expected e.g. CSC207H1F): " + rawCourseCode);
@@ -64,12 +66,13 @@ public final class CourseEnrollment {
      *
      * @param rawLecSection raw lecture section input
      * @return canonical uppercase lecture section
+     * @throws IllegalArgumentException if a required value is blank or a course or section code is invalid
      */
     public static String normalizeLecSection(String rawLecSection) {
         if (rawLecSection == null || rawLecSection.isBlank()) {
             throw new IllegalArgumentException("Lecture section must not be blank (e.g. LEC0101).");
         }
-        String normalized = rawLecSection.trim().toUpperCase(Locale.ROOT);
+        final String normalized = rawLecSection.trim().toUpperCase(Locale.ROOT);
         if (!LEC_SECTION_PATTERN.matcher(normalized).matches()) {
             throw new IllegalArgumentException(
                     "Invalid lecture section (expected e.g. LEC0101): " + rawLecSection);
@@ -82,15 +85,16 @@ public final class CourseEnrollment {
      *
      * @param rawTutSection raw tutorial section input (may be null or blank)
      * @return canonical uppercase tutorial section, or {@code ""} if absent
+     * @throws IllegalArgumentException if a required value is blank or a course or section code is invalid
      */
     public static String normalizeTutSection(String rawTutSection) {
-        if (rawTutSection == null || rawTutSection.isBlank()) {
-            return "";
-        }
-        String normalized = rawTutSection.trim().toUpperCase(Locale.ROOT);
-        if (!TUT_SECTION_PATTERN.matcher(normalized).matches()) {
-            throw new IllegalArgumentException(
-                    "Invalid tutorial section (expected e.g. TUT0201 or blank): " + rawTutSection);
+        String normalized = "";
+        if (rawTutSection != null && !rawTutSection.isBlank()) {
+            normalized = rawTutSection.trim().toUpperCase(Locale.ROOT);
+            if (!TUT_SECTION_PATTERN.matcher(normalized).matches()) {
+                throw new IllegalArgumentException(
+                        "Invalid tutorial section (expected e.g. TUT0201 or blank): " + rawTutSection);
+            }
         }
         return normalized;
     }

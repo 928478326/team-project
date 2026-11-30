@@ -1,8 +1,9 @@
 package use_case.recommend_buddies;
 
-import entity.BuddyScoringStrategy;
 import java.time.Clock;
 import java.util.Objects;
+
+import entity.BuddyScoringStrategy;
 
 /**
  * Interactor implementing the 3+4 buddy recommendation pipeline with resilient LLM explanations.

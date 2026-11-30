@@ -1,6 +1,7 @@
 package interface_adapter.community;
 
 import java.util.Objects;
+
 import use_case.browse_events.BrowseEventsInputBoundary;
 import use_case.browse_events.BrowseEventsInputData;
 

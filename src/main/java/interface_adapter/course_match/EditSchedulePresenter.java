@@ -3,6 +3,7 @@ package interface_adapter.course_match;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
+
 import use_case.edit_schedule.EditScheduleOutputBoundary;
 import use_case.edit_schedule.EditScheduleOutputData;
 
@@ -21,7 +22,7 @@ public final class EditSchedulePresenter implements EditScheduleOutputBoundary {
 
     @Override
     public void prepareSuccessView(EditScheduleOutputData outputData) {
-        List<CourseMatchState.EnrollmentRow> rows = new ArrayList<>();
+        final List<CourseMatchState.EnrollmentRow> rows = new ArrayList<>();
         for (EditScheduleOutputData.EnrollmentItem item : outputData.getEnrollments()) {
             rows.add(
                     new CourseMatchState.EnrollmentRow(
@@ -30,7 +31,7 @@ public final class EditSchedulePresenter implements EditScheduleOutputBoundary {
                             item.getLecSection(),
                             item.getTutSection()));
         }
-        CourseMatchState state = viewModel.getState();
+        final CourseMatchState state = viewModel.getState();
         state.setEnrollments(rows);
         state.setErrorMessage("");
         state.setStatusMessage(outputData.getStatusMessage());
@@ -39,7 +40,7 @@ public final class EditSchedulePresenter implements EditScheduleOutputBoundary {
 
     @Override
     public void prepareFailView(String errorMessage) {
-        CourseMatchState state = viewModel.getState();
+        final CourseMatchState state = viewModel.getState();
         state.setStatusMessage("");
         state.setErrorMessage(errorMessage);
         viewModel.firePropertyChanged();

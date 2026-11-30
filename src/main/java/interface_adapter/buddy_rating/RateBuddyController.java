@@ -1,6 +1,7 @@
 package interface_adapter.buddy_rating;
 
 import java.util.Objects;
+
 import use_case.rate_buddy.RateBuddyInputBoundary;
 import use_case.rate_buddy.RateBuddyInputData;
 

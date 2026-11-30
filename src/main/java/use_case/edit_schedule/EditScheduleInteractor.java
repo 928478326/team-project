@@ -1,11 +1,10 @@
-
 package use_case.edit_schedule;
-
-import entity.CourseEnrollment;
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
+
+import entity.CourseEnrollment;
 
 /**
  * Interactor implementing schedule loading,
@@ -29,15 +28,19 @@ public final class EditScheduleInteractor
 
     @Override
     public void execute(EditScheduleInputData inputData) {
-        String userId = inputData.getUserId();
+        final String userId = inputData.getUserId();
 
         if (userId.isBlank()) {
             outputBoundary.prepareFailView(
                 "User ID must not be blank.");
-            return;
         }
+        else {
+            updateSchedule(inputData, userId);
+        }
+    }
 
-        String statusMessage;
+    private void updateSchedule(EditScheduleInputData inputData, String userId) {
+        final String statusMessage;
 
         try {
             switch (inputData.getAction()) {
@@ -46,7 +49,7 @@ public final class EditScheduleInteractor
                     break;
 
                 case ADD:
-                    CourseEnrollment enrollment = new CourseEnrollment(
+                    final CourseEnrollment enrollment = new CourseEnrollment(
                         userId,
                         inputData.getCourseCode(),
                         inputData.getLecSection(),
@@ -57,7 +60,7 @@ public final class EditScheduleInteractor
                     break;
 
                 case REMOVE:
-                    String courseCode =
+                    final String courseCode =
                         CourseEnrollment.normalizeCourseCode(
                             inputData.getCourseCode());
 
@@ -66,19 +69,17 @@ public final class EditScheduleInteractor
                     break;
 
                 default:
-                    outputBoundary.prepareFailView(
-                        "Unsupported action.");
-                    return;
+                    throw new IllegalArgumentException("Unsupported action.");
             }
 
-            List<CourseEnrollment> enrollments =
+            final List<CourseEnrollment> enrollments =
                 dataAccess.findEnrollmentsByUser(userId);
 
-            List<EditScheduleOutputData.EnrollmentItem> items =
+            final List<EditScheduleOutputData.EnrollmentItem> items =
                 new ArrayList<>();
 
             for (CourseEnrollment enrollment : enrollments) {
-                String courseTitle = catalogGateway
+                final String courseTitle = catalogGateway
                     .findCourseTitle(enrollment.getCourseCode())
                     .orElse("");
 
@@ -92,9 +93,11 @@ public final class EditScheduleInteractor
             outputBoundary.prepareSuccessView(
                 new EditScheduleOutputData(items, statusMessage));
 
-        } catch (IllegalArgumentException exception) {
+        }
+        catch (IllegalArgumentException exception) {
             outputBoundary.prepareFailView(exception.getMessage());
-        } catch (UnsupportedOperationException | IllegalStateException exception) {
+        }
+        catch (UnsupportedOperationException | IllegalStateException exception) {
             outputBoundary.prepareFailView(
                 "Schedule storage is unavailable. Please try again.");
         }

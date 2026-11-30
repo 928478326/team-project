@@ -29,34 +29,94 @@ import use_case.view_rateable_buddies.ViewRateableBuddiesDataAccessInterface;
  */
 public interface DataAccessBundle {
 
+    /**
+     * Provides password hashing for account creation and login.
+     * @return the password hashing service used by signup and login
+     */
     PasswordHasher passwordHasher();
 
+    /**
+     * Supports registering a new account.
+     * @return the account registration store
+     */
     SignupDataAccessInterface signupDataAccess();
 
+    /**
+     * Looks up accounts during login.
+     * @return the account lookup used for authentication
+     */
     LoginDataAccessInterface loginDataAccess();
 
+    /**
+     * Lists community events and participation.
+     * @return the community event query port
+     */
     BrowseEventsDataAccessInterface browseEventsDataAccess();
 
+    /**
+     * Publishes events with a capacity and start time.
+     * @return the store used to publish community events
+     */
     CreateEventDataAccessInterface createEventDataAccess();
 
+    /**
+     * Reserves a place at an event.
+     * @return the atomic event participation store
+     */
     JoinEventDataAccessInterface joinEventDataAccess();
 
+    /**
+     * Loads events joined by a student.
+     * @return the personal calendar query port
+     */
     ViewCalendarDataAccessInterface viewCalendarDataAccess();
 
+    /**
+     * Looks up holidays for the calendar.
+     * @return the Canadian holiday lookup
+     */
     PublicHolidayGateway publicHolidayGateway();
 
+    /**
+     * Writes a calendar export.
+     * @return the iCalendar file exporter
+     */
     CalendarExportGateway calendarExportGateway();
 
+    /**
+     * Reads and changes course enrollments.
+     * @return the enrollment store for schedule edits
+     */
     EditScheduleDataAccessInterface editScheduleDataAccess();
 
+    /**
+     * Resolves course codes to titles.
+     * @return the course title lookup
+     */
     CourseCatalogGateway courseCatalogGateway();
 
+    /**
+     * Finds students with overlapping schedules.
+     * @return the query port for matching course enrollments
+     */
     MatchCourseBuddiesDataAccessInterface matchCourseBuddiesDataAccess();
 
+    /**
+     * Finds past meetups eligible for feedback.
+     * @return the shared meetup and prior rating query port
+     */
     ViewRateableBuddiesDataAccessInterface viewRateableBuddiesDataAccess();
 
+    /**
+     * Records feedback for a shared meetup.
+     * @return the store for submitting and revising buddy ratings
+     */
     RateBuddyDataAccessInterface rateBuddyDataAccess();
 
+    /**
+     * Reads and updates the signed-in profile.
+     * @return the owner profile store
+     */
     EditProfileDataAccessInterface editProfileDataAccess();
 
     /**
@@ -65,9 +125,21 @@ public interface DataAccessBundle {
      */
     LlmProfileEnrichmentGateway profileEnrichmentGateway();
 
+    /**
+     * Looks up candidate buddies and common activities.
+     * @return the candidate and shared activity query port
+     */
     RecommendBuddiesDataAccessInterface recommendBuddiesDataAccess();
 
+    /**
+     * Generates explanations for a recommendation.
+     * @return the primary recommendation explanation service
+     */
     LlmRecommendationGateway primaryLlmGateway();
 
+    /**
+     * Supplies explanations when the primary service is unavailable.
+     * @return the offline recommendation explanation service
+     */
     LlmRecommendationGateway fallbackLlmGateway();
 }

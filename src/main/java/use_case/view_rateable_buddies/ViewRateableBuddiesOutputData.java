@@ -4,6 +4,7 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Objects;
 
 /**
  * Immutable output data for viewing buddies eligible for rating.
@@ -13,13 +14,25 @@ public final class ViewRateableBuddiesOutputData {
     private final List<RateableBuddyItem> items;
 
     public ViewRateableBuddiesOutputData(List<RateableBuddyItem> items) {
-        this.items = items == null
-                ? Collections.emptyList()
-                : Collections.unmodifiableList(new ArrayList<>(items));
+        this.items = Collections.unmodifiableList(new ArrayList<>(
+                Objects.requireNonNullElse(items, Collections.emptyList())));
     }
 
     public List<RateableBuddyItem> getItems() {
         return items;
+    }
+
+    /** Identifies the shared meetup associated with a buddy rating. */
+    public static final class SharedMeetup {
+        private final String eventId;
+        private final String title;
+        private final Instant startsAt;
+
+        public SharedMeetup(String eventId, String title, Instant startsAt) {
+            this.eventId = eventId;
+            this.title = title;
+            this.startsAt = startsAt;
+        }
     }
 
     /**
@@ -37,25 +50,17 @@ public final class ViewRateableBuddiesOutputData {
         private final boolean existingWouldMeetAgain;
         private final String existingComment;
 
-        public RateableBuddyItem(
-                String eventId,
-                String eventTitle,
-                Instant eventStartsAt,
-                String buddyUserId,
-                String buddyDisplayName,
-                boolean alreadyRated,
-                int existingScore,
-                boolean existingWouldMeetAgain,
-                String existingComment) {
-            this.eventId = eventId;
-            this.eventTitle = eventTitle;
-            this.eventStartsAt = eventStartsAt;
+        public RateableBuddyItem(SharedMeetup meetup, String buddyUserId, String buddyDisplayName,
+                boolean alreadyRated, int existingScore, boolean existingWouldMeetAgain, String existingComment) {
+            this.eventId = meetup.eventId;
+            this.eventTitle = meetup.title;
+            this.eventStartsAt = meetup.startsAt;
             this.buddyUserId = buddyUserId;
             this.buddyDisplayName = buddyDisplayName;
             this.alreadyRated = alreadyRated;
             this.existingScore = existingScore;
             this.existingWouldMeetAgain = existingWouldMeetAgain;
-            this.existingComment = existingComment == null ? "" : existingComment;
+            this.existingComment = Objects.toString(existingComment, "");
         }
 
         public String getEventId() {

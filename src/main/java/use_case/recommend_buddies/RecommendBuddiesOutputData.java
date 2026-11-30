@@ -4,6 +4,10 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Objects;
+
+import entity.BuddyScoreBreakdown;
+import entity.User;
 
 /**
  * Immutable output data for 3+4 buddy recommendations and suggested upcoming events.
@@ -20,14 +24,12 @@ public final class RecommendBuddiesOutputData {
             List<SuggestedEventItem> suggestedEvents,
             boolean aiGenerated,
             String statusMessage) {
-        this.recommendations = recommendations == null
-                ? Collections.emptyList()
-                : Collections.unmodifiableList(new ArrayList<>(recommendations));
-        this.suggestedEvents = suggestedEvents == null
-                ? Collections.emptyList()
-                : Collections.unmodifiableList(new ArrayList<>(suggestedEvents));
+        this.recommendations = Collections.unmodifiableList(new ArrayList<>(
+                Objects.requireNonNullElse(recommendations, Collections.emptyList())));
+        this.suggestedEvents = Collections.unmodifiableList(new ArrayList<>(
+                Objects.requireNonNullElse(suggestedEvents, Collections.emptyList())));
         this.aiGenerated = aiGenerated;
-        this.statusMessage = statusMessage == null ? "" : statusMessage;
+        this.statusMessage = Objects.toString(statusMessage, "");
     }
 
     public List<BuddyRecommendationItem> getRecommendations() {
@@ -66,37 +68,32 @@ public final class RecommendBuddiesOutputData {
         private final String explanation;
         private final String icebreaker;
 
-        public BuddyRecommendationItem(
-                String userId,
-                String displayName,
-                String contactInfo,
-                String weekendStyleLabel,
-                double totalScore,
-                double styleScore,
-                double interestAndHistoryScore,
-                double ratingScore,
-                List<String> sharedCommunities,
-                int sharedEventCount,
-                String averageRatingDisplay,
-                boolean penalized,
-                String explanation,
-                String icebreaker) {
-            this.userId = userId;
-            this.displayName = displayName;
-            this.contactInfo = contactInfo == null ? "" : contactInfo;
-            this.weekendStyleLabel = weekendStyleLabel;
-            this.totalScore = totalScore;
-            this.styleScore = styleScore;
-            this.interestAndHistoryScore = interestAndHistoryScore;
-            this.ratingScore = ratingScore;
-            this.sharedCommunities = sharedCommunities == null
-                    ? Collections.emptyList()
-                    : Collections.unmodifiableList(new ArrayList<>(sharedCommunities));
-            this.sharedEventCount = sharedEventCount;
-            this.averageRatingDisplay = averageRatingDisplay == null ? "No ratings yet" : averageRatingDisplay;
-            this.penalized = penalized;
-            this.explanation = explanation == null ? "" : explanation;
-            this.icebreaker = icebreaker == null ? "" : icebreaker;
+        /**
+         * Projects the scored candidate into the public recommendation card.
+         * @param score calculated score and the candidate it describes
+         * @param sharedCommunities display names of common communities
+         * @param averageRatingDisplay formatted rating, or null for an unrated candidate
+         * @param explanation reason for the recommendation
+         * @param icebreaker suggested conversation starter
+         */
+        public BuddyRecommendationItem(BuddyScoreBreakdown score, List<String> sharedCommunities,
+                String averageRatingDisplay, String explanation, String icebreaker) {
+            final User candidate = score.getCandidate();
+            this.userId = candidate.getUserId();
+            this.displayName = candidate.getDisplayName();
+            this.contactInfo = candidate.getPublicContactInfo();
+            this.weekendStyleLabel = candidate.getWeekendStyle().getDisplayName();
+            this.totalScore = score.getTotalScore();
+            this.styleScore = score.getStyleScore();
+            this.interestAndHistoryScore = score.getInterestAndHistoryScore();
+            this.ratingScore = score.getRatingScore();
+            this.sharedCommunities = Collections.unmodifiableList(new ArrayList<>(
+                    Objects.requireNonNullElse(sharedCommunities, Collections.emptyList())));
+            this.sharedEventCount = score.getSharedEventCount();
+            this.averageRatingDisplay = Objects.toString(averageRatingDisplay, "No ratings yet");
+            this.penalized = score.isPenalizedByPriorRating();
+            this.explanation = Objects.toString(explanation, "");
+            this.icebreaker = Objects.toString(icebreaker, "");
         }
 
         public String getUserId() {

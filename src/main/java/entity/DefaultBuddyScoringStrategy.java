@@ -3,7 +3,7 @@ package entity;
 import java.util.Collections;
 
 /**
- * Default 3+4 Buddy Recommendation Scoring Strategy:
+ * Scores a potential buddy using weekend preferences, shared interests and prior ratings.
  * <ul>
  *   <li>Dimension A (0..35): WeekendStyle compatibility</li>
  *   <li>Dimension B (0..35): Interested communities Jaccard (max 20)
@@ -30,18 +30,9 @@ public final class DefaultBuddyScoringStrategy implements BuddyScoringStrategy {
         // TODO [Track D]: Implement the deterministic 3+4 formula described above and
         // verify all branches (same/contrasting styles, Jaccard edge cases, shared events cap,
         // personal rating, global rating, cold start, and negative-rating penalty) in unit tests.
-        double styleScore = context.getCurrentUser()
+        final double styleScore = context.getCurrentUser()
                 .getWeekendStyle()
                 .compatibilityWith(context.getCandidateUser().getWeekendStyle());
-        return new BuddyScoreBreakdown(
-                context.getCandidateUser(),
-                styleScore,
-                styleScore,
-                0.0,
-                0.0,
-                Collections.emptySet(),
-                context.getSharedEventCount(),
-                context.getCandidateAverageRating(),
-                false);
+        return new BuddyScoreBreakdown(context, styleScore, styleScore, 0.0, 0.0, Collections.emptySet(), false);
     }
 }
