@@ -205,6 +205,7 @@ public final class CalendarView extends JPanel implements PropertyChangeListener
 
     private void loadMonth(YearMonth month) {
         final SessionState session = sessionViewModel.getState();
+        onSessionChanged(session);
         if (session.isLoggedIn() && viewCalendarController != null && !loading) {
             runInBackground("Loading " + monthTitle(month) + "...",
                 () -> viewCalendarController.loadMonth(session.getUserId(), month.getYear(), month.getMonthValue()));

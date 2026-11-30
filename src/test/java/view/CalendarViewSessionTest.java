@@ -87,6 +87,31 @@ class CalendarViewSessionTest {
         assertTrue(nextMonth.isEnabled());
     }
 
+    @Test
+    void signingInWithCalendarActiveLocksNavigationUntilTheFirstLoadFinishes() throws Exception {
+        final CalendarView[] calendar = new CalendarView[1];
+        SwingUtilities.invokeAndWait(() -> {
+            final MainShellView shell = new MainShellView(session);
+            calendar[0] = new CalendarView(calendarViewModel, session);
+            calendar[0].setViewCalendarController(new ViewCalendarController(new ViewCalendarInteractor(
+                    new SlowForAliceDataAccess(), (year, country) -> List.of(), (events, zone, path) -> { },
+                    new ViewCalendarPresenter(calendarViewModel, session), TORONTO)));
+            shell.addFeatureTab("calendar", "Calendar", calendar[0], calendar[0]::refreshData);
+        });
+        final JButton nextMonth = findButton(calendar[0], "Next >");
+        try {
+            signIn(ALICE);
+            SwingUtilities.invokeAndWait(() -> {
+                assertFalse(nextMonth.isEnabled());
+                nextMonth.doClick();
+            });
+        }
+        finally {
+            releaseAlice.countDown();
+        }
+        waitUntil(() -> nextMonth.isEnabled() && find(calendar[0], JTextArea.class).getText().contains("Alice"));
+    }
+
     private void signIn(String userId) throws Exception {
         SwingUtilities.invokeAndWait(() -> {
             session.setState(SessionState.loggedIn(userId, userId, userId));
