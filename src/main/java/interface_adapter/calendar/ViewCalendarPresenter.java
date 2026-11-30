@@ -7,6 +7,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
+import java.util.concurrent.Executor;
 
 import interface_adapter.SessionState;
 import interface_adapter.SessionViewModel;
@@ -34,6 +35,7 @@ public final class ViewCalendarPresenter implements ViewCalendarOutputBoundary {
 
     private final CalendarViewModel viewModel;
     private final SessionViewModel sessionViewModel;
+    private final Executor onUiThread;
 
     /**
      * Creates the presenter.
@@ -42,6 +44,17 @@ public final class ViewCalendarPresenter implements ViewCalendarOutputBoundary {
      * @param sessionViewModel current sign-in state, used to drop results for a previous student
      */
     public ViewCalendarPresenter(CalendarViewModel viewModel, SessionViewModel sessionViewModel) {
+        this(viewModel, sessionViewModel, Runnable::run);
+    }
+
+    /**
+     * Publishes worker results on the same thread that handles account changes.
+     * @param viewModel calendar state to update
+     * @param sessionViewModel current session
+     * @param onUiThread executor for session checks and observer notifications
+     */
+    public ViewCalendarPresenter(CalendarViewModel viewModel, SessionViewModel sessionViewModel, Executor onUiThread) {
+        this.onUiThread = Objects.requireNonNull(onUiThread);
         this.viewModel = Objects.requireNonNull(viewModel, "viewModel must not be null");
         this.sessionViewModel =
                 Objects.requireNonNull(sessionViewModel, "sessionViewModel must not be null");
@@ -49,13 +62,19 @@ public final class ViewCalendarPresenter implements ViewCalendarOutputBoundary {
 
     @Override
     public void prepareSuccessView(ViewCalendarOutputData outputData) {
-        if (isForSignedInStudent(outputData.getUserId())) {
-            showMonth(outputData);
-        }
+        onUiThread.execute(() -> {
+            if (isForSignedInStudent(outputData.getUserId())) {
+                showMonth(outputData);
+            }
+        });
     }
 
     @Override
     public void prepareFailView(String userId, String errorMessage) {
+        onUiThread.execute(() -> showErrorForCurrentStudent(userId, errorMessage));
+    }
+
+    private void showErrorForCurrentStudent(String userId, String errorMessage) {
         if (isForSignedInStudent(userId)) {
             final CalendarState state = viewModel.getState();
             if (!state.getOwnerUserId().equals(userId)) {

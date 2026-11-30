@@ -5,7 +5,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.awt.Component;
 import java.awt.Container;
-import java.awt.GraphicsEnvironment;
 import java.time.Instant;
 import java.time.YearMonth;
 import java.time.ZoneId;
@@ -18,7 +17,6 @@ import javax.swing.JButton;
 import javax.swing.JTextArea;
 import javax.swing.SwingUtilities;
 
-import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.Test;
 
 import entity.Community;
@@ -49,14 +47,12 @@ class CalendarViewSessionTest {
 
     @Test
     void lateResultForThePreviousStudentNeverReachesTheNextStudent() throws Exception {
-        Assumptions.assumeFalse(GraphicsEnvironment.isHeadless(), "Needs a display for Swing.");
-
         final CalendarView[] holder = new CalendarView[1];
         SwingUtilities.invokeAndWait(() -> {
             holder[0] = new CalendarView(calendarViewModel, session);
             holder[0].setViewCalendarController(new ViewCalendarController(new ViewCalendarInteractor(
                     new SlowForAliceDataAccess(), (year, country) -> List.of(), (events, zone, path) -> { },
-                    new ViewCalendarPresenter(calendarViewModel, session), TORONTO)));
+                    new ViewCalendarPresenter(calendarViewModel, session, SwingUtilities::invokeLater), TORONTO)));
         });
         final CalendarView view = holder[0];
         final JTextArea agenda = find(view, JTextArea.class);
@@ -95,7 +91,7 @@ class CalendarViewSessionTest {
             calendar[0] = new CalendarView(calendarViewModel, session);
             calendar[0].setViewCalendarController(new ViewCalendarController(new ViewCalendarInteractor(
                     new SlowForAliceDataAccess(), (year, country) -> List.of(), (events, zone, path) -> { },
-                    new ViewCalendarPresenter(calendarViewModel, session), TORONTO)));
+                    new ViewCalendarPresenter(calendarViewModel, session, SwingUtilities::invokeLater), TORONTO)));
             shell.addFeatureTab("calendar", "Calendar", calendar[0], calendar[0]::refreshData);
         });
         final JButton nextMonth = findButton(calendar[0], "Next >");

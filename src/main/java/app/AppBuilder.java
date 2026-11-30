@@ -50,6 +50,7 @@ import java.util.Objects;
 import java.util.Optional;
 import javax.swing.JFrame;
 import javax.swing.JPanel;
+import javax.swing.SwingUtilities;
 import javax.swing.WindowConstants;
 import use_case.browse_events.BrowseEventsInputBoundary;
 import use_case.browse_events.BrowseEventsInteractor;
@@ -262,7 +263,7 @@ public final class AppBuilder {
         communityEventsView.setJoinEventController(new JoinEventController(joinInteractor));
 
         ViewCalendarOutputBoundary calendarPresenter =
-                new ViewCalendarPresenter(calendarViewModel, sessionViewModel);
+                new ViewCalendarPresenter(calendarViewModel, sessionViewModel, SwingUtilities::invokeLater);
         ViewCalendarInputBoundary calendarInteractor =
                 new ViewCalendarInteractor(
                         dataAccessBundle.viewCalendarDataAccess(),
