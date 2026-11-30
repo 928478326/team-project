@@ -250,6 +250,23 @@ class EditProfileInteractorTest {
     }
 
     @Test
+    void editingBioKeepsGeneratedSummaryWhenApprovedPreferencesAreUnchanged() {
+        final FakeEditProfileDataAccess storage = new FakeEditProfileDataAccess();
+        final User student = new User("student", "student", "hash", "Student", "", "",
+                WeekendStyle.INDOOR_CHILL, Set.of("study")).withLlmPersona(LlmPersona.of("Generated summary"));
+        storage.seed(student);
+        final FakeEditProfilePresenter presenter = new FakeEditProfilePresenter();
+        final EditProfileInteractor editor = new EditProfileInteractor(storage, presenter, snapshot -> {
+            throw new AssertionError("An unrelated edit must not call the gateway");
+        });
+        editor.execute(new EditProfileInputData("student", EditProfileInputData.Action.SAVE,
+                "Student", "New bio", "", "INDOOR_CHILL", Set.of("study")));
+        final User saved = storage.findUserById("student").orElseThrow();
+        assertEquals("New bio", saved.getBio());
+        assertEquals(student.getLlmPersona(), saved.getLlmPersona());
+    }
+
+    @Test
     void unstructuredPreferencesStayLocalAndKeepThePreviousSummary() {
         final FakeEditProfileDataAccess storage = new FakeEditProfileDataAccess();
         final String contact = "local@example.invalid";
@@ -308,7 +325,7 @@ class EditProfileInteractorTest {
                 "Henry 2",
                 "Bio",
                 "",
-                "STUDY_FOCUS",
+                "FOOD_EXPLORE",
                 Set.of("study")));
 
         assertEquals(2, fakePresenter.successCalls);

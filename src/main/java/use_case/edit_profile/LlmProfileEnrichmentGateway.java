@@ -59,6 +59,11 @@ public interface LlmProfileEnrichmentGateway {
             return interestedCommunityIds;
         }
 
+        boolean hasSamePreferences(SanitizedProfileSnapshot other) {
+            return weekendStyleText.equals(other.weekendStyleText)
+                    && interestedCommunityIds.equals(other.interestedCommunityIds);
+        }
+
         public boolean isEmpty() {
             return weekendStyleText.isEmpty() && interestedCommunityIds.isEmpty();
         }

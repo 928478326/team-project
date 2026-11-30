@@ -6,6 +6,8 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
 
+import use_case.edit_profile.EditProfileOutputData;
+
 /**
  * UI state for the Profile &amp; 3+4 Buddy Recommendation view.
  *
@@ -13,9 +15,14 @@ import java.util.Set;
  */
 public final class RecommendationState {
 
+    private EditProfileOutputData loadedProfile;
     private String displayName = "";
     private String bio = "";
     private String contactInfo = "";
+    private String utorid = "";
+    private boolean recordedUtorid;
+    private boolean shareContactInfo = true;
+    private boolean uoftVerified;
     private String weekendStyleCode = "INDOOR_CHILL";
     private Set<String> interestedCommunityIds = Collections.emptySet();
     private List<RecommendationCard> recommendations = Collections.emptyList();
@@ -23,6 +30,20 @@ public final class RecommendationState {
     private boolean aiGenerated;
     private String statusMessage = "";
     private String errorMessage = "";
+
+    void setLoadedProfile(EditProfileOutputData profile) {
+        loadedProfile = profile;
+    }
+
+    /**
+     * Binds the form inputs to the owner profile displayed by the presenter.
+     * @param enteredUtorid self-entered identifier
+     * @param shared selected contact visibility
+     * @return settings for a conditional save
+     */
+    public PrivateSettingsInput editedPrivateSettings(String enteredUtorid, boolean shared) {
+        return new PrivateSettingsInput(enteredUtorid, shared, loadedProfile);
+    }
 
     public String getDisplayName() {
         return displayName;
@@ -46,6 +67,33 @@ public final class RecommendationState {
 
     public void setContactInfo(String contactInfo) {
         this.contactInfo = contactInfo == null ? "" : contactInfo;
+    }
+
+    void setPrivateStatus(String ownerUtorid, boolean recorded, boolean shared, boolean verified) {
+        utorid = ownerUtorid;
+        recordedUtorid = recorded;
+        shareContactInfo = shared;
+        uoftVerified = verified;
+    }
+
+    public String getUtorid() {
+        return utorid;
+    }
+
+    /**
+     * Indicates whether the owner has recorded a UTORid.
+     * @return true if a UTORid is present
+     */
+    public boolean hasUtorid() {
+        return recordedUtorid;
+    }
+
+    public boolean isShareContactInfo() {
+        return shareContactInfo;
+    }
+
+    public boolean isUoftVerified() {
+        return uoftVerified;
     }
 
     public String getWeekendStyleCode() {
