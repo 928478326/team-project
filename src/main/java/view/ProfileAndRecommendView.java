@@ -38,7 +38,7 @@ public final class ProfileAndRecommendView extends JPanel implements PropertyCha
     private final JButton save = new JButton("Save Profile");
     private final JButton retry = new JButton(RETRY_LOAD);
     private final JLabel feedback = new JLabel(" ");
-    private final Set<String> savingOwners = new HashSet<>();
+    private final Set<String> busyOwners = new HashSet<>();
     private EditProfileController editProfileController;
     private RecommendBuddiesController recommendBuddiesController;
     private String owner = "";
@@ -121,8 +121,10 @@ public final class ProfileAndRecommendView extends JPanel implements PropertyCha
 
     private void reloadProfile() {
         syncOwner();
-        if (!owner.isEmpty() && !savingOwners.contains(owner) && editProfileController != null) {
-            editProfileController.loadProfile(owner);
+        if (!owner.isEmpty() && !busyOwners.contains(owner) && editProfileController != null) {
+            final String requestedOwner = owner;
+            final EditProfileController controller = editProfileController;
+            runProfileTask(() -> controller.loadProfile(requestedOwner), false);
         }
     }
 
@@ -177,10 +179,10 @@ public final class ProfileAndRecommendView extends JPanel implements PropertyCha
     }
 
     private void updateControls() {
-        final boolean editable = loaded && !savingOwners.contains(owner);
+        final boolean editable = loaded && !busyOwners.contains(owner);
         editor.allowEditing(editable);
         save.setEnabled(editable);
-        retry.setEnabled(!owner.isEmpty() && !savingOwners.contains(owner));
+        retry.setEnabled(!owner.isEmpty() && !busyOwners.contains(owner));
     }
 
     private void message(String text, boolean error) {
@@ -194,34 +196,44 @@ public final class ProfileAndRecommendView extends JPanel implements PropertyCha
     }
 
     private void saveProfile() {
+        runProfileTask(editor.captureSave(editProfileController, owner, viewModel.getState()), true);
+    }
+
+    private void runProfileTask(Runnable operation, boolean saving) {
         final String submittedOwner = owner;
-        final Runnable submit = editor.captureSave(editProfileController, submittedOwner);
-        savingOwners.add(submittedOwner);
+        busyOwners.add(submittedOwner);
         updateControls();
-        message("Saving profile...", false);
+        if (saving) {
+            message("Saving profile...", false);
+        }
+        else {
+            message("Loading profile...", false);
+        }
         new SwingWorker<Void, Void>() {
             @Override
             protected Void doInBackground() {
-                submit.run();
+                operation.run();
                 return null;
             }
 
             @Override
             protected void done() {
-                savingOwners.remove(submittedOwner);
+                busyOwners.remove(submittedOwner);
                 if (submittedOwner.equals(owner)) {
                     try {
                         get();
-                        if (!loaded) {
+                        if (saving && !loaded) {
                             refreshData();
                         }
                     }
                     catch (ExecutionException ex) {
-                        message("Could not save the profile. Please try again.", true);
+                        message("Could not access the profile. Please try again.", true);
+                        retry.setVisible(true);
                     }
                     catch (InterruptedException ex) {
                         Thread.currentThread().interrupt();
-                        message("Save interrupted. Please try again.", true);
+                        message("Profile request interrupted. Please try again.", true);
+                        retry.setVisible(true);
                     }
                     updateControls();
                 }

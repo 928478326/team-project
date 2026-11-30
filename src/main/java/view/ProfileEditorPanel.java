@@ -153,7 +153,7 @@ final class ProfileEditorPanel extends JPanel {
     }
 
     // Read every Swing control on the EDT before creating the background operation.
-    Runnable captureSave(EditProfileController controller, String userId) {
+    Runnable captureSave(EditProfileController controller, String userId, RecommendationState displayed) {
         final String name = displayName.getText();
         final String about = bio.getText();
         final String handle = contact.getText();
@@ -164,7 +164,7 @@ final class ProfileEditorPanel extends JPanel {
                 selected.add(id);
             }
         });
-        final PrivateSettingsInput settings = new PrivateSettingsInput(utorid.getText(), share.isSelected());
+        final PrivateSettingsInput settings = displayed.editedPrivateSettings(utorid.getText(), share.isSelected());
         return () -> controller.saveProfile(userId, name, about, handle, style, selected, settings);
     }
 }

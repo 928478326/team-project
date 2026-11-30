@@ -3,19 +3,14 @@ package view;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static view.SwingTestSupport.awaitControl;
+import static view.SwingTestSupport.find;
+import static view.SwingTestSupport.onEdt;
 
-import java.awt.Component;
-import java.awt.Container;
-import java.util.ArrayDeque;
-import java.util.Arrays;
-import java.util.Deque;
 import java.util.Set;
-import java.util.concurrent.Callable;
 import java.util.concurrent.CountDownLatch;
-import java.util.concurrent.FutureTask;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
-import java.util.function.Predicate;
 
 import javax.swing.AbstractButton;
 import javax.swing.JComboBox;
@@ -61,6 +56,7 @@ class ProfileAndRecommendViewTest {
             signIn("Alex");
             return null;
         });
+        awaitEnabled();
     }
 
     private static void dispatch(Runnable action) {
@@ -80,6 +76,7 @@ class ProfileAndRecommendViewTest {
 
     private void handle(EditProfileInputData input) {
         if (input.getAction() == EditProfileInputData.Action.LOAD) {
+            assertFalse(SwingUtilities.isEventDispatchThread());
             final boolean first = "Alex".equals(input.getUserId());
             final EditProfileOutputData loaded = new EditProfileOutputData(input.getUserId(), input.getUserId(),
                     "Board games", "private-contact", "INDOOR_CHILL", Set.of("chill", "legacy"), "Profile loaded.");
@@ -114,7 +111,7 @@ class ProfileAndRecommendViewTest {
             assertEquals("Indoor Chill", combo().getEditor().getItem());
             assertEquals("UofT verified", label("UofT verified").getText());
             assertTrue(button("chill").isSelected());
-            assertEquals(HIDDEN, find(JTextArea.class, area -> HIDDEN.equals(area.getText())).getText());
+            assertEquals(HIDDEN, find(view, JTextArea.class), area -> HIDDEN.equals(area.getText())).getText());
             return null;
         });
         onEdt(() -> {
@@ -122,6 +119,10 @@ class ProfileAndRecommendViewTest {
                     Set.of(), "Profile loaded.").withPrivateStatus("alex123", true, false, false));
             assertEquals("Recorded - pending verification", label("Recorded - pending verification").getText());
             signIn("Rowan");
+            return null;
+        });
+        awaitEnabled();
+        onEdt(() -> {
             assertEquals("No UTORid recorded", label("No UTORid recorded").getText());
             assertEquals("", text(ID).getText());
             return null;
@@ -159,6 +160,10 @@ class ProfileAndRecommendViewTest {
             assertEquals("My unsaved edit", text(NAME).getText());
             assertTrue(button("Discard edits and reload").isVisible());
             button("Discard edits and reload").doClick();
+            return null;
+        });
+        awaitEnabled();
+        onEdt(() -> {
             assertEquals("Alex", text(NAME).getText());
             assertEquals("Profile loaded.", label("Profile loaded.").getText());
             return null;
@@ -189,6 +194,7 @@ class ProfileAndRecommendViewTest {
         release.countDown();
         // Drain the old presenter's failure callback before inspecting the second account.
         assertTrue(failureQueued.await(WAIT_SECONDS, TimeUnit.SECONDS));
+        awaitEnabled();
         onEdt(() -> {
             assertEquals("Rowan", text(NAME).getText());
             assertEquals("", text(ID).getText());
@@ -199,6 +205,41 @@ class ProfileAndRecommendViewTest {
     }
 
     @Test
+    void aBlockedLoadLeavesTheEventThreadFreeForTheNextStudent() throws Exception {
+        onEdt(() -> {
+            view.setEditProfileController(new EditProfileController(input -> {
+                started.countDown();
+                try {
+                    assertTrue(release.await(WAIT_SECONDS, TimeUnit.SECONDS));
+                }
+                catch (InterruptedException ex) {
+                    Thread.currentThread().interrupt();
+                    throw new IllegalStateException(ex);
+                }
+                handle(input);
+                failureQueued.countDown();
+            }));
+            signIn("Rowan");
+            return null;
+        });
+        try {
+            assertTrue(started.await(WAIT_SECONDS, TimeUnit.SECONDS));
+            onEdt(() -> {
+                assertFalse(button(SAVE).isEnabled());
+                view.setEditProfileController(new EditProfileController(this::handle));
+                signIn("Alex");
+                return null;
+            });
+            awaitEnabled();
+        }
+        finally {
+            release.countDown();
+        }
+        assertTrue(failureQueued.await(WAIT_SECONDS, TimeUnit.SECONDS));
+        assertEquals("alex123", onEdt(() -> text(ID).getText()));
+    }
+
+    @Test
     void aFailedLoadOffersRetryBeforeEnablingTheForm() throws Exception {
         onEdt(() -> {
             view.setEditProfileController(new EditProfileController(input -> {
@@ -206,12 +247,16 @@ class ProfileAndRecommendViewTest {
             }));
             signIn("Rowan");
             assertFalse(button(SAVE).isEnabled());
-            assertTrue(button("Retry load").isVisible());
             return null;
         });
+        awaitControl(() -> button("Retry load").isVisible() && button("Retry load").isEnabled());
         onEdt(() -> {
             view.setEditProfileController(new EditProfileController(this::handle));
             button("Retry load").doClick();
+            return null;
+        });
+        awaitEnabled();
+        onEdt(() -> {
             assertTrue(button(SAVE).isEnabled());
             assertEquals("Rowan", text(NAME).getText());
             return null;
@@ -219,15 +264,11 @@ class ProfileAndRecommendViewTest {
     }
 
     private void awaitEnabled() throws Exception {
-        final long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(WAIT_SECONDS);
-        while (!onEdt(() -> button(SAVE).isEnabled())) {
-            assertTrue(System.nanoTime() < deadline, "Save did not finish");
-            TimeUnit.MILLISECONDS.sleep(10);
-        }
+        awaitControl(() -> button(SAVE).isEnabled());
     }
 
     private JLabel label(String value) {
-        return find(JLabel.class, item -> value.equals(item.getText()));
+        return find(view, JLabel.class), item -> value.equals(item.getText()));
     }
 
     private JTextField text(String caption) {
@@ -239,31 +280,6 @@ class ProfileAndRecommendViewTest {
     }
 
     private AbstractButton button(String caption) {
-        return find(AbstractButton.class, item -> caption.equals(item.getText()));
-    }
-
-    private <T extends Component> T find(Class<T> type, Predicate<T> match) {
-        final Deque<Component> todo = new ArrayDeque<>();
-        todo.add(view);
-        T found = null;
-        while (found == null && !todo.isEmpty()) {
-            final Component next = todo.remove();
-            if (type.isInstance(next) && match.test(type.cast(next))) {
-                found = type.cast(next);
-            }
-            else if (next instanceof Container) {
-                todo.addAll(Arrays.asList(((Container) next).getComponents()));
-            }
-        }
-        if (found == null) {
-            throw new AssertionError("Missing " + type.getSimpleName());
-        }
-        return found;
-    }
-
-    private static <T> T onEdt(Callable<T> call) throws Exception {
-        final FutureTask<T> task = new FutureTask<>(call);
-        SwingUtilities.invokeAndWait(task);
-        return task.get();
+        return find(view, AbstractButton.class), item -> caption.equals(item.getText()));
     }
 }
