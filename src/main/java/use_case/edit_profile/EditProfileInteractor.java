@@ -72,6 +72,9 @@ public final class EditProfileInteractor implements EditProfileInputBoundary {
                 outputBoundary.prepareSuccessView(
                         toOutputData(existing.get(), "Profile loaded."));
             }
+            else if (!inputData.acceptsCurrentProfile(toOutputData(existing.get(), ""))) {
+                outputBoundary.prepareFailView("Your profile changed since it was loaded. Reload it and try again.");
+            }
             else {
                 handleSave(existing.get(), inputData);
             }
@@ -82,7 +85,7 @@ public final class EditProfileInteractor implements EditProfileInputBoundary {
         EditProfileOutputData savedProfile = null;
         try {
             final WeekendStyle weekendStyle = WeekendStyle.of(inputData.getWeekendStyleCode());
-            final PublicProfile updatedPublic = PublicProfile.createValidated(
+            final PublicProfile updatedPublic = new PublicProfile(
                     inputData.getDisplayName(),
                     inputData.getBio(),
                     inputData.getContactInfo(),

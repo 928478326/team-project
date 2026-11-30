@@ -93,6 +93,15 @@ public final class EditProfileOutputData {
                 this, selfUtorid, recordedUtorid, contactShared, verifiedStatus);
     }
 
+    boolean hasSameFields(EditProfileOutputData other) {
+        final boolean samePrivateSettings = utorid.equals(other.utorid) && shareContactInfo == other.shareContactInfo
+                && uoftVerified == other.uoftVerified;
+        return samePrivateSettings && userId.equals(other.userId) && displayName.equals(other.displayName)
+                && bio.equals(other.bio) && contactInfo.equals(other.contactInfo)
+                && weekendStyleCode.equals(other.weekendStyleCode)
+                && interestedCommunityIds.equals(other.interestedCommunityIds);
+    }
+
     public String getUserId() {
         return userId;
     }
