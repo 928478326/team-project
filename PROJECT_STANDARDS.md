@@ -157,11 +157,11 @@ src/
 - **仓库已接入配置**：
   - 根目录 [`mystyle.xml`](./mystyle.xml)：CSC207 课程标准 Checkstyle 规则集（与 Track A 已使用的规则完全一致）。
   - [`pom.xml`](./pom.xml)：已集成 `maven-checkstyle-plugin`（Checkstyle `10.17.0`），不绑定 `validate` 阶段，确保日常 `mvn test` / `mvn compile` 不会被样式警告阻塞。
-  - [`.github/workflows/ci.yml`](./.github/workflows/ci.yml)：`main` 分支每次 Push 及**所有目标分支的 PR（含 Stacked PR）**均运行单元测试，并使用 10.17.0 和 14.0.0 两个版本对 `src/main/java`、`src/test/java` 执行课程规则。任一版本发现违规，CI 即失败。
+  - [`.github/workflows/ci.yml`](./.github/workflows/ci.yml)：`main` 分支每次 Push 及**所有目标分支的 PR（含 Stacked PR）**均运行单元测试，并使用 Maven 默认版本 10.17.0、课程复核版本 14.0.0 和 IntelliJ 配置的 14.1.0对 `src/main/java`、`src/test/java` 执行课程规则。任一版本发现违规，CI 即失败。
 - **本地与 IDE 使用方式**：
   - **全量扫描**：`mvn checkstyle:check`（Java 11、Checkstyle 10.17.0）；使用 JDK 21 运行 `mvn "-Dcheckstyle.version=14.0.0" checkstyle:check` 复核课程版本。
   - **按负责模块定向扫描**（推荐提 PR 前自检）：`mvn checkstyle:check "-Dcheckstyle.includes=use_case/your_module/**,interface_adapter/your_module/**"`。
-  - **IntelliJ IDEA 实时提示**：安装 `CheckStyle-IDEA` 插件 -> `Settings -> Tools -> Checkstyle` -> Checkstyle version 选 `10.17.0`（或兼容的 `10.x`–`14.x`）-> 点击 `+` 添加仓库根目录下的 `mystyle.xml` 并勾选启用。
+  - **IntelliJ IDEA 实时提示**：安装 CheckStyle-IDEA 插件并打开此项目。仓库配置启用 14.1.0 和根目录的 `mystyle.xml`，扫描范围包含生产及测试源码。
 - **编码与提交红线**：
   - 遵循 Java 命名规范（类名 `UpperCamelCase`，方法/变量 `lowerCamelCase`，常量 `UPPER_SNAKE_CASE`，包名小写下划线 `use_case` / `interface_adapter` / `data_access`）。
   - 为公共类、接口及核心方法编写清晰的 Javadoc 注释（说明职责、参数、返回值与前置/后置条件）。

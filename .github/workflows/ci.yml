@@ -33,5 +33,8 @@ jobs:
           distribution: 'temurin'
           cache: 'maven'
 
-      - name: Run the course rules with Checkstyle 14
+      - name: Run the course rules with Checkstyle 14.0.0
         run: mvn -B -Dcheckstyle.version=14.0.0 checkstyle:check
+
+      - name: Run the IntelliJ Checkstyle version
+        run: mvn -B -Dcheckstyle.version=14.1.0 checkstyle:check
