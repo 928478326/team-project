@@ -27,6 +27,7 @@ public final class EditProfileInputData {
     private final String utorid;
     private final boolean shareContactInfo;
     private final boolean privateProfileIncluded;
+    private final EditProfileOutputData loadedProfile;
 
     /**
      * Constructs input data updating Tier 1 public profile fields (preserving existing Tier 2
@@ -58,10 +59,11 @@ public final class EditProfileInputData {
         this.utorid = "";
         this.shareContactInfo = true;
         this.privateProfileIncluded = false;
+        this.loadedProfile = null;
     }
 
     private EditProfileInputData(
-            EditProfileInputData base, String utorid, boolean shareContactInfo) {
+            EditProfileInputData base, String utorid, boolean shareContactInfo, EditProfileOutputData loadedProfile) {
         this.userId = base.userId;
         this.action = base.action;
         this.displayName = base.displayName;
@@ -72,6 +74,7 @@ public final class EditProfileInputData {
         this.utorid = trimOrEmpty(utorid);
         this.shareContactInfo = shareContactInfo;
         this.privateProfileIncluded = true;
+        this.loadedProfile = loadedProfile;
     }
 
     /**
@@ -84,7 +87,22 @@ public final class EditProfileInputData {
      */
     public EditProfileInputData withPrivateSettings(
             String newUtorid, boolean newShareContactInfo) {
-        return new EditProfileInputData(this, newUtorid, newShareContactInfo);
+        return new EditProfileInputData(this, newUtorid, newShareContactInfo, loadedProfile);
+    }
+
+    /**
+     * Applies a form edit only if its original visible fields still match storage.
+     * @param newUtorid owner-entered identifier
+     * @param shared contact visibility selected in the form
+     * @param original immutable profile received when this draft was displayed
+     * @return conditional save request
+     */
+    public EditProfileInputData withPrivateSettings(String newUtorid, boolean shared, EditProfileOutputData original) {
+        return new EditProfileInputData(this, newUtorid, shared, Objects.requireNonNull(original));
+    }
+
+    boolean acceptsCurrentProfile(EditProfileOutputData current) {
+        return loadedProfile == null || loadedProfile.hasSameFields(current);
     }
 
     public String getUserId() {
