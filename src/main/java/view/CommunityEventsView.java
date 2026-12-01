@@ -236,7 +236,14 @@ public final class CommunityEventsView extends JPanel implements PropertyChangeL
         final EventRow row = selectedRow;
         if (joinEventController != null && session.isLoggedIn() && row != null) {
             joinEventController.execute(session.getUserId(), row.getEventId());
-            refreshData();
+            if (CommunityFeedController.RECOMMENDED.equals(filters.selected())
+                    && viewModel.getState().getErrorMessage().isEmpty()) {
+                openDirectory();
+                renderFeedback(viewModel.getState());
+            }
+            else {
+                refreshData();
+            }
         }
     }
 

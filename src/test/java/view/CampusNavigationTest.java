@@ -74,8 +74,6 @@ class CampusNavigationTest {
                 click(frame, "For you");
                 openStudyActivity(frame);
                 click(frame, "Join event");
-                assertTrue(find(frame, JButton.class, button -> "You're going".equals(button.getText())).isShowing());
-                click(frame, "Back to activities");
                 return null;
             });
             onEdt(() -> {
