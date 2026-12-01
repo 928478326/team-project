@@ -18,6 +18,7 @@ import use_case.browse_events.BrowseEventsInputData;
 import use_case.browse_events.BrowseEventsOutputData.EventItem;
 import use_case.create_event.CreateEventDataAccessInterface;
 import use_case.join_event.JoinEventDataAccessInterface;
+import use_case.recommend_events.RecommendEventsDataAccessInterface;
 import use_case.view_calendar.CalendarPeopleDataAccessInterface;
 import use_case.view_calendar.ViewCalendarDataAccessInterface;
 
@@ -25,7 +26,7 @@ import use_case.view_calendar.ViewCalendarDataAccessInterface;
  * In-memory event &amp; participation DAO implementing browse, create, atomic join, and calendar DAIs.
  */
 public final class InMemoryEventDataAccess
-        implements BrowseEventsDataAccessInterface,
+        implements BrowseEventsDataAccessInterface, RecommendEventsDataAccessInterface,
                 CreateEventDataAccessInterface,
                 JoinEventDataAccessInterface,
                 ViewCalendarDataAccessInterface,

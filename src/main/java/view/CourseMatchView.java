@@ -123,7 +123,7 @@ public final class CourseMatchView extends JPanel
     private void showTimes() {
         if (social != null) {
             try {
-                final String times = social.mine().getAvailability().getTimes();
+                final String times = social.mine().getTimes();
                 freeTimes.setText(times.replace("\n", "   /   "));
                 if (times.isBlank()) {
                     freeTimes.setText("No weekly free time saved.");

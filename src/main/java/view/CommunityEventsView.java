@@ -20,11 +20,11 @@ import javax.swing.SwingUtilities;
 
 import interface_adapter.SessionState;
 import interface_adapter.SessionViewModel;
-import interface_adapter.community.BrowseEventsController;
-import interface_adapter.community.CommunityEventsState;
 import interface_adapter.community.CommunityEventsState.CommunityOption;
 import interface_adapter.community.CommunityEventsState.EventRow;
+import interface_adapter.community.CommunityEventsState;
 import interface_adapter.community.CommunityEventsViewModel;
+import interface_adapter.community.CommunityFeedController;
 import interface_adapter.community.CreateEventController;
 import interface_adapter.community.JoinEventController;
 import interface_adapter.social.SocialController;
@@ -70,7 +70,7 @@ public final class CommunityEventsView extends JPanel implements PropertyChangeL
     private List<EventRow> rows = Collections.emptyList();
     private List<CommunityOption> knownCommunities = Collections.emptyList();
 
-    private BrowseEventsController browseEventsController;
+    private CommunityFeedController feedController;
     private CreateEventController createEventController;
     private JoinEventController joinEventController;
 
@@ -155,8 +155,8 @@ public final class CommunityEventsView extends JPanel implements PropertyChangeL
         });
     }
 
-    public void setBrowseEventsController(BrowseEventsController browseEventsController) {
-        this.browseEventsController = browseEventsController;
+    public void setFeedController(CommunityFeedController controller) {
+        feedController = controller;
     }
 
     public void setCreateEventController(CreateEventController createEventController) {
@@ -173,12 +173,12 @@ public final class CommunityEventsView extends JPanel implements PropertyChangeL
      */
     public void refreshData() {
         final SessionState session = sessionViewModel.getState();
-        if (session.isLoggedIn() && browseEventsController != null) {
+        if (session.isLoggedIn() && feedController != null) {
             String filter = filters.selected();
             if (!detailId.isEmpty()) {
                 filter = ActivityFilters.ALL;
             }
-            browseEventsController.execute(session.getUserId(), filter);
+            feedController.load(session.getUserId(), filter);
         }
     }
 

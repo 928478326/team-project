@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.Objects;
 
 import use_case.browse_events.BrowseEventsOutputData.EventItem;
+import use_case.recommend_events.RecommendEventsOutputData;
 
 /**
  * UI state for the Community Events view.
@@ -133,6 +134,22 @@ public final class CommunityEventsState {
             this.capacity = item.getCapacity();
             this.joinedByCurrentUser = item.isJoinedByCurrentUser();
             this.openForJoin = item.isOpenForJoin();
+        }
+
+        public EventRow(RecommendEventsOutputData.EventItem item, String startsAtDisplay) {
+            this.eventId = item.getEventId();
+            this.communityId = item.getCommunityId();
+            this.communityName = item.getCommunityName();
+            this.creatorId = item.getCreatorId();
+            this.creatorDisplayName = item.getCreatorDisplayName();
+            this.title = item.getTitle();
+            this.description = item.getDescription();
+            this.startsAtDisplay = startsAtDisplay;
+            this.startsAt = item.getStartsAt();
+            this.joinedCount = item.getJoinedCount();
+            this.capacity = item.getCapacity();
+            this.joinedByCurrentUser = false;
+            this.openForJoin = true;
         }
 
         public String getEventId() {
