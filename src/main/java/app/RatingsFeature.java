@@ -1,6 +1,5 @@
 package app;
 
-import java.awt.BorderLayout;
 import java.time.Clock;
 import java.time.ZoneId;
 
@@ -14,7 +13,6 @@ import use_case.rate_buddy.RateBuddyInteractor;
 import use_case.view_rateable_buddies.ViewRateableBuddiesInteractor;
 import view.BuddyRatingView;
 import view.MainShellView;
-import view.MeetupFeedbackReminder;
 
 /** Assembles the Ratings screen and its use cases. */
 final class RatingsFeature {
@@ -29,8 +27,6 @@ final class RatingsFeature {
                 "Ratings",
                 buddyRatingView,
                 buddyRatingView::refreshData);
-        mainShellView.add(new MeetupFeedbackReminder(mainShellView, buddyRatingView, buddyRatingViewModel),
-                BorderLayout.SOUTH);
     }
 
     void wire(DataAccessBundle dataAccessBundle, ZoneId zoneId, Clock clock) {

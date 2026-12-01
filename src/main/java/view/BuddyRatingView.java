@@ -48,7 +48,7 @@ public final class BuddyRatingView extends JPanel implements PropertyChangeListe
         this.viewModel = Objects.requireNonNull(viewModel);
         this.sessionViewModel = Objects.requireNonNull(sessionViewModel);
         setBorder(BorderFactory.createEmptyBorder(MARGIN, MARGIN, MARGIN, MARGIN));
-        final JLabel buddies = new JLabel("Select a buddy and event to record private meetup feedback.");
+        final JLabel buddies = new JLabel("After meeting, select the buddy and event, then choose Finish meetup.");
         buddies.setLabelFor(table);
         add(buddies, BorderLayout.NORTH);
         add(new JScrollPane(table), BorderLayout.CENTER);
@@ -103,23 +103,6 @@ public final class BuddyRatingView extends JPanel implements PropertyChangeListe
         synchronizeSession();
         if (!userId.isEmpty() && !busy && listController != null) {
             loadRows("");
-        }
-    }
-
-    /** Refreshes reminders without interrupting an on-screen draft. */
-    public void refreshIfIdle() {
-        if (!isShowing() || !draftEdited) {
-            refreshData();
-        }
-    }
-
-    /** Opens the first unanswered survey unless the student is editing another response. */
-    public void reviewPendingFeedback() {
-        if (!draftEdited) {
-            table.selectFirstPending();
-            if (busy) {
-                showSelection();
-            }
         }
     }
 
@@ -249,6 +232,7 @@ public final class BuddyRatingView extends JPanel implements PropertyChangeListe
         final boolean editable = !busy && !userId.isEmpty() && table.selectedBuddy() != null;
         table.setEnabled(!busy && table.getRowCount() > 0);
         form.enableInputs(editable);
+        save.setVisible(form.isOpen());
         save.setEnabled(editable && draftEdited && form.isComplete() && rateController != null);
     }
 }

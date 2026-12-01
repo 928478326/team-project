@@ -27,55 +27,44 @@ import app.SqliteDataAccessBundle;
 import entity.CommonUserFactory;
 import entity.Event;
 
-/** Exercises the signed-in reminder, survey controls and restart against the same SQLite file. */
+/** Exercises the finish action, survey controls and restart against the same SQLite file. */
 class MeetupSurveySqliteTest {
     private static final String AUTHOR = "gracie";
     private static final String BUDDY = "henry";
     private static final String OTHER = "Quiet venues";
     private static final String FOCUS = "Matching focus";
-    private static final String ATTENDANCE = "Attendance";
     private JFrame frame;
 
     @Test
-    void completesRemindedSurveyAndRecoversAnswersAfterRestart(@TempDir Path directory) throws Exception {
+    void finishesSelectedMeetupAndRecoversAnswersAfterRestart(@TempDir Path directory) throws Exception {
         Assumptions.assumeFalse(GraphicsEnvironment.isHeadless());
         final String file = directory.resolve("meetup.db").toString();
         final SqliteDataAccessBundle data = new SqliteDataAccessBundle(file);
         seed(data);
         try {
             launch(data);
-            awaitControl(() -> reminder().isShowing());
-            onEdt(() -> {
-                reminder().doClick();
-                return null;
-            });
-            awaitControl(() -> combo(ATTENDANCE).isShowing() && combo(ATTENDANCE).isEnabled());
+            openRatings();
+            awaitControl(() -> finish().isShowing() && finish().isEnabled());
             onEdt(() -> {
                 enterSurvey();
                 return null;
             });
             awaitControl(() -> {
-                return !reminder().isVisible() && !save().isEnabled()
+                return !finish().isVisible() && !save().isEnabled()
                         && data.recommendBuddiesDataAccess().findAllRatings().size() == 1;
             });
             close();
             launch(new SqliteDataAccessBundle(file));
+            openRatings();
+            awaitControl(() -> OTHER.equals(other().getText()) && combo(FOCUS).isEnabled());
             onEdt(() -> {
-                find(frame, JButton.class, item -> "Ratings".equals(item.getText())).doClick();
-                return null;
-            });
-            awaitControl(() -> OTHER.equals(other().getText()) && combo(ATTENDANCE).isEnabled());
-            onEdt(() -> {
-                assertFalse(reminder().isVisible());
+                assertFalse(finish().isVisible());
                 assertEquals("Not sure", combo("Meet again").getSelectedItem().toString());
-                select(ATTENDANCE, "We did not meet");
+                select("Recommendation score", "4");
                 save().doClick();
                 return null;
             });
-            awaitControl(() -> {
-                return data.recommendBuddiesDataAccess().findAllRatings().isEmpty()
-                        && !save().isEnabled() && combo(ATTENDANCE).isEnabled();
-            });
+            awaitControl(() -> data.recommendBuddiesDataAccess().findAllRatings().get(0).getScore() == 4);
             assertTrue(data.viewRateableBuddiesDataAccess().findRateableBuddies(AUTHOR, Instant.now())
                     .get(0).isAnswered());
             assertFalse(data.viewRateableBuddiesDataAccess().findRateableBuddies(BUDDY, Instant.now())
@@ -87,8 +76,9 @@ class MeetupSurveySqliteTest {
     }
 
     private void enterSurvey() {
-        assertEquals(-1, combo(ATTENDANCE).getSelectedIndex());
-        select(ATTENDANCE, "We met");
+        assertFalse(combo(FOCUS).isShowing());
+        finish().doClick();
+        assertTrue(combo(FOCUS).isShowing());
         select("Recommendation score", "5");
         select(FOCUS, "Other");
         other().setText(OTHER);
@@ -120,8 +110,15 @@ class MeetupSurveySqliteTest {
         });
     }
 
-    private JButton reminder() {
-        return find(frame, JButton.class, button -> "Meetup feedback reminder".equals(button.getName()));
+    private void openRatings() throws Exception {
+        onEdt(() -> {
+            find(frame, JButton.class, item -> "Ratings".equals(item.getText())).doClick();
+            return null;
+        });
+    }
+
+    private JButton finish() {
+        return find(frame, JButton.class, button -> "Finish meetup".equals(button.getText()));
     }
 
     private JButton save() {

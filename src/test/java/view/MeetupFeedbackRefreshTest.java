@@ -12,6 +12,7 @@ import java.time.ZoneOffset;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 
+import javax.swing.JButton;
 import javax.swing.JComboBox;
 import javax.swing.JPanel;
 
@@ -33,19 +34,19 @@ class MeetupFeedbackRefreshTest {
     private JPanel host;
 
     @Test
-    void hiddenDraftSurvivesPollThatAddsAnotherMeetup() throws Exception {
+    void draftSurvivesRefreshingTheListAfterAnotherMeetup() throws Exception {
         available.add(pending("first"));
         try {
             onEdt(this::openRatings);
             awaitControl(() -> table.getRowCount() == 1 && table.isEnabled());
             onEdt(() -> {
                 assertTrue(view.isShowing());
-                combo("Attendance").setSelectedIndex(0);
+                find(view, JButton.class, item -> "Finish meetup".equals(item.getText())).doClick();
                 combo("Recommendation score").setSelectedItem(5);
                 view.setVisible(false);
                 assertFalse(view.isShowing());
                 available.add(0, pending("second"));
-                view.refreshIfIdle();
+                view.refreshData();
                 return null;
             });
             awaitControl(() -> table.getRowCount() == 2 && table.isEnabled());
@@ -53,7 +54,7 @@ class MeetupFeedbackRefreshTest {
                 view.setVisible(true);
                 assertEquals("second", table.getValueAt(0, 1));
                 assertEquals("first", table.selectedBuddy().getEventId());
-                assertEquals("We met", combo("Attendance").getSelectedItem().toString());
+                assertTrue(combo("Recommendation score").isShowing());
                 assertEquals(5, combo("Recommendation score").getSelectedItem());
                 return null;
             });

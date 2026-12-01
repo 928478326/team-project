@@ -52,8 +52,8 @@ As a student, I want to record how a meetup went and whether I would meet that b
 
 | Use case | What the student sees |
 | --- | --- |
-| Find a buddy to rate | After a shared event starts, the signed-in screen shows a reminder for unanswered buddy surveys. Open it after the meetup, or select **Ratings** later. Each row is private to the signed-in student. |
-| Rate or update a meetup | Confirm whether you met. **We did not meet** closes that survey without a score. **We met** opens three questions: recommend this buddy (1–5), choose a priority for your next match, and say whether you would meet again (Yes / Not sure / No). You can edit a saved answer. |
+| Find a buddy to rate | Open **Ratings** after meeting a buddy. Select their name and the shared event, then click **Finish meetup** to open that survey. Each buddy at the event has a separate row. |
+| Rate or update a meetup | Rate this meetup (1–5), choose what matters for your next match, and indicate whether you would meet this buddy again (Yes / Not sure / No). Select a saved response to edit it. |
 
 ### Try the ratings demo
 
@@ -65,16 +65,16 @@ To demonstrate saving across launches, use a demo database in a separate working
 
 1. Launch `app.Main --sqlite` there and register the demo accounts `gracie` and `henry` with passwords of your choice.
 2. From that directory, load the [prepared meetup](demo/rating-meetup.sql) with `sqlite3 data/campusbuddy.db < /path/to/team-project/demo/rating-meetup.sql`. This adds one shared study meetup for those accounts.
-3. Log in as Gracie, open **Ratings**, select Henry at **Robarts study meetup**. Choose **We met**, answer the three questions, and select **Save feedback**.
-4. Restart with `--sqlite` from the same directory and log back in as Gracie. The saved values return. Log in as Henry to see his own feedback form for Gracie.
+3. Log in as Gracie, open **Ratings**, select Henry at **Robarts study meetup**. Click **Finish meetup**, answer the three questions, and select **Save feedback**.
+4. Restart with `--sqlite` from the same directory and log back in as Gracie. The saved values return. Log in as Henry to see his own **Finish meetup** action for Gracie.
 
 ### Rating walkthrough
 
 Old ratings keep their score and note. An unchecked legacy checkbox leaves the new willingness question unanswered.
 
-| Before saving | After saving |
+| Before finishing a meetup | After saving feedback |
 | --- | --- |
-| ![Attendance question for the Robarts study meetup](docs/images/buddy-rating-before.png) | ![Saved five-star meetup survey with a matching preference](docs/images/buddy-rating-saved.png) |
+| ![Finish meetup action for Henry at the Robarts study meetup](docs/images/buddy-rating-before.png) | ![Saved five-star meetup survey with a matching preference](docs/images/buddy-rating-saved.png) |
 
 ```mermaid
 sequenceDiagram
@@ -84,7 +84,9 @@ sequenceDiagram
     participant I as RateBuddyInteractor
     participant D as Rating data access
     participant P as RateBuddyPresenter
-    Student->>V: Confirm attendance and answer the meetup questions
+    Student->>V: Finish meetup with the selected buddy
+    V-->>Student: Open the survey for this buddy and event
+    Student->>V: Answer the three questions
     V->>C: Save feedback
     C->>I: Submit rating input
     I->>I: Create and validate BuddyRating

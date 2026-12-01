@@ -8,6 +8,7 @@ import static view.SwingTestSupport.onEdt;
 
 import java.time.Instant;
 
+import javax.swing.JButton;
 import javax.swing.JComboBox;
 import javax.swing.JTextField;
 
@@ -25,16 +26,18 @@ class MeetupFeedbackFormTest {
 
     private Void checkRequiredFields() {
         final BuddyRatingForm form = new BuddyRatingForm(() -> { });
-        form.showRating(null);
+        form.showRating(pending("first"));
         form.enableInputs(true);
-        final JComboBox<?> attendance = combo(form, "Attendance");
+        final JButton finish = find(form, JButton.class, item -> "Finish meetup".equals(item.getText()));
         final JComboBox<?> stars = combo(form, "Recommendation score");
         final JComboBox<?> focus = combo(form, "Matching focus");
         final JComboBox<?> again = combo(form, "Meet again");
         final JTextField other = find(form, JTextField.class, item -> "Other focus".equals(item.getName()));
-        assertEquals(-1, attendance.getSelectedIndex());
+        assertTrue(finish.isVisible());
+        assertFalse(stars.isEnabled());
         assertFalse(form.isComplete());
-        select(attendance, "We met");
+        finish.doClick();
+        assertFalse(finish.isVisible());
         stars.setSelectedItem(5);
         select(focus, "Other");
         select(again, "Not sure");
@@ -43,13 +46,13 @@ class MeetupFeedbackFormTest {
         select(focus, "Similar interests");
         assertTrue(form.isComplete());
         assertEquals("", other.getText());
-        select(attendance, "We did not meet");
-        assertTrue(form.isComplete());
+        form.showRating(pending("second"));
+        assertFalse(form.isComplete());
         assertFalse(stars.isEnabled());
-        select(attendance, "We met");
+        assertTrue(finish.isVisible());
+        finish.doClick();
         assertEquals(-1, stars.getSelectedIndex());
         assertEquals(-1, again.getSelectedIndex());
-        assertFalse(form.isComplete());
         return null;
     }
 
@@ -80,10 +83,15 @@ class MeetupFeedbackFormTest {
         final JTextField other = find(form, JTextField.class, item -> "Other focus".equals(item.getName()));
         other.setText("Quiet venues");
         form.showRating(null);
-        assertEquals(-1, combo(form, "Attendance").getSelectedIndex());
+        assertFalse(combo(form, "Recommendation score").isEnabled());
         assertEquals("", other.getText());
         assertFalse(form.isComplete());
         return null;
+    }
+
+    private static RateableBuddyRow pending(String buddy) {
+        final SharedMeetup meetup = new SharedMeetup("event", "Study", Instant.EPOCH);
+        return new RateableBuddyRow(new RateableBuddyItem(meetup, buddy, buddy, null), "12:00");
     }
 
     private static JComboBox<?> combo(BuddyRatingForm form, String name) {
