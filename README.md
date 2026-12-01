@@ -7,15 +7,15 @@ CampusBuddy is a Java Swing app for University of Toronto students to find peopl
 | Destination | What you can do |
 | --- | --- |
 | Today | Open your next joined activity or a recommendation. Check today's saved free time and pending feedback. |
-| Activities | Browse upcoming and past events, filter by community, open an organizer's card, and join. Use **+ New activity** to publish a general activity or start with the study-table template. |
-| Find people | Find classmates by course, lecture or tutorial. Under **Introductions**, resume the remaining cards from this sign-in. |
-| My plans | Review upcoming activities, open the monthly calendar, export an ICS file, edit courses and free time, or revisit meetup feedback. |
+| Activities | Browse the two-column photo feed, filter by community and date, open an organizer's card, and join. Use **+ New activity** to publish a general activity or start with the study-table template. |
+| Find people | Find classmates by course, lecture or tutorial. Open **Courses & free time** to edit your schedule and availability. |
+| My plans | Review upcoming activities, open the monthly calendar, export an ICS file, or revisit meetup feedback. |
 | Messages | Reopen a mutual match and continue your conversation. |
-| Profile | Edit the public card, matching preferences, contact sharing and private account details. Use **Logout** to switch accounts. |
+| Profile | Edit the public card, matching preferences, contact sharing and private account details. Under **Introductions**, resume the remaining cards from this sign-in. Use **Logout** to switch accounts. |
 
 ![Today with real in-memory demo activities](docs/images/today-desktop.png)
 
-[Activity directory and details](docs/images/activities-desktop.png)
+[Activity discovery feed](docs/images/activities-desktop.png). Cards use bundled, AI-generated category covers.
 
 ## Track A MVP — student accounts
 
@@ -37,7 +37,7 @@ CampusBuddy is a Java Swing app for University of Toronto students to find peopl
 
 | Use case | What the student does | Result |
 | --- | --- | --- |
-| Browse events | Open **Activities** and pick a community, or **All communities**. | Choose **Any date** to list upcoming and past events by start time, with the organizer, spots taken out of the limit, and whether the student has joined. |
+| Browse events | Open **Activities** and select a community chip, or choose **Explore** for all communities. | Choose **Any date** to list upcoming and past events by start time, with the organizer, spots taken out of the limit, and whether the student has joined. |
 | Publish an event | Open **+ New activity** and fill in the form: community, title, optional description, maximum number of people (1–100), and a start time in Toronto time. | The event appears in the list for everyone. A missing title, an invalid limit, or a start time that is not in the future keeps the form as typed and explains what to fix. The organizer is not added automatically. |
 | Join an event | Select an event and choose **Join event**. | The student takes one spot. Joining again changes nothing. An event that is full or has already started cannot be joined, even if two students try for the last spot at the same moment. |
 | View my calendar | Open **My plans → Calendar** and move between months. | Every joined event appears on its day in Toronto time, together with Ontario public holidays. |

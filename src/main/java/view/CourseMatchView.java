@@ -65,8 +65,6 @@ public final class CourseMatchView extends JPanel
     private final JLabel scheduleStatus = new JLabel(BLANK);
     private final JLabel freeTimes = new JLabel(BLANK);
     private final JButton availability = new JButton("Edit free time");
-    private final JButton editCourses = new JButton("Edit my courses");
-    private final JButton returnToPeople = new JButton("Find course buddies");
     private SocialController social;
     private String activeUserId = "";
 
@@ -84,7 +82,6 @@ public final class CourseMatchView extends JPanel
 
         final JPanel heading = CampusStyle.panel(CampusStyle.PAPER, 0);
         heading.add(CampusStyle.label("Find course buddies", CampusStyle.LARGE, true), BorderLayout.WEST);
-        heading.add(AgendaCards.actions(editCourses), BorderLayout.EAST);
         add(heading, BorderLayout.NORTH);
         add(buddies, BorderLayout.CENTER);
         add(statusLabel, BorderLayout.SOUTH);
@@ -92,7 +89,7 @@ public final class CourseMatchView extends JPanel
         schedulePage.add(createSchedulePanel(), BorderLayout.CENTER);
         final JPanel footer = CampusStyle.panel(CampusStyle.WHITE, PADDING);
         footer.add(freeTimes, BorderLayout.NORTH);
-        footer.add(AgendaCards.actions(availability, returnToPeople), BorderLayout.CENTER);
+        footer.add(AgendaCards.actions(availability), BorderLayout.CENTER);
         footer.add(scheduleStatus, BorderLayout.SOUTH);
         schedulePage.add(footer, BorderLayout.SOUTH);
         availability.setEnabled(false);
@@ -102,14 +99,7 @@ public final class CourseMatchView extends JPanel
         this.sessionViewModel.addPropertyChangeListener(this);
     }
 
-    /**
-     * Connects the shared course editor and course matches.
-     * @param shell active application shell
-     * @return the one schedule editor
-     */
-    public JPanel schedulePage(MainShellView shell) {
-        editCourses.addActionListener(event -> shell.showTab(CampusRoute.COURSES.key()));
-        returnToPeople.addActionListener(event -> shell.showTab(CampusRoute.PEOPLE.key()));
+    public JPanel getSchedulePage() {
         return schedulePage;
     }
 

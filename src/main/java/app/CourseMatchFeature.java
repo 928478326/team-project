@@ -27,7 +27,7 @@ final class CourseMatchFeature {
                 "Course Match",
                 courseMatchView,
                 courseMatchView::refreshMatches);
-        mainShellView.addFeatureTab("schedule", "Courses & free time", courseMatchView.schedulePage(mainShellView),
+        mainShellView.addFeatureTab("schedule", "Courses & free time", courseMatchView.getSchedulePage(),
                 courseMatchView::refreshSchedule);
     }
 

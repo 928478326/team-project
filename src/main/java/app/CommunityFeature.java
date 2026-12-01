@@ -31,7 +31,7 @@ final class CommunityFeature {
                 communityEventsView.getViewName(),
                 "Community",
                 communityEventsView,
-                communityEventsView::refreshData);
+                communityEventsView::openDirectory);
         mainShellView.addFeatureTab("create_event", "Publish an activity", communityEventsView.createPage(),
                 communityEventsView::refreshData);
     }

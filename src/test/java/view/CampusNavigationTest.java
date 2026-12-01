@@ -43,8 +43,8 @@ class CampusNavigationTest {
                 click(frame, "View activity");
                 assertTrue(find(frame, JButton.class, button -> "You're going".equals(button.getText())).isShowing());
                 click(frame, "Find people");
-                click(frame, "Edit my courses");
-                click(frame, "Find course buddies");
+                click(frame, "Courses & free time");
+                click(frame, "Course buddies");
                 click(frame, "Today");
                 return null;
             });
@@ -61,6 +61,44 @@ class CampusNavigationTest {
                 return null;
             });
         }
+    }
+
+    @Test
+    void recommendedActivityCanBeJoinedAndReturningKeepsTheFilter() throws Exception {
+        Assumptions.assumeFalse(GraphicsEnvironment.isHeadless());
+        final Clock clock = Clock.fixed(Instant.parse("2026-11-30T17:00:00Z"), ZoneOffset.UTC);
+        final JFrame frame = onEdt(() -> build(clock));
+        try {
+            onEdt(() -> {
+                click(frame, "Activities");
+                click(frame, "For you");
+                openStudyActivity(frame);
+                click(frame, "Join event");
+                assertTrue(find(frame, JButton.class, button -> "You're going".equals(button.getText())).isShowing());
+                click(frame, "Back to activities");
+                return null;
+            });
+            onEdt(() -> {
+                assertTrue(find(frame, JButton.class, button -> "For you".equals(button.getText())).isSelected());
+                assertEquals(1, find(frame, ActivityFeed.class, panel -> panel.isShowing()).getComponentCount());
+                click(frame, "Sports");
+                click(frame, "Show all activities");
+                assertEquals(3, find(frame, ActivityFeed.class, panel -> panel.isShowing()).getComponentCount());
+                return null;
+            });
+        }
+        finally {
+            onEdt(() -> {
+                frame.dispose();
+                return null;
+            });
+        }
+    }
+
+    private static void openStudyActivity(JFrame frame) {
+        find(frame, ActivityTile.class, tile -> {
+            return tile.isShowing() && tile.getAccessibleContext().getAccessibleName().contains("CSC207");
+        }).doClick();
     }
 
     private static JFrame build(Clock clock) {

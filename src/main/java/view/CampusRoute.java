@@ -6,13 +6,13 @@ enum CampusRoute {
     EVENTS("community_events", "Activities", "Community activities"),
     CREATE("create_event", "Activities", "Publish an activity"),
     PEOPLE("course_match", "Find people", "Course buddies"),
-    INTRO("introductions", "Find people", "Introductions"),
+    COURSES("schedule", PEOPLE, "Courses & free time"),
     UPCOMING("upcoming", "My plans", "Upcoming"),
     CALENDAR("calendar", UPCOMING, "Calendar"),
-    COURSES("schedule", UPCOMING, "Courses & free time"),
     RATINGS("buddy_rating", UPCOMING, "Meetup feedback"),
     MESSAGES("messages", "Messages", "Messages"),
-    PROFILE("profile_and_recommend", "Profile", "My profile");
+    PROFILE("profile_and_recommend", "Profile", "My profile"),
+    INTRO("introductions", PROFILE, "Introductions");
 
     private final String key;
     private final String group;

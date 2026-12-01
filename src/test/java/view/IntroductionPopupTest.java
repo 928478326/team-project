@@ -49,9 +49,7 @@ class IntroductionPopupTest {
                 assertTrue(messages.isShowing());
                 messages.doClick();
                 assertTrue(find(frame, InboxPanel.class, panel -> true).isShowing());
-                find(frame, JButton.class, button -> "Profile".equals(button.getText())).doClick();
-                assertTrue(find(frame, JButton.class, button -> "Edit matching profile".equals(button.getText()))
-                        .isShowing());
+                openProfileIntroductions(frame);
                 return null;
             });
         }
@@ -68,6 +66,15 @@ class IntroductionPopupTest {
         finally {
             dispose(again);
         }
+    }
+
+    private static void openProfileIntroductions(JFrame frame) {
+        find(frame, JButton.class, button -> "Profile".equals(button.getText())).doClick();
+        assertTrue(find(frame, JButton.class, button -> "Edit matching profile".equals(button.getText()))
+                .isShowing());
+        find(frame, JButton.class, button -> "Introductions".equals(button.getText())).doClick();
+        assertTrue(find(frame, JButton.class, button -> "Continue introductions".equals(button.getText()))
+                .isShowing());
     }
 
     private static void clickChoice(DiscoveryDialog dialog, int card) {

@@ -11,7 +11,6 @@ import java.nio.file.Path;
 import java.time.Clock;
 
 import javax.swing.JButton;
-import javax.swing.JComboBox;
 import javax.swing.JFrame;
 import javax.swing.JPasswordField;
 import javax.swing.JTabbedPane;
@@ -37,12 +36,9 @@ class SqliteCommunitySignupTest {
                     .addAuthUseCases().addCommunityAndCalendarUseCases().build();
         });
         try {
-            final JComboBox<?> filter = onEdt(() -> {
-                final CommunityEventsView community = find(frame, CommunityEventsView.class, item -> true);
-                final JComboBox<?> choices = find(community, JComboBox.class,
-                        item -> "All communities".equals(String.valueOf(item.getSelectedItem())));
+            onEdt(() -> {
                 register(frame);
-                return choices;
+                return null;
             });
             awaitControl(() -> {
                 return find(frame, CampusAgendaView.class, view -> "today".equals(view.getViewName())).isVisible()
@@ -52,7 +48,15 @@ class SqliteCommunitySignupTest {
                 find(frame, JButton.class, item -> "Activities".equals(item.getText())).doClick();
                 return null;
             });
-            awaitControl(() -> filter.getItemCount() == Community.defaultCommunities().size() + 2);
+            onEdt(() -> {
+                final var filters = find(frame, ActivityFilters.class, panel -> true);
+                for (Community community : Community.defaultCommunities()) {
+                    final JButton topic = find(filters, JButton.class,
+                            button -> community.getName().equals(button.getText()));
+                    assertTrue(topic.isVisible());
+                }
+                return null;
+            });
             assertTrue(data.loginDataAccess().findByUsername("maple").isPresent());
         }
         finally {

@@ -86,10 +86,10 @@ final class CampusNavigation extends JPanel {
             }
         }
         for (CampusRoute route : routes) {
-            if (!route.group().equals(lastGroup) && route != CampusRoute.PROFILE) {
+            if (!route.group().equals(lastGroup) && !route.group().equals(CampusRoute.PROFILE.group())) {
                 primary.add(primaryLink(route, current.equals(route.group())));
             }
-            if (route.group().equals(current)) {
+            if (route.group().equals(current) && !route.group().equals(CampusRoute.EVENTS.group())) {
                 secondary.add(link(route, route.title(), route.key().equals(selected)));
             }
             lastGroup = route.group();
@@ -100,15 +100,17 @@ final class CampusNavigation extends JPanel {
         if (!registering && routes.contains(CampusRoute.CREATE)) {
             actions.add(link(CampusRoute.CREATE, "+ New activity", true));
         }
+        final boolean inProfile = CampusRoute.PROFILE.key().equals(selected)
+                || CampusRoute.INTRO.key().equals(selected);
         if (!registering && routes.contains(CampusRoute.PROFILE)) {
-            final JButton profile = link(CampusRoute.PROFILE, "Profile", CampusRoute.PROFILE.key().equals(selected));
+            final JButton profile = link(CampusRoute.PROFILE, "Profile", inProfile);
             profile.setToolTipText(student + " / Profile and privacy");
             if (!student.isBlank()) {
                 profile.setIcon(new AvatarIcon(student));
             }
             actions.add(profile);
         }
-        if (registering || CampusRoute.PROFILE.key().equals(selected) || !routes.contains(CampusRoute.PROFILE)) {
+        if (registering || inProfile || !routes.contains(CampusRoute.PROFILE)) {
             actions.add(logout);
         }
     }
