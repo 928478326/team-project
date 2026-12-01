@@ -6,6 +6,8 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
 
+import entity.MeetupFeedback;
+
 /**
  * Immutable output data for viewing buddies eligible for rating.
  */
@@ -45,22 +47,32 @@ public final class ViewRateableBuddiesOutputData {
         private final Instant eventStartsAt;
         private final String buddyUserId;
         private final String buddyDisplayName;
-        private final boolean alreadyRated;
-        private final int existingScore;
-        private final boolean existingWouldMeetAgain;
-        private final String existingComment;
+        private final MeetupFeedback feedback;
+        private final boolean answered;
 
         public RateableBuddyItem(SharedMeetup meetup, String buddyUserId, String buddyDisplayName,
                 boolean alreadyRated, int existingScore, boolean existingWouldMeetAgain, String existingComment) {
+            this(meetup, buddyUserId, buddyDisplayName,
+                    previousRating(alreadyRated, existingScore, existingWouldMeetAgain, existingComment));
+        }
+
+        public RateableBuddyItem(SharedMeetup meetup, String buddyUserId, String buddyDisplayName,
+                MeetupFeedback feedback) {
             this.eventId = meetup.eventId;
             this.eventTitle = meetup.title;
             this.eventStartsAt = meetup.startsAt;
             this.buddyUserId = buddyUserId;
             this.buddyDisplayName = buddyDisplayName;
-            this.alreadyRated = alreadyRated;
-            this.existingScore = existingScore;
-            this.existingWouldMeetAgain = existingWouldMeetAgain;
-            this.existingComment = Objects.toString(existingComment, "");
+            answered = feedback != null;
+            this.feedback = Objects.requireNonNullElseGet(feedback, MeetupFeedback::notMet);
+        }
+
+        private static MeetupFeedback previousRating(boolean rated, int score, boolean wouldMeetAgain, String comment) {
+            MeetupFeedback previous = null;
+            if (rated) {
+                previous = MeetupFeedback.legacy(score, wouldMeetAgain, comment);
+            }
+            return previous;
         }
 
         public String getEventId() {
@@ -83,20 +95,44 @@ public final class ViewRateableBuddiesOutputData {
             return buddyDisplayName;
         }
 
+        public boolean isAnswered() {
+            return answered;
+        }
+
+        /**
+         * Checks whether the student rated a buddy they met.
+         * @return true for a completed rating, including one from the previous form
+         */
+        public boolean hasMet() {
+            return feedback.hasMet();
+        }
+
         public boolean isAlreadyRated() {
-            return alreadyRated;
+            return hasMet();
         }
 
         public int getExistingScore() {
-            return existingScore;
+            return feedback.getScore();
         }
 
         public boolean isExistingWouldMeetAgain() {
-            return existingWouldMeetAgain;
+            return feedback.getMeetAgain() == MeetupFeedback.MeetAgain.YES;
+        }
+
+        public String getMeetAgain() {
+            return feedback.getMeetAgain().name();
+        }
+
+        public String getFocus() {
+            return Objects.toString(feedback.getFocus(), "");
+        }
+
+        public String getOtherFocus() {
+            return feedback.getOtherFocus();
         }
 
         public String getExistingComment() {
-            return existingComment;
+            return feedback.getComment();
         }
     }
 }

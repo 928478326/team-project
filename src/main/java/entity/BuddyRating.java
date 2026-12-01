@@ -19,9 +19,7 @@ public final class BuddyRating {
     private final String raterId;
     private final String rateeId;
     private final String eventId;
-    private final int score;
-    private final boolean wouldMeetAgain;
-    private final String comment;
+    private final MeetupFeedback feedback;
     private final Instant ratedAt;
 
     /**
@@ -44,24 +42,17 @@ public final class BuddyRating {
             boolean wouldMeetAgain,
             String comment,
             Instant ratedAt) {
+        this(raterId, rateeId, eventId, MeetupFeedback.legacy(score, wouldMeetAgain, comment), ratedAt);
+    }
+
+    public BuddyRating(String raterId, String rateeId, String eventId, MeetupFeedback feedback, Instant ratedAt) {
         this.raterId = requireNonBlank(raterId, "raterId");
         this.rateeId = requireNonBlank(rateeId, "rateeId");
         this.eventId = requireNonBlank(eventId, "eventId");
         if (this.raterId.equals(this.rateeId)) {
             throw new IllegalArgumentException("Users cannot rate themselves.");
         }
-        if (score < MIN_SCORE || score > MAX_SCORE) {
-            throw new IllegalArgumentException(
-                    "Rating score must be between " + MIN_SCORE + " and " + MAX_SCORE + ".");
-        }
-        final String sanitizedComment = Objects.toString(comment, "").trim();
-        if (sanitizedComment.length() > MAX_COMMENT_LENGTH) {
-            throw new IllegalArgumentException(
-                    "Comment must not exceed " + MAX_COMMENT_LENGTH + " characters.");
-        }
-        this.score = score;
-        this.wouldMeetAgain = wouldMeetAgain;
-        this.comment = sanitizedComment;
+        this.feedback = Objects.requireNonNull(feedback);
         this.ratedAt = Objects.requireNonNull(ratedAt, "ratedAt must not be null");
     }
 
@@ -78,15 +69,19 @@ public final class BuddyRating {
     }
 
     public int getScore() {
-        return score;
+        return feedback.getScore();
     }
 
     public boolean isWouldMeetAgain() {
-        return wouldMeetAgain;
+        return feedback.getMeetAgain() == MeetupFeedback.MeetAgain.YES;
     }
 
     public String getComment() {
-        return comment;
+        return feedback.getComment();
+    }
+
+    public MeetupFeedback getFeedback() {
+        return feedback;
     }
 
     public Instant getRatedAt() {
