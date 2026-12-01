@@ -1,5 +1,6 @@
 package interface_adapter.community;
 
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -112,6 +113,7 @@ public final class CommunityEventsState {
         private final String title;
         private final String description;
         private final String startsAtDisplay;
+        private final Instant startsAt;
         private final int joinedCount;
         private final int capacity;
         private final boolean joinedByCurrentUser;
@@ -126,6 +128,7 @@ public final class CommunityEventsState {
             this.title = item.getTitle();
             this.description = item.getDescription();
             this.startsAtDisplay = startsAtDisplay;
+            this.startsAt = item.getStartsAt();
             this.joinedCount = item.getJoinedCount();
             this.capacity = item.getCapacity();
             this.joinedByCurrentUser = item.isJoinedByCurrentUser();
@@ -158,6 +161,10 @@ public final class CommunityEventsState {
 
         public String getDescription() {
             return description;
+        }
+
+        public Instant getStartsAt() {
+            return startsAt;
         }
 
         public String getStartsAtDisplay() {

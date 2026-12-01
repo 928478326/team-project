@@ -1,0 +1,83 @@
+package view;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static view.SwingTestSupport.awaitControl;
+import static view.SwingTestSupport.find;
+import static view.SwingTestSupport.onEdt;
+
+import java.awt.GraphicsEnvironment;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneOffset;
+
+import javax.swing.JButton;
+import javax.swing.JFrame;
+import javax.swing.JLabel;
+
+import org.junit.jupiter.api.Assumptions;
+import org.junit.jupiter.api.Test;
+
+import app.AppBuilder;
+import app.InMemoryDataAccessBundle;
+
+/** Goes from the first recommendation to the same activity and back to a confirmed plan. */
+class CampusNavigationTest {
+    @Test
+    void joiningFromTodayUpdatesUpcomingAndKeepsScheduleReachable() throws Exception {
+        Assumptions.assumeFalse(GraphicsEnvironment.isHeadless());
+        final Clock clock = Clock.fixed(Instant.parse("2026-11-30T17:00:00Z"), ZoneOffset.UTC);
+        final JFrame frame = onEdt(() -> build(clock));
+        try {
+            final CampusAgendaView today = onEdt(() -> agenda(frame, "today"));
+            awaitControl(() -> today.isShowing() && !today.isLoading());
+            onEdt(() -> {
+                click(frame, "View activity");
+                click(frame, "Join event");
+                click(frame, "My plans");
+                return null;
+            });
+            final CampusAgendaView upcoming = onEdt(() -> agenda(frame, "upcoming"));
+            awaitControl(() -> upcoming.isShowing() && !upcoming.isLoading());
+            onEdt(() -> {
+                click(frame, "View activity");
+                assertTrue(find(frame, JButton.class, button -> "You're going".equals(button.getText())).isShowing());
+                click(frame, "Find people");
+                click(frame, "Edit my courses");
+                click(frame, "Find course buddies");
+                click(frame, "Today");
+                return null;
+            });
+            awaitControl(() -> today.isShowing() && !today.isLoading());
+            onEdt(() -> {
+                final JLabel next = find(today, JLabel.class, label -> label.getText().startsWith("Your next plan"));
+                assertEquals("Your next plan    /    Study", next.getText());
+                return null;
+            });
+        }
+        finally {
+            onEdt(() -> {
+                frame.dispose();
+                return null;
+            });
+        }
+    }
+
+    private static JFrame build(Clock clock) {
+        final JFrame frame = new AppBuilder(new InMemoryDataAccessBundle(), clock, AppBuilder.TORONTO_ZONE)
+                .addAccountAndShellViews().addCommunityAndCalendarViews().addCourseMatchAndRatingViews()
+                .addAuthUseCases().addCommunityAndCalendarUseCases().addCourseMatchAndRatingUseCases()
+                .preAuthenticateDevUser("henry").build();
+        frame.pack();
+        frame.setVisible(true);
+        return frame;
+    }
+
+    private static CampusAgendaView agenda(JFrame frame, String name) {
+        return find(frame, CampusAgendaView.class, view -> name.equals(view.getViewName()));
+    }
+
+    private static void click(JFrame frame, String label) {
+        find(frame, JButton.class, button -> button.isShowing() && label.equals(button.getText())).doClick();
+    }
+}

@@ -19,6 +19,8 @@ public final class SocialSession {
     private final SessionViewModel session;
     private final SocialController controller;
     private final JPanel messages = new JPanel(new BorderLayout());
+    private final JButton resume = new JButton("Continue introductions");
+    private final JLabel introStatus = CampusStyle.label("", CampusStyle.BODY, false);
     private String owner = "";
     private List<String> pending = List.of();
     private DiscoveryDialog popup;
@@ -29,6 +31,17 @@ public final class SocialSession {
         this.session = session;
         this.controller = controller;
         shell.addFeatureTab("messages", "Messages", messages, null);
+        final JPanel introPage = CampusStyle.panel(CampusStyle.PAPER, CampusStyle.PAD);
+        introPage.add(CampusStyle.label("Introductions", CampusStyle.LARGE, true), BorderLayout.NORTH);
+        final JPanel card = AgendaCards.section("Your introductions", introStatus);
+        resume.addActionListener(event -> showPending());
+        card.add(AgendaCards.actions(resume,
+                CampusStyle.button("Open messages", () -> shell.showTab(CampusRoute.MESSAGES.key()), false)),
+                BorderLayout.SOUTH);
+        final JPanel body = CampusStyle.panel(CampusStyle.PAPER, 0);
+        body.add(card, BorderLayout.NORTH);
+        introPage.add(body, BorderLayout.CENTER);
+        shell.addFeatureTab(CampusRoute.INTRO.key(), "Introductions", introPage, this::updateIntroductions);
         presenter.addPropertyChangeListener(event -> {
             pending = presenter.getState();
             SwingUtilities.invokeLater(this::showPending);
@@ -91,8 +104,19 @@ public final class SocialSession {
         shell.setRegistration(null);
     }
 
+    private void updateIntroductions() {
+        resume.setEnabled(!pending.isEmpty());
+        if (pending.isEmpty()) {
+            introStatus.setText("No introductions waiting. New eligible cards appear at sign-in when matching is on.");
+        }
+        else {
+            introStatus.setText(pending.size() + " introductions left in this round.");
+        }
+    }
+
     private void showPending() {
         if (!pending.isEmpty() && shell.isShowing() && owner.equals(session.getState().getUserId())) {
+            final String batchOwner = owner;
             final List<String> batch = pending;
             pending = List.of();
             final DiscoveryDialog dialog = new DiscoveryDialog(SwingUtilities.getWindowAncestor(shell), controller);
@@ -103,9 +127,13 @@ public final class SocialSession {
             finally {
                 dialog.dispose();
                 if (popup == dialog) {
+                    if (batchOwner.equals(session.getState().getUserId())) {
+                        pending = dialog.remainingCards();
+                    }
                     popup = null;
                 }
             }
         }
+        updateIntroductions();
     }
 }

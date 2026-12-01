@@ -14,7 +14,6 @@ import java.util.Objects;
 import java.util.Set;
 
 import javax.swing.BorderFactory;
-import javax.swing.BoxLayout;
 import javax.swing.JButton;
 import javax.swing.JCheckBox;
 import javax.swing.JComboBox;
@@ -22,6 +21,7 @@ import javax.swing.JDialog;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
+import javax.swing.JTabbedPane;
 import javax.swing.JTextArea;
 import javax.swing.JTextField;
 import javax.swing.SwingUtilities;
@@ -43,28 +43,16 @@ final class QuestionnairePanel extends JPanel {
     private final JPanel gallery = new JPanel(new FlowLayout(FlowLayout.LEFT));
     private final JLabel status = new JLabel(" ");
     private final SocialController controller;
+    private boolean editingTimes;
+    private final JTabbedPane tabs = new JTabbedPane();
 
     QuestionnairePanel(SocialController controller, Runnable saved) {
         super(new BorderLayout());
         this.controller = controller;
-        final JPanel fields = new JPanel();
-        fields.setLayout(new BoxLayout(fields, BoxLayout.Y_AXIS));
-        fields.add(choices("What are you here for? (required)", Answers.GOALS, goals));
-        fields.add(choices("Which communities interest you? (required)", Answers.INTERESTS, interests));
-        fields.add(choices("How do you like to participate? (required)", Answers.FORMATS, formats));
-        fields.add(field("Who may see your card and match with you? (required)", visibility));
-        fields.add(field("Public bio (optional)", new JScrollPane(bio)));
-        final JButton upload = new JButton("Add photos");
-        upload.addActionListener(event -> addPhotos());
-        fields.add(field("Profile photos (up to five, click a thumbnail to remove)", upload));
-        fields.add(gallery);
-        fields.add(field("Private weekly free time in Toronto (optional, one line such as MON 09:00-12:00)",
-                new JScrollPane(times)));
-        final JButton timetable = new JButton("Import UofT timetable...");
-        timetable.addActionListener(event -> TimetableImport.select(timetable, controller, times::setText));
-        fields.add(timetable);
-        fields.add(field("Private preferred campus or meeting place (optional)", place));
-        add(new JScrollPane(fields), BorderLayout.CENTER);
+        buildTabs();
+        setBorder(BorderFactory.createEmptyBorder(CampusStyle.PAD, CampusStyle.PAD, CampusStyle.PAD, CampusStyle.PAD));
+        add(CampusStyle.label("Your matching profile", CampusStyle.LARGE, true), BorderLayout.NORTH);
+        add(tabs, BorderLayout.CENTER);
         final JButton save = new JButton("Save matching profile");
         save.addActionListener(event -> save(saved));
         final JPanel footer = new JPanel(new BorderLayout());
@@ -74,15 +62,53 @@ final class QuestionnairePanel extends JPanel {
         load();
     }
 
+    private void buildTabs() {
+        final JPanel fields = AgendaCards.column();
+        fields.add(choices("What are you here for? (required)", Answers.GOALS, goals));
+        fields.add(choices("Which communities interest you? (required)", Answers.INTERESTS, interests));
+        fields.add(choices("How do you like to participate? (required)", Answers.FORMATS, formats));
+        fields.add(field("Who may see your card and match with you? (required)", visibility));
+        tabs.addTab("Matching preferences", new JScrollPane(fields));
+        final JPanel card = AgendaCards.column();
+        card.add(field("Public bio (optional)", new JScrollPane(bio)));
+        final JButton upload = new JButton("Add photos");
+        upload.addActionListener(event -> addPhotos());
+        card.add(field("Profile photos (up to five, click a thumbnail to remove)", upload));
+        card.add(gallery);
+        tabs.addTab("Public card", new JScrollPane(card));
+        final JPanel schedule = AgendaCards.column();
+        schedule.add(field("Private weekly free time in Toronto (optional, one line such as MON 09:00-12:00)",
+                new JScrollPane(times)));
+        final JButton timetable = new JButton("Import UofT timetable...");
+        timetable.addActionListener(event -> TimetableImport.select(timetable, controller, times::setText));
+        schedule.add(timetable);
+        schedule.add(field("Private preferred campus or meeting place (optional)", place));
+        tabs.addTab("Free time", new JScrollPane(schedule));
+    }
+
     static void edit(Component parent, SocialController controller, Runnable saved) {
+        openEditor(parent, controller, saved, false);
+    }
+
+    static void editTimes(Component parent, SocialController controller, Runnable saved) {
+        openEditor(parent, controller, saved, true);
+    }
+
+    private static void openEditor(Component parent, SocialController controller, Runnable saved, boolean timesFirst) {
         final var owner = SwingUtilities.getWindowAncestor(parent);
         final var dialog = new JDialog(owner, "Edit matching profile",
                 Dialog.ModalityType.DOCUMENT_MODAL);
         try {
-            dialog.setContentPane(new QuestionnairePanel(controller, () -> {
+            final var panel = new QuestionnairePanel(controller, () -> {
                 dialog.dispose();
                 saved.run();
-            }));
+            });
+            if (timesFirst) {
+                panel.editingTimes = true;
+                panel.tabs.removeTabAt(0);
+                panel.tabs.removeTabAt(0);
+            }
+            dialog.setContentPane(panel);
             dialog.setSize(owner.getSize());
             dialog.setLocationRelativeTo(owner);
             dialog.setVisible(true);
@@ -109,16 +135,27 @@ final class QuestionnairePanel extends JPanel {
     }
 
     private void save(Runnable saved) {
-        final Answers answers = new Answers();
-        answers.setGoals(selected(goals));
-        answers.setInterests(selected(interests));
-        answers.setFormats(selected(formats));
-        answers.setVisibility(Objects.toString(visibility.getSelectedItem(), ""));
-        answers.setBio(bio.getText());
-        answers.setTimes(times.getText());
-        answers.setPlace(place.getText());
-        answers.setPhotos(List.copyOf(photos));
         try {
+            final Answers answers = new Answers();
+            if (editingTimes) {
+                final var current = controller.mine();
+                answers.setGoals(current.getGoals());
+                answers.setInterests(current.getInterests());
+                answers.setFormats(current.getFormats());
+                answers.setVisibility(current.getVisibility());
+                answers.setBio(current.getBio());
+                answers.setPhotos(current.getPhotos());
+            }
+            else {
+                answers.setGoals(selected(goals));
+                answers.setInterests(selected(interests));
+                answers.setFormats(selected(formats));
+                answers.setVisibility(Objects.toString(visibility.getSelectedItem(), ""));
+                answers.setBio(bio.getText());
+                answers.setPhotos(List.copyOf(photos));
+            }
+            answers.setTimes(times.getText());
+            answers.setPlace(place.getText());
             controller.save(answers);
             saved.run();
         }

@@ -12,7 +12,7 @@ import javax.swing.JTextArea;
 
 import interface_adapter.recommendation.RecommendationState;
 
-/** A saved match-card preview and the empty recommendations area. */
+/** Public preview of the saved profile. */
 final class ProfilePreviewPanel extends JPanel {
     private final JLabel name = ProfileLayout.heading("", ProfileLayout.TITLE);
     private final JTextArea bio = ProfileLayout.wrappingText();
@@ -25,9 +25,6 @@ final class ProfilePreviewPanel extends JPanel {
         setOpaque(false);
         final JPanel stack = ProfileLayout.column();
         ProfileLayout.append(stack, profileCard());
-        final JTextArea empty = ProfileLayout.wrappingText();
-        empty.setText("Buddy matches will appear here when recommendations are available.");
-        ProfileLayout.append(stack, ProfileLayout.card("Buddy recommendations", empty));
         add(stack, BorderLayout.NORTH);
     }
 

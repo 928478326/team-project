@@ -28,7 +28,7 @@ import entity.Community;
 /** Exercises the account-to-shell transition with the persistent event adapter wired in. */
 class SqliteCommunitySignupTest {
     @Test
-    void signupAutomaticallyLoadsCommunityChoices(@TempDir Path directory) throws Exception {
+    void signupOpensTodayAndActivitiesLoadsCommunityChoices(@TempDir Path directory) throws Exception {
         Assumptions.assumeFalse(GraphicsEnvironment.isHeadless(), "Needs a display for JFrame assembly.");
         final SqliteDataAccessBundle data = new SqliteDataAccessBundle(directory.resolve("campus.db").toString());
         final JFrame frame = onEdt(() -> {
@@ -43,6 +43,14 @@ class SqliteCommunitySignupTest {
                         item -> "All communities".equals(String.valueOf(item.getSelectedItem())));
                 register(frame);
                 return choices;
+            });
+            awaitControl(() -> {
+                return find(frame, CampusAgendaView.class, view -> "today".equals(view.getViewName())).isVisible()
+                        && data.loginDataAccess().findByUsername("maple").isPresent();
+            });
+            onEdt(() -> {
+                find(frame, JButton.class, item -> "Activities".equals(item.getText())).doClick();
+                return null;
             });
             awaitControl(() -> filter.getItemCount() == Community.defaultCommunities().size() + 2);
             assertTrue(data.loginDataAccess().findByUsername("maple").isPresent());

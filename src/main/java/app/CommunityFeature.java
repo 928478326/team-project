@@ -32,6 +32,12 @@ final class CommunityFeature {
                 "Community",
                 communityEventsView,
                 communityEventsView::refreshData);
+        mainShellView.addFeatureTab("create_event", "Publish an activity", communityEventsView.createPage(),
+                communityEventsView::refreshData);
+    }
+
+    void installAgenda(MainShellView shell, SessionViewModel session, AgendaFeature agenda) {
+        agenda.install(shell, session, communityEventsView);
     }
 
     void enablePublicCards(SocialController social) {

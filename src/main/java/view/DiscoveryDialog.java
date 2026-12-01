@@ -75,6 +75,10 @@ final class DiscoveryDialog extends JDialog {
         }
     }
 
+    List<String> remainingCards() {
+        return List.copyOf(remaining);
+    }
+
     private void bind(String key, JButton button, boolean positive) {
         button.addActionListener(event -> decide(positive));
         getRootPane().getInputMap(JComponent.WHEN_IN_FOCUSED_WINDOW).put(KeyStroke.getKeyStroke(key), key);
