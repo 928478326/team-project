@@ -1,11 +1,13 @@
 package use_case.browse_events;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 
 import entity.Community;
 import entity.Event;
 import entity.User;
+import use_case.browse_events.BrowseEventsOutputData.EventItem;
 
 /**
  * Narrow Data Access Interface for browsing community events (ISP).
@@ -34,6 +36,15 @@ public interface BrowseEventsDataAccessInterface {
      * @return matching events
      */
     List<Event> findEventsByCommunity(String communityId);
+
+    /**
+     * Reads upcoming bookings, optionally alongside unjoined events with a free seat.
+     * @param owner student whose bookings are requested
+     * @param now only events starting strictly after this instant are included
+     * @param includeSuggestions whether to also return joinable activities
+     * @return rows ordered by start time and then event ID
+     */
+    List<EventItem> findUpcomingEvents(String owner, Instant now, boolean includeSuggestions);
 
     /**
      * Counts current participants for an event.

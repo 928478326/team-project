@@ -34,14 +34,21 @@ public final class BrowseEventsPresenter implements BrowseEventsOutputBoundary {
         this.displayZone = Objects.requireNonNull(displayZone, "displayZone must not be null");
     }
 
+    /**
+     * Formats an activity for the community feed or personal agenda.
+     * @param item event and participation details
+     * @param zone display time zone
+     * @return the formatted activity row
+     */
+    public static CommunityEventsState.EventRow formatRow(BrowseEventsOutputData.EventItem item, ZoneId zone) {
+        return new CommunityEventsState.EventRow(item, item.getStartsAt().atZone(zone).format(DISPLAY_FORMATTER));
+    }
+
     @Override
     public void prepareSuccessView(BrowseEventsOutputData outputData) {
         final List<CommunityEventsState.EventRow> rows = new ArrayList<>();
         for (BrowseEventsOutputData.EventItem item : outputData.getEvents()) {
-            final String formattedTime =
-                    item.getStartsAt().atZone(displayZone).format(DISPLAY_FORMATTER);
-            rows.add(
-                    new CommunityEventsState.EventRow(item, formattedTime));
+            rows.add(formatRow(item, displayZone));
         }
         final List<CommunityEventsState.CommunityOption> options = new ArrayList<>();
         for (BrowseEventsOutputData.CommunityOption option : outputData.getCommunities()) {

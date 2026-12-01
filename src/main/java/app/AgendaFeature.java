@@ -1,9 +1,9 @@
 package app;
 
 import java.time.Clock;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
-import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.stream.Collectors;
@@ -15,11 +15,8 @@ import interface_adapter.SessionViewModel;
 import interface_adapter.buddy_rating.BuddyRatingViewModel;
 import interface_adapter.buddy_rating.ViewRateableBuddiesController;
 import interface_adapter.buddy_rating.ViewRateableBuddiesPresenter;
-import interface_adapter.community.BrowseEventsController;
 import interface_adapter.community.BrowseEventsPresenter;
 import interface_adapter.community.CommunityEventsState.EventRow;
-import interface_adapter.community.CommunityEventsViewModel;
-import use_case.browse_events.BrowseEventsInteractor;
 import use_case.social_profile.ProfileInteractor;
 import use_case.view_rateable_buddies.ViewRateableBuddiesInteractor;
 import view.AgendaSnapshot;
@@ -50,23 +47,36 @@ final class AgendaFeature {
     }
 
     List<EventRow> upcoming(String owner) {
-        return events(owner, "ALL").stream().filter(row -> row.isOpenForJoin() && row.isJoinedByCurrentUser())
-                .collect(Collectors.toList());
+        return agendaRows(owner, clock.instant(), false);
     }
 
     private AgendaSnapshot load(String owner, boolean today) {
-        final List<EventRow> plans = upcoming(owner);
-        AgendaSnapshot snapshot = new AgendaSnapshot(plans, List.of(), "", 0, false);
+        final AgendaSnapshot snapshot;
         if (today) {
-            final String times = new ProfileInteractor(new CardStore(data.socialTransactions()))
-                    .edit(owner).getAvailability().getTimes();
-            final List<EventRow> suggestions = new ArrayList<>(events(owner, "recommended"));
-            final LocalDate date = LocalDate.now(clock.withZone(zone));
-            suggestions.sort(Comparator.comparing(row -> !startsInWindow(row, times, date)));
-            final boolean fits = !suggestions.isEmpty() && startsInWindow(suggestions.get(0), times, date);
-            snapshot = new AgendaSnapshot(plans, suggestions, times, feedbackCount(owner), fits);
+            snapshot = loadToday(owner);
+        }
+        else {
+            snapshot = new AgendaSnapshot(upcoming(owner), List.of(), "", 0, false);
         }
         return snapshot;
+    }
+
+    private AgendaSnapshot loadToday(String owner) {
+        final Instant now = clock.instant();
+        final List<EventRow> rows = agendaRows(owner, now, true);
+        final var groups = rows.stream().collect(Collectors.partitioningBy(EventRow::isJoinedByCurrentUser));
+        final List<EventRow> suggestions = groups.get(false);
+        final String times = new ProfileInteractor(new CardStore(data.socialTransactions()))
+                .edit(owner).getAvailability().getTimes();
+        final LocalDate date = now.atZone(zone).toLocalDate();
+        final var score = new DiscoveryStore(data.socialTransactions()).eventScorer(owner);
+        final Comparator<EventRow> relevance = Comparator.comparingInt(row -> {
+            return score.applyAsInt(row.getCommunityId(), row.getStartsAt());
+        });
+        suggestions.sort(Comparator.comparing((EventRow row) -> !startsInWindow(row, times, date))
+                .thenComparing(relevance.reversed()));
+        final boolean fits = !suggestions.isEmpty() && startsInWindow(suggestions.get(0), times, date);
+        return new AgendaSnapshot(groups.get(true), suggestions, times, feedbackCount(owner), fits);
     }
 
     private boolean startsInWindow(EventRow row, String times, LocalDate date) {
@@ -74,16 +84,9 @@ final class AgendaFeature {
                 && WeeklyTimes.bonus(times, row.getStartsAt()) > 0;
     }
 
-    private List<EventRow> events(String owner, String filter) {
-        final var model = new CommunityEventsViewModel();
-        final var presenter = new BrowseEventsPresenter(model, zone);
-        final var browse = new BrowseEventsInteractor(data.browseEventsDataAccess(), presenter, clock,
-                new DiscoveryStore(data.socialTransactions())::eventScorer);
-        new BrowseEventsController(browse).execute(owner, filter);
-        if (!model.getState().getErrorMessage().isBlank()) {
-            throw new IllegalStateException(model.getState().getErrorMessage());
-        }
-        return model.getState().getEvents();
+    private List<EventRow> agendaRows(String owner, Instant now, boolean includeSuggestions) {
+        return data.browseEventsDataAccess().findUpcomingEvents(owner, now, includeSuggestions).stream()
+                .map(item -> BrowseEventsPresenter.formatRow(item, zone)).collect(Collectors.toList());
     }
 
     private long feedbackCount(String owner) {

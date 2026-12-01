@@ -15,6 +15,7 @@ import entity.Participation;
 import entity.User;
 import use_case.browse_events.BrowseEventsDataAccessInterface;
 import use_case.browse_events.BrowseEventsInputData;
+import use_case.browse_events.BrowseEventsOutputData.EventItem;
 import use_case.create_event.CreateEventDataAccessInterface;
 import use_case.join_event.JoinEventDataAccessInterface;
 import use_case.view_calendar.CalendarPeopleDataAccessInterface;
@@ -66,6 +67,32 @@ public final class InMemoryEventDataAccess
                 }
             }
             result.sort(EVENT_ORDER);
+            return result;
+        }
+    }
+
+    @Override
+    public List<EventItem> findUpcomingEvents(String owner, Instant now, boolean includeSuggestions) {
+        synchronized (store) {
+            final Map<String, Integer> counts = new HashMap<>();
+            for (Participation registration : store.participationsByKey().values()) {
+                counts.merge(registration.getEventId(), 1, Integer::sum);
+            }
+            final List<EventItem> result = new ArrayList<>();
+            for (Event event : store.eventsById().values()) {
+                if (event.isOpenAt(now)) {
+                    final boolean joined = hasUserJoined(owner, event.getEventId());
+                    final int count = counts.getOrDefault(event.getEventId(), 0);
+                    if (joined || includeSuggestions && event.hasRemainingSeat(count)) {
+                        final String name = Optional.ofNullable(store.communitiesById().get(event.getCommunityId()))
+                                .map(Community::getName).orElse(event.getCommunityId());
+                        final String organizer = findUserById(event.getCreatorId()).map(User::getDisplayName)
+                                .orElse("Unknown organizer");
+                        result.add(new EventItem(event, name, organizer, count, joined, true));
+                    }
+                }
+            }
+            result.sort(Comparator.comparing(EventItem::getStartsAt).thenComparing(EventItem::getEventId));
             return result;
         }
     }

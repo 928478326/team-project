@@ -19,6 +19,7 @@ import entity.Event;
 import entity.User;
 import use_case.browse_events.BrowseEventsDataAccessInterface;
 import use_case.browse_events.BrowseEventsInputData;
+import use_case.browse_events.BrowseEventsOutputData.EventItem;
 import use_case.create_event.CreateEventDataAccessInterface;
 import use_case.join_event.JoinEventDataAccessInterface;
 import use_case.view_calendar.CalendarPeopleDataAccessInterface;
@@ -44,6 +45,12 @@ public final class SqliteEventDataAccess
     private static final String SELECT_EVENTS = "SELECT " + EVENT_COLUMNS + " FROM events e";
 
     private static final String EVENT_ORDER = " ORDER BY e.starts_at_ms, e.event_id";
+
+    private static final String AGENDA_COLUMNS = "SELECT " + EVENT_COLUMNS
+            + ", c.name AS community_name, u.display_name AS organizer, mine.user_id IS NOT NULL AS joined,"
+            + " (SELECT COUNT(*) FROM participations p WHERE p.event_id=e.event_id) AS joined_count"
+            + " FROM events e JOIN communities c ON c.community_id=e.community_id"
+            + " JOIN users u ON u.user_id=e.creator_id ";
 
     private static final String COUNT_PARTICIPANTS =
             "SELECT COUNT(*) FROM participations WHERE event_id = ?";
@@ -142,6 +149,34 @@ public final class SqliteEventDataAccess
         else {
             result = queryEvents(SELECT_EVENTS + " WHERE e.community_id = ?" + EVENT_ORDER,
                     communityId.trim().toLowerCase(Locale.ROOT));
+        }
+        return result;
+    }
+
+    @Override
+    public List<EventItem> findUpcomingEvents(String owner, Instant now, boolean includeSuggestions) {
+        String membershipJoin = "JOIN";
+        if (includeSuggestions) {
+            membershipJoin = "LEFT JOIN";
+        }
+        final String upcoming = AGENDA_COLUMNS + membershipJoin
+                + " participations mine ON mine.event_id=e.event_id AND mine.user_id=? WHERE e.starts_at_ms>?";
+        final String query = "SELECT * FROM (" + upcoming + ") WHERE joined OR joined_count < capacity"
+                + " ORDER BY starts_at_ms, event_id";
+        final List<EventItem> result = new ArrayList<>();
+        try (Connection connection = database.openConnection();
+                PreparedStatement sql = connection.prepareStatement(query)) {
+            sql.setString(1, owner);
+            sql.setLong(2, now.toEpochMilli());
+            try (ResultSet rows = sql.executeQuery()) {
+                while (rows.next()) {
+                    result.add(new EventItem(readEvent(rows), rows.getString("community_name"),
+                            rows.getString("organizer"), rows.getInt("joined_count"), rows.getBoolean("joined"), true));
+                }
+            }
+        }
+        catch (SQLException ex) {
+            throw new IllegalStateException("Could not read upcoming activities.", ex);
         }
         return result;
     }
@@ -340,16 +375,15 @@ public final class SqliteEventDataAccess
     private static void readEvents(PreparedStatement sql, List<Event> into) throws SQLException {
         try (ResultSet rows = sql.executeQuery()) {
             while (rows.next()) {
-                into.add(new Event(
-                        rows.getString("event_id"),
-                        rows.getString("community_id"),
-                        rows.getString("creator_id"),
-                        rows.getString("title"),
-                        rows.getString("description"),
-                        rows.getInt("capacity"),
-                        Instant.ofEpochMilli(rows.getLong("starts_at_ms"))));
+                into.add(readEvent(rows));
             }
         }
+    }
+
+    private static Event readEvent(ResultSet rows) throws SQLException {
+        return new Event(rows.getString("event_id"), rows.getString("community_id"), rows.getString("creator_id"),
+                rows.getString("title"), rows.getString("description"), rows.getInt("capacity"),
+                Instant.ofEpochMilli(rows.getLong("starts_at_ms")));
     }
 
     private int countRows(String query, String... parameters) {
