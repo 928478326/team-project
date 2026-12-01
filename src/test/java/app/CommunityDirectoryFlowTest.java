@@ -25,6 +25,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 import data_access.social.ImpressionStore;
+import entity.ActivityEvidence.Kind;
 import entity.CommonUserFactory;
 import entity.Event;
 import interface_adapter.SessionState;
@@ -53,6 +54,27 @@ class CommunityDirectoryFlowTest {
         campus.createEventDataAccess().saveEvent(new Event("review", "study", ACTOR, "Exam review", "", 2,
                 NOW.plusSeconds(3600)));
         SwingUtilities.invokeAndWait(() -> checkNavigation(campus));
+    }
+
+    @Test
+    void restoringAnEventSelectionStillCreditsTheDeliberatelyOpenedCommunity(@TempDir Path directory) throws Exception {
+        final var campus = new SqliteDataAccessBundle(directory.resolve("selected.db").toString());
+        assertTrue(campus.signupDataAccess().saveUser(new CommonUserFactory().create(ACTOR, ACTOR, "hash")));
+        campus.createEventDataAccess().saveEvent(new Event("study-selection", "study", ACTOR, "Reading group", "", 2,
+                NOW.plusSeconds(3600)));
+        SwingUtilities.invokeAndWait(() -> {
+            final var screen = new Screen(campus, NOW);
+            final var feed = find(screen.shell, CommunityEventsView.class, Component::isVisible);
+            final var events = find(feed, JTable.class, item -> true);
+            events.setRowSelectionInterval(0, 0);
+            screen.open(screen.directory(), STUDY);
+            assertEquals(0, events.getSelectedRow());
+            screen.reading.read();
+        });
+        final var visits = campus.socialTransactions().transact(false, rows -> rows.activityHistory(ACTOR, NOW));
+        assertEquals(1, visits.size());
+        assertEquals(Kind.COMMUNITY_VIEW, visits.get(0).getKind());
+        assertEquals("study", visits.get(0).getSubjectId());
     }
 
     private static void checkNavigation(SqliteDataAccessBundle campus) {

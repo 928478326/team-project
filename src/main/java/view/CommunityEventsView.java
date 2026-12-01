@@ -72,7 +72,7 @@ public final class CommunityEventsView extends JPanel implements PropertyChangeL
     private final JComboBox<CommunityOption> filterCombo = new JComboBox<>(filterModel);
     private final JButton refreshButton = new JButton("Refresh");
     private final JButton directoryButton = new JButton("Find communities");
-    private String requestedCommunity;
+    private String loadedFilter;
     private final JLabel listHintLabel = new JLabel(BLANK_LABEL);
 
     private final DefaultTableModel tableModel = new DefaultTableModel(COLUMNS, 0) {
@@ -183,12 +183,11 @@ public final class CommunityEventsView extends JPanel implements PropertyChangeL
         clearCommunityVisit();
         final String actor = sessionViewModel.getState().getUserId();
         if (!actor.isBlank() && browseEventsController != null) {
-            requestedCommunity = id;
-            try {
-                browseEventsController.execute(actor, id);
-            }
-            finally {
-                requestedCommunity = null;
+            loadedFilter = null;
+            browseEventsController.execute(actor, id);
+            if (id.equals(loadedFilter)
+                    && knownCommunities.stream().anyMatch(item -> id.equals(item.getCommunityId()))) {
+                firePropertyChange(COMMUNITY_SELECTION, null, id);
             }
         }
     }
@@ -304,10 +303,7 @@ public final class CommunityEventsView extends JPanel implements PropertyChangeL
 
     private void renderList(CommunityEventsState state) {
         updateCommunityOptions(state.getCommunities(), state.getSelectedCommunityId());
-        if (state.getSelectedCommunityId().equals(requestedCommunity)
-                && knownCommunities.stream().anyMatch(item -> item.getCommunityId().equals(requestedCommunity))) {
-            firePropertyChange(COMMUNITY_SELECTION, null, requestedCommunity);
-        }
+        loadedFilter = state.getSelectedCommunityId();
 
         final EventRow selectedBefore = selectedRow();
         String previouslySelected = null;
