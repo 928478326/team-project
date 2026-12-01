@@ -5,6 +5,7 @@ import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashSet;
@@ -15,6 +16,7 @@ import java.util.Set;
 import org.json.JSONArray;
 
 import data_access.social.SocialRows;
+import entity.ActivityEvidence;
 import entity.CourseEnrollment;
 import entity.MeetupFeedback.Focus;
 import entity.MeetupFeedback.MeetAgain;
@@ -41,6 +43,21 @@ final class SqliteSocialRows implements SocialRows {
             throw failure(ex);
         }
         return result;
+    }
+
+    @Override
+    public String entry(String bucket, String owner, String key) {
+        String value = null;
+        try (PreparedStatement sql = prepare("SELECT value FROM social_data WHERE bucket=? AND owner=? AND item=?",
+                bucket, owner, key); ResultSet row = sql.executeQuery()) {
+            if (row.next()) {
+                value = row.getString(1);
+            }
+        }
+        catch (SQLException ex) {
+            throw failure(ex);
+        }
+        return value;
     }
 
     @Override
@@ -93,6 +110,16 @@ final class SqliteSocialRows implements SocialRows {
             throw failure(ex);
         }
         return signals;
+    }
+
+    @Override
+    public List<ActivityEvidence> activityHistory(String actor, Instant asOf) {
+        return new SqliteBehaviorRows(connection).history(actor, asOf);
+    }
+
+    @Override
+    public void recordView(String actor, ActivityEvidence view, LocalDate day) {
+        new SqliteBehaviorRows(connection).recordView(actor, view, day);
     }
 
     @Override
