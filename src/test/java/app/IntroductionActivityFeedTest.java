@@ -16,10 +16,11 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 import data_access.social.CardStore;
-import data_access.social.DiscoveryStore;
-import use_case.discover_people.DiscoveryInteractor;
+import interface_adapter.SessionState;
+import interface_adapter.SessionViewModel;
 import use_case.social_profile.Availability;
 import use_case.social_profile.ProfileForm;
+import view.MainShellView;
 
 /** Replays a profile decision from the introduction use case against the real Swing activity feed. */
 class IntroductionActivityFeedTest {
@@ -46,9 +47,13 @@ class IntroductionActivityFeedTest {
         ActivityRecommendationsFeatureTest.seed(campus, "b", "study", STUDY);
         SwingUtilities.invokeAndWait(() -> assertFirstEvent(campus, GAMES));
 
-        final var introductions = new DiscoveryInteractor(new DiscoveryStore(campus.socialTransactions()), CLOCK);
-        assertEquals(List.of(OBSERVER), introductions.enter(ACTOR));
-        introductions.decide(ACTOR, OBSERVER, true);
+        SwingUtilities.invokeAndWait(() -> {
+            final var session = new SessionViewModel();
+            session.setState(SessionState.loggedIn(ACTOR, ACTOR, ACTOR));
+            final var introductions = SocialFeature.install(new MainShellView(session), session, campus, CLOCK);
+            assertEquals(List.of(OBSERVER), introductions.enter());
+            introductions.choose(OBSERVER, true);
+        });
 
         final var reopened = new SqliteDataAccessBundle(file);
         SwingUtilities.invokeAndWait(() -> assertFirstEvent(reopened, STUDY));
