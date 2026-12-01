@@ -4,6 +4,7 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 
 import entity.Event;
@@ -14,6 +15,8 @@ import entity.Event;
  */
 public final class BrowseEventsOutputData {
 
+    private final String recommendationOwner;
+    private final Map<String, ActivityPreferences.Match> matches;
     private final String selectedCommunityId;
     private final List<EventItem> events;
     private final List<CommunityOption> communities;
@@ -31,11 +34,31 @@ public final class BrowseEventsOutputData {
      */
     public BrowseEventsOutputData(
             String selectedCommunityId, List<EventItem> events, List<CommunityOption> communities) {
+        this(selectedCommunityId, events, communities, "", Map.of());
+    }
+
+    BrowseEventsOutputData(String selectedCommunityId, List<EventItem> events, List<CommunityOption> communities,
+            String recommendationOwner, Map<String, ActivityPreferences.Match> matches) {
+        this.recommendationOwner = recommendationOwner;
+        this.matches = Map.copyOf(matches);
         this.selectedCommunityId = selectedCommunityId;
         this.events = Collections.unmodifiableList(
                 new ArrayList<>(Objects.requireNonNullElse(events, Collections.emptyList())));
         this.communities = Collections.unmodifiableList(
                 new ArrayList<>(Objects.requireNonNullElse(communities, Collections.emptyList())));
+    }
+
+    public String getRecommendationOwner() {
+        return recommendationOwner;
+    }
+
+    /**
+     * Looks up the verified match facts when this delivery is personalized.
+     * @param eventId delivered activity
+     * @return match facts, or null for ordinary browsing
+     */
+    public ActivityPreferences.Match getMatch(String eventId) {
+        return matches.get(eventId);
     }
 
     public String getSelectedCommunityId() {

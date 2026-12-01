@@ -48,15 +48,16 @@ class BrowseEventsInteractorTest {
 
     @Test
     void recommendedFeedRanksEligibleEventsUsingPersonalPreferences() {
-        final var ranked = new BrowseEventsInteractor(new InMemoryEventDataAccess(store), presenter,
-                Clock.fixed(NOW, TORONTO),
-                actor -> (category, starts) -> Boolean.compare(category.equals("gaming"), false));
-        ranked.execute(new BrowseEventsInputData("u-viewer", "recommended"));
-        assertEquals(List.of("e-1", "e-3"), ids(presenter.success.getEvents()));
+        store.putEvent(new Event("unknown", "unlisted", "u-james", "Unlisted", "", 4, at(2026, 12, 4, 14)));
+        store.putEvent(new Event("full", "study", "u-james", "Full", "", 1, at(2026, 12, 4, 14)));
+        store.putParticipation(new Participation("u-other", "full", NOW));
         interactor.execute(new BrowseEventsInputData("u-viewer", "recommended"));
         assertEquals(List.of("e-3", "e-1"), ids(presenter.success.getEvents()));
+        assertEquals("u-viewer", presenter.success.getRecommendationOwner());
+        interactor.execute(new BrowseEventsInputData("", "recommended"));
+        assertTrue(presenter.error.contains("Sign in"));
         final var failed = new BrowseEventsInteractor(new InMemoryEventDataAccess(store), presenter,
-                Clock.fixed(NOW, TORONTO), actor -> {
+                Clock.fixed(NOW, TORONTO), (actor, asOf) -> {
                     throw new IllegalStateException("Unavailable preference store");
                 });
         failed.execute(new BrowseEventsInputData("u-viewer", "recommended"));

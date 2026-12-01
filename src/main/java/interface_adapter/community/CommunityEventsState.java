@@ -14,12 +14,21 @@ import use_case.browse_events.BrowseEventsOutputData.EventItem;
  */
 public final class CommunityEventsState {
 
+    private String recommendationOwner = "";
     private String selectedCommunityId = "ALL";
     private List<EventRow> events = Collections.emptyList();
     private List<CommunityOption> communities = Collections.emptyList();
     private String statusMessage = "";
     private String errorMessage = "";
     private boolean clearCreateForm;
+
+    public String getRecommendationOwner() {
+        return recommendationOwner;
+    }
+
+    public void setRecommendationOwner(String owner) {
+        recommendationOwner = owner;
+    }
 
     public String getSelectedCommunityId() {
         return selectedCommunityId;
@@ -111,6 +120,7 @@ public final class CommunityEventsState {
         private final String creatorDisplayName;
         private final String title;
         private final String description;
+        private final String explanation;
         private final String startsAtDisplay;
         private final int joinedCount;
         private final int capacity;
@@ -118,6 +128,11 @@ public final class CommunityEventsState {
         private final boolean openForJoin;
 
         public EventRow(EventItem item, String startsAtDisplay) {
+            this(item, startsAtDisplay, "");
+        }
+
+        EventRow(EventItem item, String startsAtDisplay, String explanation) {
+            this.explanation = explanation;
             this.eventId = item.getEventId();
             this.communityId = item.getCommunityId();
             this.communityName = item.getCommunityName();
@@ -158,6 +173,10 @@ public final class CommunityEventsState {
 
         public String getDescription() {
             return description;
+        }
+
+        public String getExplanation() {
+            return explanation;
         }
 
         public String getStartsAtDisplay() {

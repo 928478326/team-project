@@ -9,8 +9,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
-import java.util.function.Function;
-import java.util.function.ToIntBiFunction;
+import java.util.Set;
 
 import entity.Community;
 import entity.Event;
@@ -36,18 +35,18 @@ public final class BrowseEventsInteractor implements BrowseEventsInputBoundary {
     private final BrowseEventsDataAccessInterface dataAccess;
     private final BrowseEventsOutputBoundary outputBoundary;
     private final Clock clock;
-    private final Function<String, ToIntBiFunction<String, Instant>> scorer;
+    private final ActivityPreferencesGateway preferences;
 
     public BrowseEventsInteractor(
             BrowseEventsDataAccessInterface dataAccess,
             BrowseEventsOutputBoundary outputBoundary,
             Clock clock) {
-        this(dataAccess, outputBoundary, clock, id -> (category, starts) -> 0);
+        this(dataAccess, outputBoundary, clock, (actor, asOf) -> new ActivityPreferences(Set.of(), "", null));
     }
 
     public BrowseEventsInteractor(BrowseEventsDataAccessInterface dataAccess, BrowseEventsOutputBoundary outputBoundary,
-            Clock clock, Function<String, ToIntBiFunction<String, Instant>> scorer) {
-        this.scorer = scorer;
+            Clock clock, ActivityPreferencesGateway preferences) {
+        this.preferences = preferences;
         this.dataAccess = Objects.requireNonNull(dataAccess, "dataAccess must not be null");
         this.outputBoundary =
                 Objects.requireNonNull(outputBoundary, "outputBoundary must not be null");
@@ -58,13 +57,33 @@ public final class BrowseEventsInteractor implements BrowseEventsInputBoundary {
     public void execute(BrowseEventsInputData inputData) {
         final String communityFilter = normalizeFilter(inputData.getCommunityId());
         try {
-            if (isAll(communityFilter) || "recommended".equals(communityFilter)
-                    || dataAccess.communityExists(communityFilter)) {
+            final String actor = inputData.getCurrentUserId();
+            final boolean recommended = BrowseEventsInputData.RECOMMENDED.equals(communityFilter);
+            if (recommended && actor.isEmpty()) {
+                outputBoundary.prepareFailView("Sign in to see recommended activities.");
+            }
+            else if (isAll(communityFilter) || recommended || dataAccess.communityExists(communityFilter)) {
                 final List<Community> communities = dataAccess.findAllCommunities();
-                outputBoundary.prepareSuccessView(new BrowseEventsOutputData(
-                        communityFilter,
-                        loadItems(inputData.getCurrentUserId(), communityFilter, namesById(communities)),
-                        toOptions(communities)));
+                final Instant now = clock.instant();
+                String query = communityFilter;
+                if (recommended) {
+                    query = BrowseEventsInputData.ALL_COMMUNITIES;
+                }
+                final List<BrowseEventsOutputData.EventItem> items = loadItems(actor, query, namesById(communities),
+                        now, recommended);
+                if (recommended) {
+                    final ActivityPreferences profile = preferences.read(actor, now);
+                    final Map<String, ActivityPreferences.Match> matches = new HashMap<>();
+                    items.forEach(item -> {
+                        matches.put(item.getEventId(), profile.match(item.getCommunityId(), item.getStartsAt()));
+                    });
+                    outputBoundary.prepareSuccessView(new BrowseEventsOutputData(communityFilter, items,
+                            toOptions(communities), actor, matches));
+                }
+                else {
+                    outputBoundary.prepareSuccessView(new BrowseEventsOutputData(communityFilter, items,
+                            toOptions(communities)));
+                }
             }
             else {
                 outputBoundary.prepareFailView("Unknown community: " + inputData.getCommunityId());
@@ -76,17 +95,11 @@ public final class BrowseEventsInteractor implements BrowseEventsInputBoundary {
     }
 
     private List<BrowseEventsOutputData.EventItem> loadItems(
-            String currentUserId, String communityFilter, Map<String, String> communityNames) {
-        String query = communityFilter;
-        final boolean recommended = "recommended".equals(communityFilter);
-        if (recommended) {
-            query = BrowseEventsInputData.ALL_COMMUNITIES;
-        }
+            String currentUserId, String query, Map<String, String> communityNames, Instant now, boolean recommended) {
         final List<Event> events = new ArrayList<>(dataAccess.findEventsByCommunity(query));
         events.sort(EVENT_ORDER);
 
         final Map<String, String> creatorNames = new HashMap<>();
-        final Instant now = clock.instant();
         final List<BrowseEventsOutputData.EventItem> items = new ArrayList<>();
         for (Event event : events) {
             final String creatorName =
@@ -98,14 +111,10 @@ public final class BrowseEventsInteractor implements BrowseEventsInputBoundary {
                     event.isOpenAt(now)));
         }
         if (recommended) {
-            final var score = scorer.apply(currentUserId);
             items.removeIf(item -> {
-                return !item.isOpenForJoin() || item.isJoinedByCurrentUser()
-                        || item.getJoinedCount() >= item.getCapacity();
+                return !communityNames.containsKey(item.getCommunityId()) || !item.isOpenForJoin()
+                        || item.isJoinedByCurrentUser() || item.getJoinedCount() >= item.getCapacity();
             });
-            items.sort(Comparator.comparingInt((BrowseEventsOutputData.EventItem item) -> {
-                return score.applyAsInt(item.getCommunityId(), item.getStartsAt());
-            }).reversed());
         }
         return items;
     }

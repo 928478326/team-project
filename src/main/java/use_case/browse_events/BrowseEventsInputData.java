@@ -10,6 +10,9 @@ public final class BrowseEventsInputData {
     /** Filter constant indicating all communities should be included. */
     public static final String ALL_COMMUNITIES = "ALL";
 
+    /** Filter for personalized, joinable activities. */
+    public static final String RECOMMENDED = "recommended";
+
     private final String currentUserId;
     private final String communityId;
 
