@@ -45,7 +45,7 @@ classDiagram
     CommunityEventsView ..> CommunityEventsViewModel : observes
 ```
 
-**Team responsibilities.** James owns community and event browsing, publishing and joining. Gracie connects the shared ranking algorithm to the existing Recommended for you entry point. The activity use case supplies eligible events, and the existing Community table displays the results.
+**Team responsibilities.** James (Evier-C) owns the community and event workflows, including browsing, publishing and joining. Gracie connects the shared ranking algorithm to the existing Recommended for you entry point. The activity use case supplies eligible events, and the existing Community table displays the results. [James’s Track B PR #6](https://github.com/928478326/team-project/pull/6)
 
 **Single responsibility.** The ranking policy reads the student's preferences once and scores the eligible events. The recommendation presenter adds a reason to each personalized row. A Swing observer records visible recommendations and clears personal details when the account changes.
 

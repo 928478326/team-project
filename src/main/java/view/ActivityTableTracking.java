@@ -20,6 +20,7 @@ import interface_adapter.recommendation_history.VisibleImpressionController;
 
 /** Binds event details and visible rows to the shared account-scoped measurement controllers. */
 public final class ActivityTableTracking {
+    private static final String EMPTY_HINT = " ";
     private final ActiveDwellController dwell;
     private final VisibleImpressionController impressions;
     private final Predicate<JComponent> inForeground;
@@ -47,7 +48,11 @@ public final class ActivityTableTracking {
         final var scroll = (JScrollPane) SwingUtilities.getAncestorOfClass(JScrollPane.class, table);
         attach(table, scroll, view.eventDetails(), view.session(), view::displayedRows,
                 () -> view.firePropertyChange("eventOpened", false, true));
-        table.getModel().addTableModelListener(event -> clear());
+        table.getModel().addTableModelListener(event -> {
+            if (table.getRowCount() == 0) {
+                clear();
+            }
+        });
         view.session().addPropertyChangeListener(event -> onEdt(() -> clearForeignDelivery(view)));
         model.addPropertyChangeListener(event -> onEdt(() -> afterRender(view, model, event.getPropertyName())));
     }
@@ -56,15 +61,15 @@ public final class ActivityTableTracking {
         final String owner = ownerOf(view.displayedRows());
         final boolean recommended = CommunityFeedController.RECOMMENDED.equals(view.selectedFilterId());
         if (!owner.isEmpty() && (!recommended || !owner.equals(view.session().getState().getUserId()))) {
-            view.clearDisplayedRows();
+            view.showEmptyRecommendations(EMPTY_HINT);
         }
         else if (recommended && CommunityEventsViewModel.STATE_PROPERTY.equals(property)) {
             if (view.displayedRows().isEmpty()) {
-                String hint = " ";
+                String hint = EMPTY_HINT;
                 if (model.getState().getErrorMessage().isEmpty()) {
                     hint = "No joinable activities right now.";
                 }
-                view.showListHint(hint);
+                view.showEmptyRecommendations(hint);
             }
             delivered(owner);
         }
@@ -99,7 +104,7 @@ public final class ActivityTableTracking {
     private static void clearForeignDelivery(CommunityEventsView view) {
         final String owner = ownerOf(view.displayedRows());
         if (!owner.isEmpty() && !owner.equals(view.session().getState().getUserId())) {
-            view.clearDisplayedRows();
+            view.showEmptyRecommendations(EMPTY_HINT);
         }
     }
 

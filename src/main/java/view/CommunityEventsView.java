@@ -131,15 +131,13 @@ public final class CommunityEventsView extends JPanel implements PropertyChangeL
         return sessionViewModel;
     }
 
-    void clearDisplayedRows() {
-        listHintLabel.setText(BLANK_LABEL);
-        rows = Collections.emptyList();
-        tableModel.setRowCount(0);
-        showSelectedEvent();
-    }
-
-    void showListHint(String message) {
-        listHintLabel.setText(message);
+    void showEmptyRecommendations(String hint) {
+        if (!rows.isEmpty()) {
+            rows = Collections.emptyList();
+            tableModel.setRowCount(0);
+            showSelectedEvent();
+        }
+        listHintLabel.setText(hint);
     }
 
     public String getViewName() {
