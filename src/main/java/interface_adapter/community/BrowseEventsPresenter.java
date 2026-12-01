@@ -57,6 +57,7 @@ public final class BrowseEventsPresenter implements BrowseEventsOutputBoundary {
             options.add(new CommunityEventsState.CommunityOption(option.getCommunityId(), option.getName()));
         }
         final CommunityEventsState state = viewModel.getState();
+        state.setListError("");
         state.setRecommendationOwner(outputData.getRecommendationOwner());
         state.setSelectedCommunityId(outputData.getSelectedCommunityId());
         state.setEvents(rows);
@@ -88,9 +89,9 @@ public final class BrowseEventsPresenter implements BrowseEventsOutputBoundary {
     @Override
     public void prepareFailView(String errorMessage) {
         final CommunityEventsState state = viewModel.getState();
-        state.setStatusMessage("");
-        state.setErrorMessage(errorMessage);
-        state.setClearCreateForm(false);
-        viewModel.firePropertyChanged(CommunityEventsViewModel.FEEDBACK_PROPERTY);
+        state.setEvents(List.of());
+        state.setRecommendationOwner("");
+        state.setListError(errorMessage);
+        viewModel.firePropertyChanged();
     }
 }

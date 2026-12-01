@@ -236,7 +236,11 @@ public final class CommunityEventsView extends JPanel implements PropertyChangeL
         }
         else {
             final var state = (CommunityEventsState) evt.getNewValue();
-            if (state.getRecommendationOwner().isEmpty()
+            if (!state.getListError().isEmpty()) {
+                clearEventRows();
+                listHintLabel.setText(state.getListError());
+            }
+            else if (state.getRecommendationOwner().isEmpty()
                     || state.getRecommendationOwner().equals(sessionViewModel.getState().getUserId())) {
                 renderList(state);
             }
@@ -417,17 +421,21 @@ public final class CommunityEventsView extends JPanel implements PropertyChangeL
         }
     }
 
-    private void clearForLogout() {
+    private void clearEventRows() {
         clearActivityTracking();
         rows = List.of();
         eventTable.showRows(rows, null);
+        showSelectedEvent();
+    }
+
+    private void clearForLogout() {
+        clearEventRows();
         updatingFilter = true;
         filterCombo.setSelectedIndex(0);
         updatingFilter = false;
         listHintLabel.setText(BLANK_LABEL);
         showFeedback("", false);
         createForm.reset();
-        showSelectedEvent();
     }
 
     private static CommunityOption allCommunitiesOption() {

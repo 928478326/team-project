@@ -54,11 +54,17 @@ class CommunityEventsPresentersTest {
     }
 
     @Test
-    void browseFailureIsShownAsFeedback() {
-        new BrowseEventsPresenter(viewModel, TORONTO).prepareFailView("Unknown community: chess");
+    void browseFailureInvalidatesTheListAndItsDelivery() {
+        final var presenter = new BrowseEventsPresenter(viewModel, TORONTO);
+        presenter.prepareSuccessView(oneEvent());
+        viewModel.getState().setRecommendationOwner("student");
+        firedProperties.clear();
+        presenter.prepareFailView("Unknown community: chess");
 
-        assertEquals(List.of(CommunityEventsViewModel.FEEDBACK_PROPERTY), firedProperties);
-        assertEquals("Unknown community: chess", viewModel.getState().getErrorMessage());
+        assertEquals(List.of(CommunityEventsViewModel.STATE_PROPERTY), firedProperties);
+        assertEquals("Unknown community: chess", viewModel.getState().getListError());
+        assertTrue(viewModel.getState().getEvents().isEmpty());
+        assertEquals("", viewModel.getState().getRecommendationOwner());
     }
 
     @Test

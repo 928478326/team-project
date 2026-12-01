@@ -15,12 +15,21 @@ import use_case.browse_events.BrowseEventsOutputData.EventItem;
 public final class CommunityEventsState {
 
     private String recommendationOwner = "";
+    private String listError = "";
     private String selectedCommunityId = "ALL";
     private List<EventRow> events = Collections.emptyList();
     private List<CommunityOption> communities = Collections.emptyList();
     private String statusMessage = "";
     private String errorMessage = "";
     private boolean clearCreateForm;
+
+    public String getListError() {
+        return listError;
+    }
+
+    public void setListError(String message) {
+        listError = message;
+    }
 
     public String getRecommendationOwner() {
         return recommendationOwner;

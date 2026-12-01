@@ -2,19 +2,24 @@ package app;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.awt.Component;
 import java.awt.Container;
 import java.nio.file.Path;
+import java.sql.DriverManager;
+import java.sql.SQLException;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.List;
 import java.util.Set;
+import java.util.concurrent.FutureTask;
 import java.util.function.Predicate;
 
 import javax.swing.JButton;
 import javax.swing.JComboBox;
+import javax.swing.JLabel;
 import javax.swing.JTable;
 import javax.swing.JTextArea;
 import javax.swing.SwingUtilities;
@@ -82,6 +87,56 @@ class ActivityRecommendationsFeatureTest {
         });
     }
 
+    @Test
+    void failedRecommendedRefreshClearsStaleRowsAndRetriesTheChosenFilter(@TempDir Path folder) throws Exception {
+        final String file = folder.resolve("retry.db").toString();
+        final var campus = accounts(file);
+        seed(campus, "open", "study", STUDY);
+        campus.createEventDataAccess().saveEvent(new Event("past", "gaming", OBSERVER, GAMES, "", 4,
+                NOW.minusSeconds(3600)));
+        final var setup = new FutureTask<>(() -> {
+            final var shell = open(campus, ACTOR);
+            filter(shell).setSelectedIndex(0);
+            final var table = find(shell, JTable.class, item -> true);
+            assertEquals(2, table.getRowCount());
+            table.setRowSelectionInterval(0, 0);
+            return shell;
+        });
+        SwingUtilities.invokeAndWait(setup);
+        final var shell = setup.get();
+        renameViews(file, true);
+        SwingUtilities.invokeAndWait(() -> assertFailedRefresh(shell));
+        renameViews(file, false);
+        SwingUtilities.invokeAndWait(() -> {
+            find(shell, JButton.class, item -> "Refresh".equals(item.getText())).doClick();
+            assertEquals(1, find(shell, JTable.class, item -> true).getRowCount());
+            assertEquals(STUDY, firstEvent(shell));
+            assertEquals(RECOMMENDED, filter(shell).getSelectedItem().toString());
+            assertNull(search(shell, JLabel.class, item -> item.getText().contains("Could not load")));
+        });
+    }
+
+    private static void renameViews(String file, boolean unavailable) throws SQLException {
+        String sql = "ALTER TABLE unavailable_views RENAME TO activity_views";
+        if (unavailable) {
+            sql = "ALTER TABLE activity_views RENAME TO unavailable_views";
+        }
+        try (var connection = DriverManager.getConnection("jdbc:sqlite:" + file);
+                var statement = connection.createStatement()) {
+            statement.executeUpdate(sql);
+        }
+    }
+
+    private static void assertFailedRefresh(MainShellView shell) {
+        filter(shell).setSelectedIndex(1);
+        final var table = find(shell, JTable.class, item -> true);
+        assertEquals(0, table.getRowCount(), "Do not leave the ordinary feed under the Recommended filter");
+        assertEquals(-1, table.getSelectedRow());
+        assertFalse(find(shell, JButton.class, item -> "Join event".equals(item.getText())).isEnabled());
+        assertEquals(RECOMMENDED, filter(shell).getSelectedItem().toString());
+        find(shell, JLabel.class, item -> item.getText().contains("Could not load"));
+    }
+
     private static void saveAvailabilitySurvey(DataAccessBundle campus) {
         campus.createEventDataAccess().saveEvent(new Event("past", "food", OBSERVER, "Lunch", "", 4,
                 NOW.minusSeconds(3600)));
@@ -131,11 +186,14 @@ class ActivityRecommendationsFeatureTest {
         final var feature = new CommunityFeature(shell, session);
         feature.wire(campus, CLOCK, AppBuilder.TORONTO_ZONE);
         find(shell, JButton.class, button -> "Community".equals(button.getText())).doClick();
-        final var filter = find(shell, JComboBox.class, box -> {
+        filter(shell).setSelectedIndex(1);
+        return shell;
+    }
+
+    private static JComboBox<?> filter(MainShellView shell) {
+        return find(shell, JComboBox.class, box -> {
             return box.getItemCount() > 1 && RECOMMENDED.equals(box.getItemAt(1).toString());
         });
-        filter.setSelectedIndex(1);
-        return shell;
     }
 
     private static <T extends Component> T find(Container root, Class<T> type, Predicate<T> wanted) {
