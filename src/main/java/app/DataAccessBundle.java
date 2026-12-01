@@ -14,6 +14,7 @@ import use_case.match_course_buddies.MatchCourseBuddiesDataAccessInterface;
 import use_case.rate_buddy.RateBuddyDataAccessInterface;
 import use_case.recommend_buddies.LlmRecommendationGateway;
 import use_case.recommend_buddies.RecommendBuddiesDataAccessInterface;
+import use_case.recommend_events.RecommendEventsDataAccessInterface;
 import use_case.signup.SignupDataAccessInterface;
 import use_case.view_calendar.CalendarExportGateway;
 import use_case.view_calendar.PublicHolidayGateway;
@@ -59,6 +60,12 @@ public interface DataAccessBundle {
      * @return the community event query port
      */
     BrowseEventsDataAccessInterface browseEventsDataAccess();
+
+    /**
+     * Provides event and participation reads for personalized activities.
+     * @return recommendation data access
+     */
+    RecommendEventsDataAccessInterface recommendEventsDataAccess();
 
     /**
      * Publishes events with a capacity and start time.

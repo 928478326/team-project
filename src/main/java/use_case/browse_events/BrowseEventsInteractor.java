@@ -9,8 +9,6 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
-import java.util.function.Function;
-import java.util.function.ToIntBiFunction;
 
 import entity.Community;
 import entity.Event;
@@ -36,18 +34,11 @@ public final class BrowseEventsInteractor implements BrowseEventsInputBoundary {
     private final BrowseEventsDataAccessInterface dataAccess;
     private final BrowseEventsOutputBoundary outputBoundary;
     private final Clock clock;
-    private final Function<String, ToIntBiFunction<String, Instant>> scorer;
 
     public BrowseEventsInteractor(
             BrowseEventsDataAccessInterface dataAccess,
             BrowseEventsOutputBoundary outputBoundary,
             Clock clock) {
-        this(dataAccess, outputBoundary, clock, id -> (category, starts) -> 0);
-    }
-
-    public BrowseEventsInteractor(BrowseEventsDataAccessInterface dataAccess, BrowseEventsOutputBoundary outputBoundary,
-            Clock clock, Function<String, ToIntBiFunction<String, Instant>> scorer) {
-        this.scorer = scorer;
         this.dataAccess = Objects.requireNonNull(dataAccess, "dataAccess must not be null");
         this.outputBoundary =
                 Objects.requireNonNull(outputBoundary, "outputBoundary must not be null");
@@ -58,8 +49,7 @@ public final class BrowseEventsInteractor implements BrowseEventsInputBoundary {
     public void execute(BrowseEventsInputData inputData) {
         final String communityFilter = normalizeFilter(inputData.getCommunityId());
         try {
-            if (isAll(communityFilter) || "recommended".equals(communityFilter)
-                    || dataAccess.communityExists(communityFilter)) {
+            if (isAll(communityFilter) || dataAccess.communityExists(communityFilter)) {
                 final List<Community> communities = dataAccess.findAllCommunities();
                 outputBoundary.prepareSuccessView(new BrowseEventsOutputData(
                         communityFilter,
@@ -77,12 +67,7 @@ public final class BrowseEventsInteractor implements BrowseEventsInputBoundary {
 
     private List<BrowseEventsOutputData.EventItem> loadItems(
             String currentUserId, String communityFilter, Map<String, String> communityNames) {
-        String query = communityFilter;
-        final boolean recommended = "recommended".equals(communityFilter);
-        if (recommended) {
-            query = BrowseEventsInputData.ALL_COMMUNITIES;
-        }
-        final List<Event> events = new ArrayList<>(dataAccess.findEventsByCommunity(query));
+        final List<Event> events = new ArrayList<>(dataAccess.findEventsByCommunity(communityFilter));
         events.sort(EVENT_ORDER);
 
         final Map<String, String> creatorNames = new HashMap<>();
@@ -96,16 +81,6 @@ public final class BrowseEventsInteractor implements BrowseEventsInputBoundary {
                     dataAccess.countParticipants(event.getEventId()),
                     !currentUserId.isEmpty() && dataAccess.hasUserJoined(currentUserId, event.getEventId()),
                     event.isOpenAt(now)));
-        }
-        if (recommended) {
-            final var score = scorer.apply(currentUserId);
-            items.removeIf(item -> {
-                return !item.isOpenForJoin() || item.isJoinedByCurrentUser()
-                        || item.getJoinedCount() >= item.getCapacity();
-            });
-            items.sort(Comparator.comparingInt((BrowseEventsOutputData.EventItem item) -> {
-                return score.applyAsInt(item.getCommunityId(), item.getStartsAt());
-            }).reversed());
         }
         return items;
     }
