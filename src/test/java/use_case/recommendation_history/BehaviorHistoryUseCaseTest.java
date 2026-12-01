@@ -1,6 +1,7 @@
 package use_case.recommendation_history;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -35,11 +36,14 @@ class BehaviorHistoryUseCaseTest {
         ranker.execute(ACTOR, candidates);
         assertEquals("alex", deck.get(0).getId());
         assertEquals(60.0, deck.get(0).getPoints());
+        assertFalse(deck.get(0).matchesActivityHistory());
         deck.clear();
         store.recordView(ACTOR, new ActivityEvidence(Kind.JOIN, "review", "study", NOW));
         ranker.execute(ACTOR, candidates);
         assertEquals("zoe", deck.get(0).getId());
         assertTrue(deck.get(0).getPoints() > deck.get(1).getPoints());
+        assertTrue(deck.get(0).matchesActivityHistory());
+        assertFalse(deck.get(1).matchesActivityHistory());
         assertEquals(2, store.reads);
         deck.clear();
         ranker.execute("other", candidates);

@@ -16,7 +16,8 @@ import entity.ActivityEvidence.Kind;
 
 /** A student's time-decayed topic history, shared by event, buddy and community recommendations. */
 public final class TopicAffinity {
-    private static final double NEUTRAL = 10.0;
+    /** History points for a candidate with no evidence in any matching topic. */
+    public static final double NEUTRAL_POINTS = 10.0;
     private static final double MAX_POINTS = 20.0;
     private static final double JOIN_WEIGHT = 3.0;
     private static final double MET_WEIGHT = 5.0;
@@ -77,7 +78,8 @@ public final class TopicAffinity {
             strong += strongByTopic.getOrDefault(topic, 0.0);
             views += viewsByTopic.getOrDefault(topic, 0.0);
         }
-        return Math.min(MAX_POINTS, NEUTRAL + NEUTRAL * strong / (1.0 + strong) + Math.min(VIEW_CAP, views));
+        final double participation = NEUTRAL_POINTS * strong / (1.0 + strong);
+        return Math.min(MAX_POINTS, NEUTRAL_POINTS + participation + Math.min(VIEW_CAP, views));
     }
 
     private static void addWeight(Map<String, Double> weights, ActivityEvidence item, Instant asOf,

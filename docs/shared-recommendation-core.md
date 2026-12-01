@@ -2,7 +2,7 @@
 
 **Student story.** I want future suggestions to reflect the activities I choose and my recent experience, including before I have filled out a survey.
 
-A surface supplies an eligible pool of candidates. The use case takes one snapshot of the signed-in student's activity, scores each candidate and delivers ordered IDs and scores to the presenter. Ties use the stable candidate ID. One account's browsing stays private to that account.
+A surface supplies an eligible pool of candidates. The use case takes one snapshot of the signed-in student's activity, scores each candidate and delivers ordered IDs, scores and an indication of whether the student’s activity contributed above baseline. A presenter can explain a match to the student without receiving raw browsing or meeting records. Ties use the stable candidate ID. One account's browsing stays private to that account.
 
 ## Inputs and weights
 

@@ -31,7 +31,8 @@ public final class RankCandidatesInteractor implements RankCandidatesInputBounda
         final List<RankedCandidate> result = new ArrayList<>();
         eligible.forEach((id, input) -> {
             final double history = affinity.historyPoints(input.getTopics());
-            result.add(new RankedCandidate(id, input.getFactors().withHistory(history)));
+            result.add(new RankedCandidate(id, input.getFactors().withHistory(history),
+                    history > TopicAffinity.NEUTRAL_POINTS));
         });
         result.sort(Comparator.comparingDouble(RankedCandidate::getPoints).reversed()
                 .thenComparing(RankedCandidate::getId));
