@@ -57,7 +57,8 @@ class CommunityEventsPresentersTest {
     void browseFailureIsShownAsFeedback() {
         new BrowseEventsPresenter(viewModel, TORONTO).prepareFailView("Unknown community: chess");
 
-        assertEquals(List.of(CommunityEventsViewModel.FEEDBACK_PROPERTY), firedProperties);
+        assertEquals(List.of(CommunityEventsViewModel.STATE_PROPERTY, CommunityEventsViewModel.FEEDBACK_PROPERTY),
+                firedProperties);
         assertEquals("Unknown community: chess", viewModel.getState().getErrorMessage());
     }
 

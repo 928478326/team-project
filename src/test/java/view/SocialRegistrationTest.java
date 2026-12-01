@@ -51,11 +51,15 @@ class SocialRegistrationTest {
                 return null;
             });
             awaitControl(() -> {
-                return !find(frame, JButton.class, item -> "Community".equals(item.getText())).getParent().isVisible();
+                return !find(frame, JButton.class, item -> "Activities".equals(item.getText())).getParent().isVisible();
             });
             onEdt(() -> {
                 answerQuestions(frame);
                 return null;
+            });
+            awaitControl(() -> {
+                final var today = find(frame, CampusAgendaView.class, item -> "today".equals(item.getViewName()));
+                return !today.isLoading();
             });
             final var reopened = new SqliteDataAccessBundle(file);
             final String id = reopened.loginDataAccess().findByUsername("student").orElseThrow().getUserId();
@@ -84,7 +88,7 @@ class SocialRegistrationTest {
         final var panel = find(frame, QuestionnairePanel.class, item -> true);
         final JButton save = find(panel, JButton.class, item -> "Save matching profile".equals(item.getText()));
         save.doClick();
-        final var navigation = find(frame, JButton.class, item -> "Community".equals(item.getText())).getParent();
+        final var navigation = find(frame, JButton.class, item -> "Activities".equals(item.getText())).getParent();
         assertFalse(navigation.isVisible());
         for (String answer : List.of("Study together", "study", "One on one")) {
             find(panel, JCheckBox.class, box -> answer.equals(box.getText())).doClick();

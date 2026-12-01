@@ -10,18 +10,13 @@ import data_access.sqlite.SqliteScheduleDataAccess;
 import data_access.sqlite.SqliteSocialTables;
 import data_access.sqlite.SqliteUserDataAccess;
 import entity.PasswordHasher;
-import use_case.browse_events.BrowseEventsDataAccessInterface;
-import use_case.create_event.CreateEventDataAccessInterface;
 import use_case.edit_profile.EditProfileDataAccessInterface;
 import use_case.edit_schedule.EditScheduleDataAccessInterface;
-import use_case.join_event.JoinEventDataAccessInterface;
 import use_case.login.LoginDataAccessInterface;
 import use_case.match_course_buddies.MatchCourseBuddiesDataAccessInterface;
 import use_case.rate_buddy.RateBuddyDataAccessInterface;
 import use_case.recommend_buddies.RecommendBuddiesDataAccessInterface;
-import use_case.recommend_events.RecommendEventsDataAccessInterface;
 import use_case.signup.SignupDataAccessInterface;
-import use_case.view_calendar.ViewCalendarDataAccessInterface;
 import use_case.view_rateable_buddies.ViewRateableBuddiesDataAccessInterface;
 
 /**
@@ -70,31 +65,6 @@ public final class SqliteDataAccessBundle extends AbstractGatewayBundle {
     }
 
     @Override
-    public BrowseEventsDataAccessInterface browseEventsDataAccess() {
-        return eventDao;
-    }
-
-    @Override
-    public RecommendEventsDataAccessInterface recommendEventsDataAccess() {
-        return eventDao;
-    }
-
-    @Override
-    public CreateEventDataAccessInterface createEventDataAccess() {
-        return eventDao;
-    }
-
-    @Override
-    public JoinEventDataAccessInterface joinEventDataAccess() {
-        return eventDao;
-    }
-
-    @Override
-    public ViewCalendarDataAccessInterface viewCalendarDataAccess() {
-        return eventDao;
-    }
-
-    @Override
     public EditScheduleDataAccessInterface editScheduleDataAccess() {
         return scheduleDao;
     }
@@ -122,5 +92,10 @@ public final class SqliteDataAccessBundle extends AbstractGatewayBundle {
     @Override
     public RecommendBuddiesDataAccessInterface recommendBuddiesDataAccess() {
         return recommendationDao;
+    }
+
+    @Override
+    protected SqliteEventDataAccess eventDataAccess() {
+        return eventDao;
     }
 }

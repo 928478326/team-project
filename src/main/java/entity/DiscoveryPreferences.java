@@ -41,6 +41,26 @@ public final class DiscoveryPreferences {
     }
 
     /**
+     * Measures how much of the viewer's declared preference set a candidate covers.
+     * Earlier card decisions change the relative weight of each declared preference.
+     * @param own viewer's current declared categories on one dimension
+     * @param other candidate categories on that dimension
+     * @return fraction covered, or zero when the viewer supplied no preferences
+     */
+    public double coverage(Set<String> own, Set<String> other) {
+        int total = 0;
+        int matched = 0;
+        for (String tag : own) {
+            final int weight = Math.max(1, EXPLICIT_WEIGHT + weights.getOrDefault(tag, 0));
+            total += weight;
+            if (other.contains(tag)) {
+                matched += weight;
+            }
+        }
+        return (double) matched / Math.max(1, total);
+    }
+
+    /**
      * Scores explicit common ground plus accumulated positive and negative evidence.
      * @param explicit stated categories of interest
      * @param candidate candidate categories

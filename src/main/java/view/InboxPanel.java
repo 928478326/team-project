@@ -5,8 +5,10 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
+import javax.swing.BorderFactory;
 import javax.swing.DefaultListModel;
 import javax.swing.JButton;
+import javax.swing.JLabel;
 import javax.swing.JList;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
@@ -25,6 +27,9 @@ final class InboxPanel extends JPanel {
     private final DefaultListModel<String> names = new DefaultListModel<>();
     private final JList<String> people = new JList<>(names);
     private final List<String> ids = new ArrayList<>();
+    private final JButton send = new JButton("Send");
+    private final JButton profile = new JButton("View profile");
+    private final JLabel heading = CampusStyle.label("Messages", CampusStyle.LARGE, true);
     private final JTextArea history = new JTextArea();
     private final JTextField draft = new JTextField();
     private final SocialController controller;
@@ -34,6 +39,12 @@ final class InboxPanel extends JPanel {
     InboxPanel(SocialController controller) {
         super(new BorderLayout());
         this.controller = controller;
+        setBorder(BorderFactory.createEmptyBorder(CampusStyle.PAD, CampusStyle.PAD, CampusStyle.PAD, CampusStyle.PAD));
+        add(heading, BorderLayout.NORTH);
+        history.setBorder(BorderFactory.createEmptyBorder(CampusStyle.PAD, CampusStyle.PAD,
+                CampusStyle.PAD, CampusStyle.PAD));
+        people.setFixedCellHeight(CampusStyle.LARGE);
+        CampusStyle.select(send, true);
         history.setEditable(false);
         history.setLineWrap(true);
         history.setWrapStyleWord(true);
@@ -46,13 +57,13 @@ final class InboxPanel extends JPanel {
         final JSplitPane split = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT,
                 new JScrollPane(people), new JScrollPane(history));
         split.setResizeWeight(LIST_PROPORTION);
+        split.setDividerLocation(CampusStyle.PAD * CampusStyle.GAP);
         add(split, BorderLayout.CENTER);
         final JPanel composer = new JPanel(new BorderLayout());
-        final JButton send = new JButton("Send");
-        final JButton profile = new JButton("View profile");
+
         profile.addActionListener(event -> {
             if (peer() != null) {
-                PublicCardDialog.show(this, controller, peer());
+                PublicProfilePage.open(this, controller, peer(), "Back to conversation");
             }
         });
         send.addActionListener(event -> send());
@@ -103,6 +114,14 @@ final class InboxPanel extends JPanel {
     }
 
     private void showThread() {
+        final boolean selected = peer() != null;
+        profile.setEnabled(selected);
+        send.setEnabled(selected);
+        draft.setEnabled(selected);
+        heading.setText("Messages");
+        if (selected) {
+            heading.setText("Messages  /  " + people.getSelectedValue());
+        }
         if (peer() == null) {
             history.setText("When you both like each other, your conversation appears here.");
         }

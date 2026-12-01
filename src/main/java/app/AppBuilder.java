@@ -15,6 +15,7 @@ import entity.User;
 import interface_adapter.SessionState;
 import interface_adapter.SessionViewModel;
 import interface_adapter.ViewManagerModel;
+import view.CampusStyle;
 import view.MainShellView;
 import view.ViewManager;
 
@@ -25,7 +26,9 @@ import view.ViewManager;
 public final class AppBuilder {
 
     public static final ZoneId TORONTO_ZONE = ZoneId.of("America/Toronto");
-    private static final int DEFAULT_WIDTH = 1040;
+    private static final int DEFAULT_WIDTH = 1120;
+    private static final int MIN_WIDTH = 910;
+    private static final int MIN_HEIGHT = 580;
     private static final int DEFAULT_HEIGHT = 720;
 
     private final DataAccessBundle dataAccessBundle;
@@ -45,6 +48,7 @@ public final class AppBuilder {
     private ProfileFeature profileFeature;
 
     public AppBuilder(DataAccessBundle dataAccessBundle, Clock clock, ZoneId zoneId) {
+        CampusStyle.install();
         new ViewManager(rootCardPanel, rootCardLayout, viewManagerModel);
         this.dataAccessBundle =
                 Objects.requireNonNull(dataAccessBundle, "dataAccessBundle must not be null");
@@ -107,7 +111,9 @@ public final class AppBuilder {
      */
     public AppBuilder addCommunityAndCalendarUseCases() {
         communityFeature.wire(dataAccessBundle, clock, zoneId);
-        calendarFeature.wire(dataAccessBundle, zoneId, sessionViewModel);
+        final var agenda = new AgendaFeature(dataAccessBundle, clock, zoneId);
+        communityFeature.installAgenda(mainShellView, sessionViewModel, agenda);
+        calendarFeature.wire(dataAccessBundle, zoneId, sessionViewModel, agenda);
         return this;
     }
 
@@ -116,7 +122,7 @@ public final class AppBuilder {
      * @return this builder
      */
     public AppBuilder addCourseMatchAndRatingUseCases() {
-        courseMatchFeature.wire(dataAccessBundle);
+        courseMatchFeature.wire(dataAccessBundle, clock);
         ratingsFeature.wire(dataAccessBundle, zoneId, clock);
         return this;
     }
@@ -129,6 +135,12 @@ public final class AppBuilder {
         profileFeature.wire(dataAccessBundle, sessionViewModel, clock, zoneId);
         final var social = SocialFeature.install(mainShellView, sessionViewModel, dataAccessBundle, clock);
         profileFeature.enableMatchingProfile(social);
+        if (calendarFeature != null) {
+            calendarFeature.enablePublicCards(social);
+        }
+        if (courseMatchFeature != null) {
+            courseMatchFeature.enableAvailability(social);
+        }
         if (communityFeature != null) {
             communityFeature.enablePublicCards(social);
         }
@@ -167,6 +179,7 @@ public final class AppBuilder {
     public JFrame build() {
         final JFrame application = new JFrame("CampusBuddy " + "\u2014" + " UofT Student Buddy Finder");
         application.setDefaultCloseOperation(WindowConstants.EXIT_ON_CLOSE);
+        application.setMinimumSize(new Dimension(MIN_WIDTH, MIN_HEIGHT));
         application.setPreferredSize(new Dimension(DEFAULT_WIDTH, DEFAULT_HEIGHT));
         application.add(rootCardPanel);
 

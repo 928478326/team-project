@@ -1,0 +1,47 @@
+package view;
+
+import javax.swing.JComponent;
+import javax.swing.JScrollPane;
+import javax.swing.SwingUtilities;
+
+import interface_adapter.SessionViewModel;
+import interface_adapter.recommendation_history.ActiveDwellController;
+import interface_adapter.recommendation_history.VisibleImpressionController;
+
+/** Connects a delivered card feed and deliberately opened details to the measurement boundaries. */
+public final class ActivityCardTracking {
+    private final ActiveDwellController views;
+    private final VisibleImpressionController impressions;
+    private RecommendationExposure exposure;
+    private RecommendationTracking detail;
+
+    public ActivityCardTracking(ActiveDwellController views, VisibleImpressionController impressions) {
+        this.views = views;
+        this.impressions = impressions;
+    }
+
+    void bind(ActivityFeed feed, JScrollPane scroll, JComponent details, SessionViewModel session) {
+        exposure = new RecommendationExposure(feed, session, impressions, feed::visibleIds);
+        detail = new RecommendationTracking(details, session, views);
+        scroll.getViewport().addChangeListener(event -> exposure.refresh());
+    }
+
+    void delivered(String actor) {
+        if (!actor.isEmpty()) {
+            exposure.delivered(actor);
+            SwingUtilities.invokeLater(exposure::refresh);
+        }
+    }
+
+    void clearDelivery() {
+        exposure.clear();
+    }
+
+    void opened(String id, String community) {
+        detail.openEvent(id, community);
+    }
+
+    void closeDetail() {
+        detail.clear();
+    }
+}

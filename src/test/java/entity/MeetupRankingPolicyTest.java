@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
@@ -35,35 +36,37 @@ class MeetupRankingPolicyTest {
         final var options = Map.of(Focus.INTERESTS, "interest", Focus.MAJOR_OR_COURSES, "course",
                 Focus.AVAILABILITY, "time", Focus.ACTIVITY_STYLE, "format");
         options.forEach((focus, expected) -> {
-            final var ranking = new MeetupRanking(ACTOR, List.of(signal(ACTOR, OLD, 0, MeetAgain.UNSURE, focus)));
-            assertEquals(List.of(expected), ranking.rank(OWN, pool, MODEL, false, 1));
-            assertEquals(List.of("interest"), ranking.rank(OWN, pool, MODEL, true, 1));
+            pool.forEach((id, signals) -> assertEquals(id.equals(expected), OWN.matchesFocus(signals, focus)));
         });
+        assertFalse(OWN.matchesFocus(OWN, Focus.NO_PREFERENCE));
+        assertFalse(OWN.matchesFocus(OWN, Focus.OTHER));
     }
 
     @Test
-    void latestAnswerReplacesOldFocusAndOnlyMyPositiveRatingBoostsThePeer() {
-        final var pool = Map.of("alpha", new DiscoverySignals(GAMING, FREE, ""),
-                "beta", new DiscoverySignals(GAMING, Set.of(), Set.of(FORMAT), Set.of(), "", ""));
-        final var clear = signal(ACTOR, "beta", 2, MeetAgain.YES, Focus.NO_PREFERENCE);
-        final var older = signal(ACTOR, OLD, 1, MeetAgain.UNSURE, Focus.AVAILABILITY);
-        assertEquals(List.of("alpha", "beta"), new MeetupRanking(ACTOR, List.of(older))
-                .rank(OWN, pool, MODEL, false, 2));
-        final var incoming = signal("alpha", ACTOR, 3, MeetAgain.YES, Focus.INTERESTS);
-        final var ranking = new MeetupRanking(ACTOR, List.of(clear, incoming, older));
-        assertEquals(List.of("beta", "alpha"), ranking.rank(OWN, pool, MODEL, false, 2));
-        final var withOther = new MeetupRanking(ACTOR, List.of(signal(ACTOR, OLD, 0, MeetAgain.UNSURE, Focus.OTHER)));
-        assertEquals(List.of("alpha", "beta"), withOther.rank(OWN, pool, MODEL, false, 2));
-        assertEquals(List.of("alpha", "beta"), ranking.rank(OWN, pool, MODEL, true, 2));
+    void directionalCoverageAndOwnFeedbackUseDistinctEvidence() {
+        final var mixed = new DiscoverySignals(Set.of("gaming", "food"), Set.of(), Set.of(FORMAT), Set.of(), "",
+                "Robarts");
+        assertEquals(1, OWN.interestCoverage(mixed, MODEL));
+        assertEquals(0.5, mixed.interestCoverage(OWN, MODEL));
+        final var history = new MeetupRanking(ACTOR, List.of(signal(ACTOR, "p", 2, MeetAgain.YES, Focus.OTHER),
+                signal("q", ACTOR, 1, MeetAgain.YES, Focus.INTERESTS)), Instant.ofEpochSecond(2));
+        assertEquals(1, history.positiveExperience("p"));
+        assertEquals(0, history.positiveExperience("q"));
+        final var samePlace = new DiscoverySignals(GAMING, "", "ROBARTS");
+        assertEquals(0.5, mixed.compatibility(samePlace, MODEL, history.positiveExperience("p")));
+        assertEquals(0.25, mixed.compatibility(samePlace, MODEL, history.positiveExperience("q")));
     }
 
     @Test
-    void aSavedPlaceBreaksTiesOnlyAfterFeedbackInLaterRounds() {
-        final var own = new DiscoverySignals(GAMING, "", "Robarts");
-        final var pool = Map.of("alex", OWN, "zoe", new DiscoverySignals(GAMING, "", "ROBARTS"));
-        final var ranking = new MeetupRanking(ACTOR, List.of(signal(ACTOR, OLD, 1, MeetAgain.UNSURE, Focus.OTHER)));
-        assertEquals(List.of("alex", "zoe"), ranking.rank(own, pool, MODEL, true, 2));
-        assertEquals(List.of("zoe", "alex"), ranking.rank(own, pool, MODEL, false, 2));
+    void aSpecificPositiveAnswerHalvesInThirtyDaysAndStartsOnlyWhenSubmitted() {
+        final var answer = signal(ACTOR, "peer", 1, MeetAgain.YES, Focus.INTERESTS);
+        final var savedAt = answer.getRatedAt();
+        assertEquals(0, new MeetupRanking(ACTOR, List.of(answer), savedAt.minusMillis(1)).positiveExperience("peer"));
+        assertEquals(1, new MeetupRanking(ACTOR, List.of(answer), savedAt).positiveExperience("peer"));
+        final var later = new MeetupRanking(ACTOR, List.of(answer), savedAt.plus(Duration.ofDays(30)));
+        assertEquals(0.5, later.positiveExperience("peer"));
+        final var refusal = signal(ACTOR, "peer", 0, MeetAgain.NO, Focus.OTHER);
+        assertFalse(new MeetupRanking(ACTOR, List.of(refusal, answer), Instant.EPOCH).allowsIntroduction("peer"));
     }
 
     @Test
@@ -72,11 +75,18 @@ class MeetupRankingPolicyTest {
         final var ranking = new MeetupRanking(ACTOR, List.of(
                 signal(ACTOR, "a", 1, MeetAgain.NO, Focus.OTHER),
                 signal("b", ACTOR, 1, MeetAgain.NO, Focus.INTERESTS), earlier,
-                signal("c", ACTOR, 2, MeetAgain.UNSURE, Focus.NO_PREFERENCE)));
+                signal("c", ACTOR, 2, MeetAgain.UNSURE, Focus.NO_PREFERENCE)), Instant.ofEpochSecond(3));
         assertFalse(ranking.allowsIntroduction("a"));
         assertFalse(ranking.allowsIntroduction("b"));
         assertTrue(ranking.allowsIntroduction("c"));
-        assertEquals(List.of("c"), ranking.rank(OWN, Map.of("a", OWN, "b", OWN, "c", OWN), MODEL, false, 3));
+    }
+
+    @Test
+    void anAmbiguousLegacyAnswerCannotReopenAnExplicitRefusal() {
+        final var refusal = signal("p", ACTOR, 1, MeetAgain.NO, Focus.INTERESTS);
+        final var legacy = signal("p", ACTOR, 2, MeetAgain.UNANSWERED, null);
+        final var history = new MeetupRanking(ACTOR, List.of(legacy, refusal), Instant.ofEpochSecond(3));
+        assertFalse(history.allowsIntroduction("p"));
     }
 
     private static MeetupSignal signal(String rater, String peer, int second, MeetAgain again, Focus focus) {

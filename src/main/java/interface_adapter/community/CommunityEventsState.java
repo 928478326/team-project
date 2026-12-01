@@ -1,5 +1,6 @@
 package interface_adapter.community;
 
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -7,6 +8,7 @@ import java.util.Objects;
 
 import use_case.browse_events.BrowseEventsOutputData.EventItem;
 import use_case.recommend_events.RecommendEventsOutputData;
+import use_case.view_agenda.AgendaEvent;
 
 /**
  * UI state for the Community Events view.
@@ -21,6 +23,16 @@ public final class CommunityEventsState {
     private String statusMessage = "";
     private String errorMessage = "";
     private boolean clearCreateForm;
+
+    private String recommendationOwner = "";
+
+    public String getRecommendationOwner() {
+        return recommendationOwner;
+    }
+
+    public void setRecommendationOwner(String owner) {
+        recommendationOwner = owner;
+    }
 
     public String getSelectedCommunityId() {
         return selectedCommunityId;
@@ -105,6 +117,7 @@ public final class CommunityEventsState {
      */
     public static final class EventRow {
 
+        private final String reason;
         private final String eventId;
         private final String communityId;
         private final String communityName;
@@ -113,12 +126,14 @@ public final class CommunityEventsState {
         private final String title;
         private final String description;
         private final String startsAtDisplay;
+        private final Instant startsAt;
         private final int joinedCount;
         private final int capacity;
         private final boolean joinedByCurrentUser;
         private final boolean openForJoin;
 
         public EventRow(EventItem item, String startsAtDisplay) {
+            this.reason = "";
             this.eventId = item.getEventId();
             this.communityId = item.getCommunityId();
             this.communityName = item.getCommunityName();
@@ -127,13 +142,15 @@ public final class CommunityEventsState {
             this.title = item.getTitle();
             this.description = item.getDescription();
             this.startsAtDisplay = startsAtDisplay;
+            this.startsAt = item.getStartsAt();
             this.joinedCount = item.getJoinedCount();
             this.capacity = item.getCapacity();
             this.joinedByCurrentUser = item.isJoinedByCurrentUser();
             this.openForJoin = item.isOpenForJoin();
         }
 
-        public EventRow(RecommendEventsOutputData.EventItem item, String startsAtDisplay) {
+        public EventRow(AgendaEvent item, String startsAtDisplay) {
+            this.reason = "";
             this.eventId = item.getEventId();
             this.communityId = item.getCommunityId();
             this.communityName = item.getCommunityName();
@@ -142,10 +159,32 @@ public final class CommunityEventsState {
             this.title = item.getTitle();
             this.description = item.getDescription();
             this.startsAtDisplay = startsAtDisplay;
+            this.startsAt = item.getStartsAt();
+            this.joinedCount = item.getJoinedCount();
+            this.capacity = item.getCapacity();
+            this.joinedByCurrentUser = item.isJoinedByCurrentUser();
+            this.openForJoin = item.isOpenForJoin();
+        }
+
+        public EventRow(RecommendEventsOutputData.EventItem item, String startsAtDisplay, String reason) {
+            this.reason = reason;
+            this.eventId = item.getEventId();
+            this.communityId = item.getCommunityId();
+            this.communityName = item.getCommunityName();
+            this.creatorId = item.getCreatorId();
+            this.creatorDisplayName = item.getCreatorDisplayName();
+            this.title = item.getTitle();
+            this.description = item.getDescription();
+            this.startsAtDisplay = startsAtDisplay;
+            this.startsAt = item.getStartsAt();
             this.joinedCount = item.getJoinedCount();
             this.capacity = item.getCapacity();
             this.joinedByCurrentUser = false;
             this.openForJoin = true;
+        }
+
+        public String getReason() {
+            return reason;
         }
 
         public String getEventId() {
@@ -174,6 +213,10 @@ public final class CommunityEventsState {
 
         public String getDescription() {
             return description;
+        }
+
+        public Instant getStartsAt() {
+            return startsAt;
         }
 
         public String getStartsAtDisplay() {

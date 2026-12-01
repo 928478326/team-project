@@ -2,6 +2,21 @@
 
 CampusBuddy is a Java Swing app for University of Toronto students to find people to study with or join for campus activities.
 
+## Desktop navigation
+
+| Destination | What you can do |
+| --- | --- |
+| Today | Open your next joined activity or a recommendation. Check today's saved free time and pending feedback. |
+| Activities | Browse the two-column photo feed, filter by community and date, open an organizer's card, and join. Use **+ New activity** to publish a general activity or start with the study-table template. |
+| Find people | Find classmates by course, lecture or tutorial. Open **Courses & free time** to edit your schedule and availability. |
+| My plans | Review upcoming activities, open the monthly calendar, export an ICS file, or revisit meetup feedback. |
+| Messages | Reopen a mutual match and continue your conversation. |
+| Profile | Edit the public card, matching preferences, contact sharing and private account details. Under **Introductions**, resume the remaining cards from this sign-in. Use **Logout** to switch accounts. |
+
+![Today with real in-memory demo activities](docs/images/today-desktop.png)
+
+[Activity discovery feed](docs/images/activities-desktop.png). Cards use bundled, AI-generated category covers.
+
 ## Track A MVP — student accounts
 
 **Use case lead:** Gracie (@graceliu369).
@@ -22,11 +37,11 @@ CampusBuddy is a Java Swing app for University of Toronto students to find peopl
 
 | Use case | What the student does | Result |
 | --- | --- | --- |
-| Browse events | Open the **Community** tab and pick a community, or **All communities**. | Upcoming and past events are listed by start time, with the organizer, spots taken out of the limit, and whether the student has joined. |
-| Publish an event | Fill in the **Publish an event** form: community, title, optional description, maximum number of people (1–100), and a start time in Toronto time. | The event appears in the list for everyone. A missing title, an invalid limit, or a start time that is not in the future keeps the form as typed and explains what to fix. The organizer is not added automatically. |
+| Browse events | Open **Activities** and select a community chip, or choose **Explore** for all communities. | Choose **Any date** to list upcoming and past events by start time, with the organizer, spots taken out of the limit, and whether the student has joined. |
+| Publish an event | Open **+ New activity** and fill in the form: community, title, optional description, maximum number of people (1–100), and a start time in Toronto time. | The event appears in the list for everyone. A missing title, an invalid limit, or a start time that is not in the future keeps the form as typed and explains what to fix. The organizer is not added automatically. |
 | Join an event | Select an event and choose **Join event**. | The student takes one spot. Joining again changes nothing. An event that is full or has already started cannot be joined, even if two students try for the last spot at the same moment. |
-| View my calendar | Open the **Calendar** tab and move between months. | Every joined event appears on its day in Toronto time, together with Ontario public holidays. |
-| Export my calendar | On the **Calendar** tab, choose **Export month to .ics...** and pick a file. | The month's joined events are saved as a calendar file that Google Calendar and Apple Calendar can import. |
+| View my calendar | Open **My plans → Calendar** and move between months. | Every joined event appears on its day in Toronto time, together with Ontario public holidays. |
+| Export my calendar | In **My plans → Calendar**, choose **Export month to .ics...** and pick a file. | The month's joined events are saved as a calendar file that Google Calendar and Apple Calendar can import. |
 
 **External API:** [Nager.Date](https://date.nager.at/) public holidays (`GET /api/v3/PublicHolidays/{year}/CA`). CampusBuddy keeps only holidays observed in Ontario. If the API cannot be reached, the calendar still opens without holidays.
 
@@ -52,22 +67,22 @@ As a student, I want to record how a meetup went and whether I would meet that b
 
 | Use case | What the student sees |
 | --- | --- |
-| Find a buddy to rate | Open **Ratings** after meeting a buddy. Select their name and the shared event, then click **Finish meetup** to open that survey. Each buddy at the event has a separate row. |
+| Find a buddy to rate | Open **My plans → Meetup feedback** after meeting a buddy. Select their name and the shared event, then click **Finish meetup** to open that survey. Each buddy at the event has a separate row. |
 | Rate or update a meetup | Rate this meetup (1–5), choose what matters for your next match, and indicate whether you would meet this buddy again (Yes / Not sure / No). Select a saved response to edit it. |
 
 ### Try the ratings demo
 
-The first introduction deck ranks students by shared interests. After you save a meetup survey, the next eligible deck puts people matching your latest priority first. Choose shared interests, a shared course, overlapping free time, or a similar group format. **Other** and **No preference** clear the previous priority. Custom text and private notes stay in Ratings.
+Every introduction round uses the student's profile and recent activity. After a confirmed meetup, a verified match to their latest survey priority earns ten extra points. A positive rating of that buddy carries more weight when recent. An explicit refusal from either person closes the introduction. **Other** and **No preference** clear the previous priority. Custom text and private notes stay in Ratings. [Buddy scoring and demo](docs/buddy-introductions.md)
 
 For example, a student who likes gaming sees another gamer first. After choosing **Overlapping free time**, a new buddy who is free at the same time can appear ahead of a gamer whose schedule does not overlap.
 
-For a quick walkthrough, run `app.Main --dev-user=gracie` and open **Ratings**. The in-memory demo includes the Post-Midterm Hotpot Hangout.
+For a quick walkthrough, run `app.Main --dev-user=gracie` and open **My plans → Meetup feedback**. The in-memory demo includes the Post-Midterm Hotpot Hangout.
 
 To demonstrate saving across launches, use a demo database in a separate working directory:
 
 1. Launch `app.Main --sqlite` there, register the demo accounts `gracie` and `henry` with passwords of your choice, and complete their matching profiles.
 2. From that directory, load the [prepared meetup](demo/rating-meetup.sql) with `sqlite3 data/campusbuddy.db < /path/to/team-project/demo/rating-meetup.sql`. This adds one shared study meetup for those accounts.
-3. Log in as Gracie, open **Ratings**, select Henry at **Robarts study meetup**. Click **Finish meetup**, answer the three questions, and select **Save feedback**.
+3. Log in as Gracie, open **My plans → Meetup feedback**, select Henry at **Robarts study meetup**. Click **Finish meetup**, answer the three questions, and select **Save feedback**.
 4. Restart with `--sqlite` from the same directory and log back in as Gracie. The saved values return. Log in as Henry to see his own **Finish meetup** action for Gracie.
 
 Run `mvn -Dtest=MeetupRankingTest test` to replay two introduction rounds across a SQLite restart. The test compares the next deck after your own survey with one where only the other student answered.
@@ -122,10 +137,11 @@ As a student, I want to find people who share my goals and message the ones who 
 | Use case | In the app |
 | --- | --- |
 | Complete registration | Choose current goals, interests, preferred group formats and card visibility. The options are private, public, or public with matching enabled. Registration resumes here after an interrupted first visit. |
-| Edit a card | Open **Profile → Edit matching profile**. Add an optional bio and up to five JPEG/PNG photos. Click a thumbnail to remove it. People can open public cards from introductions, conversations and event organizer profiles. |
+| Edit a card | Open **Profile → Edit matching profile**. Add an optional bio and up to five JPEG/PNG photos. Click a thumbnail to remove it. Public profiles open within the main window from introductions, messages, course buddies and activity rosters. Use the back button to return to the same person, conversation or activity. |
 | Add private availability | Enter weekly Toronto-time free blocks and an optional preferred meeting place. To preview free time from a UofT timetable, select a PDF, PNG or JPEG, confirm sending it to Gemini, then edit the proposed times before saving. Manual entry works offline. |
-| Meet people | On the first eligible sign-in, view up to three previously unseen profiles with photos. One popup cycles through the cards. Use the left/right arrow keys or click **Pass** or **Like**. After the last choice it closes automatically and returns you to the app. Fewer available people produce fewer cards. |
-| Find activities | Select **Recommended for you** in Community. The feed ranks upcoming events with space that you have yet to join. Your explicit interests, free time and past likes and passes influence the order. |
+| Meet people | At eligible sign-in, **Today → View introductions** opens up to three new cards inside the main window. Use the left/right arrow keys or click **Pass** or **Like**. You can request an opener based on a shared public topic, open a full profile, go back to the same card, or resume later from **Profile → Introductions**. |
+| Find communities | In Activities, select **Find communities** to see suggestions, then open a community to browse its events. |
+| Find activities | Select **For you** in Activities. The feed ranks upcoming events with space that you have yet to join. Recommendations use your interests, availability, meetup preferences and activity history. Each card shows the relevant reasons. Joining removes it from this feed. |
 | Send a message | After a mutual like, open **Messages** in the top navigation. Select a match, type a message and press Enter or **Send**. An open conversation refreshes as the other student replies. Pausing matching pauses new messages, and both participants retain their history. |
 
 ### Desktop walkthrough
@@ -134,11 +150,11 @@ For a temporary demo, run `app.Main --dev-user=henry`, like Gracie, then sign in
 
 | Registration | Introduction | Conversation |
 | --- | --- | --- |
-| ![Required choices and optional details](docs/images/social-registration.png) | ![Sign-in popup with pass and like controls](docs/images/social-introduction.png) | ![A mutual match exchanging messages](docs/images/social-inbox.png) |
+| ![Required choices and optional details](docs/images/social-registration.png) | ![Introduction with pass and like controls](docs/images/social-introduction.png) | ![A mutual match exchanging messages](docs/images/social-inbox.png) |
 
 ### Ranking and persistence
 
-A SQLite transaction claims a batch once per account on entry and starts a rolling 210-minute cooldown, including when there are zero eligible candidates. Tab refreshes and simultaneous app instances cannot issue a second batch. Each decision trains a small per-account online logistic regression model on the categories of the offered card. These weights influence community events. For people, the first deck and subsequent decks without a completed survey use the number of shared interests, then the account ID to break ties. After a survey, candidates matching the latest selected priority come first. Within each group the existing category, availability, location and swipe scores apply, with a bonus for a buddy you rated at least four stars and would meet again. Either student’s latest explicit **No** excludes that pair from new introductions. Private chats and photographs are stored separately.
+SQLite reserves each introduction round in one transaction. The 210-minute cooldown applies even when the eligible pool is empty and is shared across app instances. Each like or pass updates the student's category weights using the categories on the reserved card. A mutual like opens a conversation. Private chats and photographs are stored separately.
 
 ```mermaid
 sequenceDiagram

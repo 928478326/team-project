@@ -22,36 +22,43 @@ import org.junit.jupiter.api.Test;
 import app.AppBuilder;
 import app.InMemoryDataAccessBundle;
 
-/** Exercises the same modal window across three votes and the cooldown on the next entry. */
-class IntroductionPopupTest {
+/** Exercises profile navigation, the same three-card deck and the next sign-in cooldown. */
+class IntroductionPageTest {
     @Test
-    void threeCardsCloseOnePopupAndMessagesStaysInTheTopBar() throws Exception {
+    void threeCardsStayInTheShellAndRetainTheirPositionAcrossProfileVisits() throws Exception {
         Assumptions.assumeFalse(GraphicsEnvironment.isHeadless());
         final var campus = new InMemoryDataAccessBundle();
         final JFrame frame = onEdt(() -> launch(campus));
         try {
-            awaitControl(() -> visiblePopup(frame) != null);
-            final DiscoveryDialog popup = onEdt(() -> visiblePopup(frame));
-            assertTrue(onEdt(popup::isModal));
+            onEdt(() -> {
+                click(frame, "View introductions");
+                click(frame, "View profile");
+                return null;
+            });
+            awaitControl(() -> find(frame, PublicProfilePage.class, page -> true).isShowing());
+            onEdt(() -> {
+                assertFalse(Arrays.stream(frame.getOwnedWindows()).anyMatch(Window::isShowing));
+                click(frame, "Back to introduction");
+                return null;
+            });
+            final DiscoveryDeck deck = onEdt(() -> find(frame, DiscoveryDeck.class, panel -> panel.isShowing()));
             for (int index = 1; index <= 3; index++) {
                 final int card = index;
                 onEdt(() -> {
-                    assertEquals(popup, visiblePopup(frame));
+                    assertEquals(deck, find(frame, DiscoveryDeck.class, panel -> panel.isShowing()));
                     final String caption = "Introduction " + card + " of 3";
-                    assertTrue(find(popup, JLabel.class, label -> caption.equals(label.getText())).isShowing());
-                    clickChoice(popup, card);
+                    assertTrue(find(deck, JLabel.class, label -> caption.equals(label.getText())).isShowing());
+                    clickChoice(deck, card);
                     return null;
                 });
             }
-            awaitControl(() -> visiblePopup(frame) == null);
+            awaitControl(() -> !deck.isShowing());
             onEdt(() -> {
                 final JButton messages = find(frame, JButton.class, button -> "Messages".equals(button.getText()));
                 assertTrue(messages.isShowing());
                 messages.doClick();
                 assertTrue(find(frame, InboxPanel.class, panel -> true).isShowing());
-                find(frame, JButton.class, button -> "Profile".equals(button.getText())).doClick();
-                assertTrue(find(frame, JButton.class, button -> "Edit matching profile".equals(button.getText()))
-                        .isShowing());
+                openProfileIntroductions(frame);
                 return null;
             });
         }
@@ -61,7 +68,9 @@ class IntroductionPopupTest {
         final JFrame again = onEdt(() -> launch(campus));
         try {
             onEdt(() -> {
-                assertFalse(Arrays.stream(again.getOwnedWindows()).anyMatch(Window::isShowing));
+                openProfileIntroductions(again);
+                assertFalse(find(again, JButton.class, item -> "Continue introductions".equals(item.getText()))
+                        .isEnabled());
                 return null;
             });
         }
@@ -70,13 +79,22 @@ class IntroductionPopupTest {
         }
     }
 
-    private static void clickChoice(DiscoveryDialog dialog, int card) {
+    private static void openProfileIntroductions(JFrame frame) {
+        find(frame, JButton.class, button -> "Profile".equals(button.getText())).doClick();
+        assertTrue(find(frame, JButton.class, button -> "Edit matching profile".equals(button.getText()))
+                .isShowing());
+        find(frame, JButton.class, button -> "Introductions".equals(button.getText())).doClick();
+        assertTrue(find(frame, JButton.class, button -> "Continue introductions".equals(button.getText()))
+                .isShowing());
+    }
+
+    private static void clickChoice(DiscoveryDeck deck, int card) {
         String action = "Left / Pass";
         if (card == 2) {
             action = "Right / Like";
         }
         final String label = action;
-        find(dialog, JButton.class, button -> label.equals(button.getText())).doClick();
+        find(deck, JButton.class, button -> label.equals(button.getText())).doClick();
     }
 
     private static JFrame launch(InMemoryDataAccessBundle campus) {
@@ -89,9 +107,8 @@ class IntroductionPopupTest {
         return frame;
     }
 
-    private static DiscoveryDialog visiblePopup(JFrame frame) {
-        return Arrays.stream(frame.getOwnedWindows()).filter(DiscoveryDialog.class::isInstance)
-                .map(DiscoveryDialog.class::cast).filter(Window::isShowing).findFirst().orElse(null);
+    private static void click(JFrame frame, String label) {
+        find(frame, JButton.class, button -> button.isShowing() && label.equals(button.getText())).doClick();
     }
 
     private static void dispose(JFrame frame) throws Exception {

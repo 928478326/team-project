@@ -4,6 +4,7 @@ import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
 
+import use_case.recommend_events.ActivityPreferences.Match;
 import use_case.recommend_events.RecommendEventsOutputBoundary;
 import use_case.recommend_events.RecommendEventsOutputData;
 
@@ -22,12 +23,14 @@ public final class RecommendEventsPresenter implements RecommendEventsOutputBoun
         final List<CommunityEventsState.EventRow> rows = new ArrayList<>();
         for (RecommendEventsOutputData.EventItem item : data.getEvents()) {
             final String starts = BrowseEventsPresenter.formatTime(item.getStartsAt(), zone);
-            rows.add(new CommunityEventsState.EventRow(item, starts));
+            rows.add(new CommunityEventsState.EventRow(item, starts,
+                    explain(item.getMatch(), item.getCommunityName(), item.isHistoryMatch())));
         }
         final List<CommunityEventsState.CommunityOption> options = new ArrayList<>();
         data.getCommunities().forEach((id, name) -> options.add(new CommunityEventsState.CommunityOption(id, name)));
         final CommunityEventsState state = model.getState();
         state.setSelectedCommunityId("recommended");
+        state.setRecommendationOwner(data.getOwner());
         state.setErrorMessage("");
         state.setEvents(rows);
         state.setCommunities(options);
@@ -35,11 +38,32 @@ public final class RecommendEventsPresenter implements RecommendEventsOutputBoun
         model.firePropertyChanged();
     }
 
+    private static String explain(Match match, String community, boolean historyMatch) {
+        final StringBuilder reason = new StringBuilder();
+        if (match != null) {
+            reason.append("Open event in ").append(community).append(" with seats available.");
+            if (match.matchesInterest()) {
+                reason.append(" You selected ").append(community).append(" as an interest.");
+            }
+            if (match.matchesAvailability()) {
+                reason.append(" The start fits your weekly free time.");
+            }
+            if (historyMatch && !match.matchesInterest() && !match.matchesAvailability()) {
+                reason.append(" This activity fits topics you have explored.");
+            }
+            if (match.matchesPriority()) {
+                reason.append(" This also matches your survey priority.");
+            }
+        }
+        return reason.toString();
+    }
+
     @Override
     public void fail(String message) {
         final CommunityEventsState state = model.getState();
         state.setEvents(List.of());
         state.setSelectedCommunityId("recommended");
+        state.setRecommendationOwner("");
         state.setErrorMessage(message);
         state.setStatusMessage("");
         state.setClearCreateForm(false);

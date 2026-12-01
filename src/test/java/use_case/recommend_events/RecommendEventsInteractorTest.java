@@ -36,9 +36,13 @@ class RecommendEventsInteractorTest {
         add("joined", "gaming", NOW.plusSeconds(4));
         campus.putParticipation(new Participation("other", "full", NOW));
         campus.putParticipation(new Participation(VIEWER, "joined", NOW));
-        final var controller = controller(new PreferenceEventRanking(id -> {
-            return (category, starts) -> Boolean.compare(category.equals("gaming"), false);
-        }));
+        final var controller = controller((actor, asOf, candidates) -> {
+            assertEquals(VIEWER, actor);
+            assertEquals(NOW, asOf);
+            final var ordered = new java.util.ArrayList<>(candidates);
+            ordered.sort(java.util.Comparator.comparing(item -> !"gaming".equals(item.getCommunityId())));
+            return ordered;
+        });
         controller.execute(VIEWER);
         final var state = model.getState();
         assertEquals(List.of("later", "early"),
@@ -64,6 +68,7 @@ class RecommendEventsInteractorTest {
 
     private RecommendEventsController controller(EventRanking ranking) {
         return new RecommendEventsController(new RecommendEventsInteractor(new InMemoryEventDataAccess(campus),
-                ranking, new RecommendEventsPresenter(model, ZoneOffset.UTC), Clock.fixed(NOW, ZoneOffset.UTC)));
+                ranking, (actor, now) -> new ActivityPreferences(java.util.Set.of(), "", null),
+                new RecommendEventsPresenter(model, ZoneOffset.UTC), Clock.fixed(NOW, ZoneOffset.UTC)));
     }
 }

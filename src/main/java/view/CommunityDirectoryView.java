@@ -1,0 +1,165 @@
+package view;
+
+import java.awt.BorderLayout;
+import java.awt.FlowLayout;
+import java.awt.Rectangle;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.function.BooleanSupplier;
+import java.util.function.Consumer;
+
+import javax.swing.BorderFactory;
+import javax.swing.JButton;
+import javax.swing.JLabel;
+import javax.swing.JPanel;
+import javax.swing.JScrollPane;
+import javax.swing.JTable;
+import javax.swing.ListSelectionModel;
+import javax.swing.SwingUtilities;
+import javax.swing.table.DefaultTableModel;
+
+import interface_adapter.SessionViewModel;
+import interface_adapter.ViewModel;
+import interface_adapter.community_directory.CommunityDirectoryController;
+import interface_adapter.community_directory.CommunityDirectoryState;
+import interface_adapter.community_directory.CommunityDirectoryState.Row;
+import interface_adapter.recommendation_history.VisibleImpressionController;
+
+/** Ranked community directory with a deliberate action to open the selected event feed. */
+public final class CommunityDirectoryView extends JPanel {
+    private static final int GAP = 8;
+    private static final int MARGIN = 12;
+    private final SessionViewModel session;
+    private final DefaultTableModel model = new DefaultTableModel(new String[] {"Community", "Why it's listed"}, 0) {
+        @Override
+        public boolean isCellEditable(int row, int column) {
+            return false;
+        }
+    };
+    private final JTable table = new JTable(model);
+    private final JScrollPane scroll = new JScrollPane(table);
+    private final JButton open = new JButton("Browse events");
+    private final JLabel message = new JLabel(" ");
+    private List<Row> rows = List.of();
+    private String actor = "";
+    private CommunityDirectoryController controller;
+    private RecommendationExposure exposure;
+
+    public CommunityDirectoryView(ViewModel<CommunityDirectoryState> results, SessionViewModel session,
+            Consumer<String> browse, Runnable back) {
+        super(new BorderLayout(GAP, GAP));
+        this.session = session;
+        final JButton refresh = new JButton("Refresh communities");
+        final JButton returnButton = new JButton("Back to events");
+        final JPanel actions = new JPanel(new FlowLayout(FlowLayout.LEFT));
+        actions.add(open);
+        actions.add(refresh);
+        actions.add(returnButton);
+        actions.add(message);
+        refresh.addActionListener(event -> refreshData());
+        returnButton.addActionListener(event -> {
+            clear();
+            back.run();
+        });
+        open.addActionListener(event -> {
+            final int selected = table.getSelectedRow();
+            if (selected >= 0 && actor.equals(session.getState().getUserId())) {
+                final String id = rows.get(selected).getId();
+                clear();
+                browse.accept(id);
+            }
+        });
+        open.setEnabled(false);
+        table.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
+        table.getTableHeader().setReorderingAllowed(false);
+        table.getSelectionModel().addListSelectionListener(event -> open.setEnabled(table.getSelectedRow() >= 0));
+        setBorder(BorderFactory.createEmptyBorder(MARGIN, MARGIN, MARGIN, MARGIN));
+        add(new JLabel("Recommended communities"), BorderLayout.NORTH);
+        add(scroll, BorderLayout.CENTER);
+        add(actions, BorderLayout.SOUTH);
+        results.addPropertyChangeListener(event -> {
+            final CommunityDirectoryState state = (CommunityDirectoryState) event.getNewValue();
+            onEdt(() -> {
+                if (state == results.getState()) {
+                    display(state);
+                }
+            });
+        });
+        session.addPropertyChangeListener(event -> {
+            onEdt(() -> {
+                if (!actor.equals(session.getState().getUserId())) {
+                    clear();
+                }
+            });
+        });
+    }
+
+    private static void onEdt(Runnable action) {
+        if (SwingUtilities.isEventDispatchThread()) {
+            action.run();
+        }
+        else {
+            SwingUtilities.invokeLater(action);
+        }
+    }
+
+    /**
+     * Observes only the directory rows inside the visible viewport for each ranked delivery.
+     * @param impressions community impression recorder
+     */
+    public void enableImpressions(VisibleImpressionController impressions) {
+        enableImpressions(impressions, () -> RecommendationRegion.inForeground(table));
+    }
+
+    void enableImpressions(VisibleImpressionController impressions, BooleanSupplier foreground) {
+        exposure = new RecommendationExposure(table, session, impressions, this::visibleIds, foreground);
+        scroll.getViewport().addChangeListener(event -> exposure.refresh());
+    }
+
+    public void setController(CommunityDirectoryController directoryController) {
+        controller = directoryController;
+    }
+
+    /** Requests a fresh order for the signed-in account. */
+    public void refreshData() {
+        if (session.getState().isLoggedIn() && controller != null) {
+            controller.refresh(session.getState().getUserId());
+        }
+    }
+
+    private void display(CommunityDirectoryState state) {
+        clear();
+        if (session.getState().isLoggedIn() && state.getActor().equals(session.getState().getUserId())) {
+            actor = state.getActor();
+            rows = state.getRows();
+            for (Row row : rows) {
+                model.addRow(new Object[] {row.getName(), row.getReason()});
+            }
+            message.setText(state.getMessage());
+            if (exposure != null && !rows.isEmpty()) {
+                exposure.delivered(actor);
+            }
+        }
+    }
+
+    private List<String> visibleIds() {
+        final List<String> ids = new ArrayList<>();
+        final Rectangle visible = table.getVisibleRect();
+        for (int index = 0; index < rows.size(); index++) {
+            if (visible.intersects(table.getCellRect(index, 0, true))) {
+                ids.add(rows.get(index).getId());
+            }
+        }
+        return ids;
+    }
+
+    private void clear() {
+        if (exposure != null) {
+            exposure.clear();
+        }
+        actor = "";
+        rows = List.of();
+        model.setRowCount(0);
+        message.setText(" ");
+    }
+}

@@ -8,9 +8,10 @@ import entity.MeetupFeedback.Focus;
 
 /** Explicit categories and private meeting constraints used for a pairwise comparison. */
 public final class DiscoverySignals {
-    private static final int COMMON_FREE_TIME = 3 * DiscoveryPreferences.SCALE;
+    private static final int COMPATIBILITY_DIMENSIONS = 4;
     private final Set<String> categories;
     private final Set<String> interests;
+    private final Set<String> goals;
     private final Set<String> formats;
     private final Set<String> courses;
     private final String times;
@@ -27,6 +28,7 @@ public final class DiscoverySignals {
         combined.addAll(formats);
         this.categories = Set.copyOf(combined);
         this.interests = Set.copyOf(interests);
+        this.goals = Set.copyOf(goals);
         this.formats = Set.copyOf(formats);
         this.courses = Set.copyOf(courses);
         this.times = times;
@@ -34,27 +36,67 @@ public final class DiscoverySignals {
     }
 
     /**
-     * Combines learned category affinity with shared availability and preferred location.
-     * @param other candidate signals
-     * @param preferences viewer's private learned weights
-     * @return relative relevance of the candidate
+     * Measures the share of the viewer's declared interests covered by this candidate.
+     * @param other candidate profile
+     * @param model the viewer's learned card preferences
+     * @return normalized directional overlap
      */
-    public int relevance(DiscoverySignals other, DiscoveryPreferences preferences) {
-        int result = preferences.score(categories, other.categories);
-        if (WeeklyTimes.overlap(times, other.times)) {
-            result += COMMON_FREE_TIME;
-        }
-        if (!place.isEmpty() && place.equalsIgnoreCase(other.place)) {
-            result += DiscoveryPreferences.SCALE;
-        }
-        return result;
+    public double interestCoverage(DiscoverySignals other, DiscoveryPreferences model) {
+        return model.coverage(interests, other.interests);
     }
 
-    int sharedInterests(DiscoverySignals other) {
-        return (int) interests.stream().filter(other.interests::contains).count();
+    /**
+     * Measures shared coursework relative to the viewer's verified enrollments.
+     * @param other candidate profile
+     * @return normalized directional course overlap
+     */
+    public double courseCoverage(DiscoverySignals other) {
+        return (double) courses.stream().filter(other.courses::contains).count() / Math.max(1, courses.size());
     }
 
-    boolean matchesFocus(DiscoverySignals other, Focus focus) {
+    /**
+     * Combines preferred formats, goals, location and the viewer's own experience with this buddy.
+     * @param other candidate profile
+     * @param model the viewer's learned card preferences
+     * @param positive time-decayed strength of the viewer's own positive answer
+     * @return normalized meeting compatibility
+     */
+    public double compatibility(DiscoverySignals other, DiscoveryPreferences model, double positive) {
+        double sum = model.coverage(formats, other.formats) + model.coverage(goals, other.goals);
+        if (!place.isBlank() && place.equalsIgnoreCase(other.place)) {
+            sum++;
+        }
+        return (sum + positive) / COMPATIBILITY_DIMENSIONS;
+    }
+
+    /**
+     * Supplies this viewer's verified evidence to the common recommendation score.
+     * @param other candidate's current signals
+     * @param model viewer's learned preferences
+     * @param focus viewer's latest explicit matching priority
+     * @param positive viewer's own positive prior experience with this person
+     * @return normalized factors for this direction of the introduction
+     */
+    public MatchFactors match(DiscoverySignals other, DiscoveryPreferences model, Focus focus, double positive) {
+        double availability = 0;
+        if (matchesFocus(other, Focus.AVAILABILITY)) {
+            availability = 1;
+        }
+        return new MatchFactors(interestCoverage(other, model), courseCoverage(other), availability,
+                compatibility(other, model, positive), matchesFocus(other, focus));
+    }
+
+    public Set<String> getInterests() {
+        return interests;
+    }
+
+    /**
+     * Checks the chosen focus against the two current profiles.
+     * @param other candidate profile
+     * @param focus most recently selected structured priority
+     * @return whether the pair has evidence for that dimension
+     */
+    public boolean matchesFocus(DiscoverySignals other, Focus focus) {
         boolean shared = false;
         if (focus == Focus.INTERESTS) {
             shared = !Collections.disjoint(interests, other.interests);

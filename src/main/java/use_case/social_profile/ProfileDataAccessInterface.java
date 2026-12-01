@@ -10,6 +10,14 @@ public interface ProfileDataAccessInterface {
     ProfileForm read(String id);
 
     /**
+     * Loads an active introduction and its public profile within one consent snapshot.
+     * @param viewer signed-in account
+     * @param target reserved peer
+     * @return public card while both students still permit the introduction
+     */
+    ProfileCard introduction(String viewer, String target);
+
+    /**
      * Stores the complete questionnaire and gallery.
      * @param id student ID
      * @param form validated profile answers
