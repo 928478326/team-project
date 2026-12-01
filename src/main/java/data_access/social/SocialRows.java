@@ -1,7 +1,10 @@
 package data_access.social;
 
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
+
+import entity.MeetupSignal;
 
 /** Rows visible within one social feature transaction, including shared account fields. */
 public interface SocialRows {
@@ -42,6 +45,20 @@ public interface SocialRows {
      * @return selected community IDs
      */
     Set<String> interests(String id);
+
+    /**
+     * Reads the structured fields of confirmed meetups involving this student in either direction.
+     * @param actor student whose incoming and outgoing ratings are requested
+     * @return feedback signals scoped to this student, with timestamps at millisecond precision
+     */
+    List<MeetupSignal> meetupSignals(String actor);
+
+    /**
+     * Looks up course codes in the student's current schedule.
+     * @param userId enrolled student ID
+     * @return canonical course codes
+     */
+    Set<String> courses(String userId);
 
     /**
      * Updates the shared account bio and interests.

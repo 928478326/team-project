@@ -2,7 +2,6 @@ package data_access.social;
 
 import java.util.ArrayList;
 import java.util.HashMap;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -83,10 +82,9 @@ public final class CardStore implements ProfileDataAccessInterface {
 
     static DiscoverySignals signals(SocialRows rows, String id) {
         final JSONObject meta = metadata(rows, id);
-        final Set<String> result = new LinkedHashSet<>(rows.interests(id));
-        result.addAll(list(meta.optJSONArray(GOALS)));
-        result.addAll(list(meta.optJSONArray(FORMATS)));
-        return new DiscoverySignals(result, meta.optString(TIMES), meta.optString(PLACE));
+        return new DiscoverySignals(rows.interests(id), Set.copyOf(list(meta.optJSONArray(GOALS))),
+                Set.copyOf(list(meta.optJSONArray(FORMATS))), rows.courses(id), meta.optString(TIMES),
+                meta.optString(PLACE));
     }
 
     static List<String> list(JSONArray array) {

@@ -7,6 +7,7 @@ import java.util.function.Supplier;
 
 import use_case.direct_messages.MessageInputBoundary;
 import use_case.discover_people.DiscoveryInputBoundary;
+import use_case.discover_people.IcebreakerInputBoundary;
 import use_case.import_timetable.TimetableInputBoundary;
 import use_case.social_profile.Availability;
 import use_case.social_profile.ProfileCard;
@@ -21,13 +22,17 @@ public final class SocialController {
     private final MessageInputBoundary messages;
     private final TimetableInputBoundary timetables;
 
+    private final IcebreakerInputBoundary openers;
+
     public SocialController(Supplier<String> currentUser, ProfileInputBoundary profiles,
-            DiscoveryInputBoundary discovery, MessageInputBoundary messages, TimetableInputBoundary timetables) {
+            DiscoveryInputBoundary discovery, MessageInputBoundary messages, TimetableInputBoundary timetables,
+            IcebreakerInputBoundary openers) {
         this.currentUser = currentUser;
         this.profiles = profiles;
         this.discovery = discovery;
         this.messages = messages;
         this.timetables = timetables;
+        this.openers = openers;
     }
 
     /**
@@ -114,10 +119,61 @@ public final class SocialController {
      * Refreshes consent and photos before rendering an offered card.
      * @param peer offered student ID
      * @return current introduction
+     * @throws IllegalArgumentException when the round or pair is no longer eligible
      */
     public ProfileCard introduction(String peer) {
-        actor();
-        return profiles.introduction(peer);
+        final var card = profiles.introduction(peer);
+        requireIntroduction(peer);
+        return card;
+    }
+
+    /**
+     * Rechecks the active offer immediately before either view displays a reserved profile.
+     * @param peer buddy whose profile was loaded
+     * @throws IllegalArgumentException if this offer is no longer available
+     */
+    public void requireIntroduction(String peer) {
+        if (!discovery.canIntroduce(actor(), peer)) {
+            throw new IllegalArgumentException("This introduction is no longer available.");
+        }
+    }
+
+    /**
+     * Reads the evidence attached to the current student's offered card.
+     * @param peer reserved buddy
+     * @return coarse reasons for this match
+     */
+    public List<String> matchReasons(String peer) {
+        return currentReasons(actor(), peer);
+    }
+
+    /**
+     * Captures the requesting account before the view schedules an optional opener off the event thread.
+     * @param peer buddy on the displayed card
+     * @return a task that rechecks the offer before and after the provider call
+     * @throws IllegalArgumentException from the task if the offer or its evidence changes
+     */
+    public Supplier<String> openerFor(String peer) {
+        final String viewer = actor();
+        return () -> {
+            final List<String> reasons = currentReasons(viewer, peer);
+            final String question = openers.suggest(reasons);
+            if (!reasons.equals(currentReasons(viewer, peer))) {
+                throw new IllegalArgumentException("This introduction has changed.");
+            }
+            return question;
+        };
+    }
+
+    private List<String> currentReasons(String viewer, String peer) {
+        if (!viewer.equals(currentUser.get())) {
+            throw new IllegalArgumentException("The signed-in student has changed.");
+        }
+        final List<String> reasons = discovery.reasons(viewer, peer);
+        if (reasons.isEmpty() && !discovery.canIntroduce(viewer, peer)) {
+            throw new IllegalArgumentException("This introduction is no longer available.");
+        }
+        return reasons;
     }
 
     private String actor() {

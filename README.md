@@ -57,7 +57,7 @@ As a student, I want to record how a meetup went and whether I would meet that b
 
 ### Try the ratings demo
 
-Matching priorities include similar interests, the same major or courses, overlapping free time, similar activity style, no preference, or **Other** with a short description. A private note is optional. Answers are saved for future matching work.
+Matching priorities include similar interests, the same major or courses, overlapping free time, similar activity style, no preference, or **Other** with a short description. A private note is optional. The next eligible introduction round uses the latest explicit matching priority. Other and No preference clear the extra priority. The backend guide explains the ranking, verification steps and optional Gemini opener. [Recommendation backend](docs/recommendation-backend.md)
 
 For a quick walkthrough, run `app.Main --dev-user=gracie` and open **Ratings**. The in-memory demo includes the Post-Midterm Hotpot Hangout.
 
@@ -126,11 +126,11 @@ For a temporary demo, run `app.Main --dev-user=henry`, like Gracie, then sign in
 
 | Registration | Introduction | Conversation |
 | --- | --- | --- |
-| ![Required choices and optional details](docs/images/social-registration.png) | ![Sign-in popup with pass and like controls](docs/images/social-introduction.png) | ![A mutual match exchanging messages](docs/images/social-inbox.png) |
+| ![Required choices and optional details](docs/images/social-registration.png) | ![Introduction card with a matching reason and conversation starter](docs/images/social-introduction.png) | ![A mutual match exchanging messages](docs/images/social-inbox.png) |
 
 ### Ranking and persistence
 
-A SQLite transaction claims a batch once per account on entry and starts a rolling 210-minute cooldown, including when there are zero eligible candidates. Tab refreshes and simultaneous app instances cannot issue a second batch. Each decision trains a small per-account online logistic regression model on the categories of the offered card. Persisted weights rank future people and community events. Shared availability and preferred location also influence people ranking. The model uses declared categories and decisions. Private chats and photographs are stored separately.
+A SQLite transaction claims a batch once per account on entry and starts a rolling 210-minute cooldown, including when there are zero eligible candidates. Tab refreshes and simultaneous app instances cannot issue a second batch. Each decision trains a small per-account online logistic regression model on the categories of the offered card. Persisted weights rank future people and community events. Shared availability and preferred location also influence people ranking. A student’s latest meetup survey can raise candidates who fit their requested priority. Each introduction shows matching evidence and offers an optional conversation starter. Private chats and photographs are stored separately.
 
 ```mermaid
 sequenceDiagram
