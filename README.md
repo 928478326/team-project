@@ -57,7 +57,7 @@ As a student, I want to record how a meetup went and whether I would meet that b
 
 ### Try the ratings demo
 
-The first introduction deck ranks students by shared interests. After you save a meetup survey, the next eligible deck puts people matching your latest priority first. Choose shared interests, a shared course, overlapping free time, or a similar group format. **Other** and **No preference** clear the previous priority. Custom text and private notes stay in Ratings.
+Every introduction round uses the student's profile and recent activity. After a confirmed meetup, a verified match to their latest survey priority earns ten extra points. A positive rating of that buddy carries more weight when recent. An explicit refusal from either person closes the introduction. **Other** and **No preference** clear the previous priority. Custom text and private notes stay in Ratings. [Buddy scoring and demo](docs/buddy-introductions.md)
 
 For example, a student who likes gaming sees another gamer first. After choosing **Overlapping free time**, a new buddy who is free at the same time can appear ahead of a gamer whose schedule does not overlap.
 
@@ -138,7 +138,7 @@ For a temporary demo, run `app.Main --dev-user=henry`, like Gracie, then sign in
 
 ### Ranking and persistence
 
-A SQLite transaction claims a batch once per account on entry and starts a rolling 210-minute cooldown, including when there are zero eligible candidates. Tab refreshes and simultaneous app instances cannot issue a second batch. Each decision trains a small per-account online logistic regression model on the categories of the offered card. These weights influence community events. For people, the first deck and subsequent decks without a completed survey use the number of shared interests, then the account ID to break ties. After a survey, candidates matching the latest selected priority come first. Within each group the existing category, availability, location and swipe scores apply, with a bonus for a buddy you rated at least four stars and would meet again. Either student’s latest explicit **No** excludes that pair from new introductions. Private chats and photographs are stored separately.
+SQLite reserves each introduction round in one transaction. The 210-minute cooldown applies even when the eligible pool is empty and is shared across app instances. Each like or pass updates the student's category weights using the categories on the reserved card. A mutual like opens a conversation. Private chats and photographs are stored separately.
 
 ```mermaid
 sequenceDiagram
