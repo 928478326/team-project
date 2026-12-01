@@ -47,6 +47,8 @@ import interface_adapter.social.SocialController;
  */
 public final class CommunityEventsView extends JPanel implements PropertyChangeListener {
 
+    public static final String FIND_COMMUNITIES = "findCommunities";
+    public static final String COMMUNITY_SELECTION = "communitySelection";
     private static final String ALL_COMMUNITIES_ID = "ALL";
     /** A single space keeps an empty label at its normal height. */
     private static final String BLANK_LABEL = " ";
@@ -69,6 +71,8 @@ public final class CommunityEventsView extends JPanel implements PropertyChangeL
     private final DefaultComboBoxModel<CommunityOption> filterModel = new DefaultComboBoxModel<>();
     private final JComboBox<CommunityOption> filterCombo = new JComboBox<>(filterModel);
     private final JButton refreshButton = new JButton("Refresh");
+    private final JButton directoryButton = new JButton("Find communities");
+    private String requestedCommunity;
     private final JLabel listHintLabel = new JLabel(BLANK_LABEL);
 
     private final DefaultTableModel tableModel = new DefaultTableModel(COLUMNS, 0) {
@@ -155,16 +159,56 @@ public final class CommunityEventsView extends JPanel implements PropertyChangeL
         }
     }
 
+    /**
+     * Connects the Community tab to its ranked community directory.
+     */
+    public void enableDirectory() {
+        directoryButton.setVisible(true);
+        eventTable.getSelectionModel().addListSelectionListener(event -> {
+            if (!event.getValueIsAdjusting() && eventTable.getSelectedRow() >= 0) {
+                clearCommunityVisit();
+            }
+        });
+        directoryButton.addActionListener(event -> {
+            clearCommunityVisit();
+            firePropertyChange(FIND_COMMUNITIES, false, true);
+        });
+    }
+
+    /**
+     * Opens a deliberately chosen community through the existing browse use case.
+     * @param id chosen community ID or a navigation filter such as All
+     */
+    public void browseCommunity(String id) {
+        clearCommunityVisit();
+        final String actor = sessionViewModel.getState().getUserId();
+        if (!actor.isBlank() && browseEventsController != null) {
+            requestedCommunity = id;
+            try {
+                browseEventsController.execute(actor, id);
+            }
+            finally {
+                requestedCommunity = null;
+            }
+        }
+    }
+
+    private void clearCommunityVisit() {
+        firePropertyChange(COMMUNITY_SELECTION, "", null);
+    }
+
     private JPanel buildFilterBar() {
         final JPanel bar = new JPanel(new FlowLayout(FlowLayout.LEFT, GAP, 0));
         bar.add(new JLabel("Community:"));
         bar.add(filterCombo);
         bar.add(refreshButton);
+        directoryButton.setVisible(false);
+        bar.add(directoryButton);
         bar.add(listHintLabel);
         filterCombo.addActionListener(event -> {
             if (!updatingFilter) {
                 showFeedback("", false);
-                refreshData();
+                browseCommunity(selectedFilterId());
             }
         });
         refreshButton.addActionListener(event -> refreshData());
@@ -260,6 +304,10 @@ public final class CommunityEventsView extends JPanel implements PropertyChangeL
 
     private void renderList(CommunityEventsState state) {
         updateCommunityOptions(state.getCommunities(), state.getSelectedCommunityId());
+        if (state.getSelectedCommunityId().equals(requestedCommunity)
+                && knownCommunities.stream().anyMatch(item -> item.getCommunityId().equals(requestedCommunity))) {
+            firePropertyChange(COMMUNITY_SELECTION, null, requestedCommunity);
+        }
 
         final EventRow selectedBefore = selectedRow();
         String previouslySelected = null;
