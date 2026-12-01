@@ -2,7 +2,6 @@ package view;
 
 import java.awt.BorderLayout;
 import java.awt.Component;
-import java.awt.Dialog;
 import java.awt.FlowLayout;
 import java.io.IOException;
 import java.util.ArrayList;
@@ -17,14 +16,12 @@ import javax.swing.BorderFactory;
 import javax.swing.JButton;
 import javax.swing.JCheckBox;
 import javax.swing.JComboBox;
-import javax.swing.JDialog;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.JTabbedPane;
 import javax.swing.JTextArea;
 import javax.swing.JTextField;
-import javax.swing.SwingUtilities;
 
 import interface_adapter.social.SocialController;
 import interface_adapter.social.SocialController.Answers;
@@ -95,27 +92,19 @@ final class QuestionnairePanel extends JPanel {
     }
 
     private static void openEditor(Component parent, SocialController controller, Runnable saved, boolean timesFirst) {
-        final var owner = SwingUtilities.getWindowAncestor(parent);
-        final var dialog = new JDialog(owner, "Edit matching profile",
-                Dialog.ModalityType.DOCUMENT_MODAL);
-        try {
-            final var panel = new QuestionnairePanel(controller, () -> {
-                dialog.dispose();
-                saved.run();
-            });
-            if (timesFirst) {
-                panel.editingTimes = true;
-                panel.tabs.removeTabAt(0);
-                panel.tabs.removeTabAt(0);
-            }
-            dialog.setContentPane(panel);
-            dialog.setSize(owner.getSize());
-            dialog.setLocationRelativeTo(owner);
-            dialog.setVisible(true);
+        final MainShellView shell = MainShellView.containing(parent);
+        final var panel = new QuestionnairePanel(controller, () -> {
+            shell.back();
+            saved.run();
+        });
+        String back = "Back to my profile";
+        if (timesFirst) {
+            panel.editingTimes = true;
+            panel.tabs.removeTabAt(0);
+            panel.tabs.removeTabAt(0);
+            back = "Back to courses & free time";
         }
-        finally {
-            dialog.dispose();
-        }
+        shell.showDetail(panel, back);
     }
 
     private void load() {

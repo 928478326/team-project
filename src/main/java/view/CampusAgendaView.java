@@ -197,7 +197,6 @@ public final class CampusAgendaView extends JPanel {
         if (snapshot.feedbackCount() > 0) {
             append(stack, action("Meetup feedback (" + snapshot.feedbackCount() + ")", CampusRoute.RATINGS));
         }
-        append(stack, action("View introductions", CampusRoute.INTRO));
         side.add(stack, BorderLayout.NORTH);
         side.setPreferredSize(new Dimension(SIDEBAR_WIDTH, side.getPreferredSize().height));
         return side;

@@ -79,7 +79,6 @@ public final class CalendarView extends JPanel implements PropertyChangeListener
     private Function<String, List<EventRow>> upcomingSource;
     private CalendarRosterLoader rosterSource;
     private SocialController social;
-    private CalendarActivityDialog guestList;
     private boolean loading;
     private boolean refreshPending;
     /** Bumped on every sign-in change so a request from the previous student cannot unlock the UI. */
@@ -290,9 +289,6 @@ public final class CalendarView extends JPanel implements PropertyChangeListener
             requestGeneration++;
             refreshPending = false;
             sidebar.clearUpcoming("No upcoming activities.");
-            if (guestList != null) {
-                guestList.dispose();
-            }
             setLoading(false);
             render(viewModel.getState(), false);
             showStatus("", false);
@@ -343,10 +339,8 @@ public final class CalendarView extends JPanel implements PropertyChangeListener
     private void openActivity(String id, String title, String when) {
         if (rosterSource != null && !shownUserId.isEmpty() && shownUserId.equals(sessionViewModel.getState()
                 .getUserId())) {
-            guestList = new CalendarActivityDialog(this, shownUserId, title, when, displayZone(), social);
-            guestList.load(id, rosterSource);
-            guestList.setVisible(true);
-            guestList = null;
+            CalendarActivityPage.open(this, shownUserId, id, title, when + "  /  " + displayZone(), social,
+                    rosterSource);
         }
     }
 

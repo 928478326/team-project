@@ -2,87 +2,92 @@ package view;
 
 import java.awt.BorderLayout;
 import java.awt.Dimension;
-import java.awt.Window;
 import java.awt.event.ActionEvent;
 import java.util.ArrayDeque;
 import java.util.Deque;
 import java.util.List;
 
 import javax.swing.AbstractAction;
-import javax.swing.BorderFactory;
+import javax.swing.Box;
 import javax.swing.JButton;
 import javax.swing.JComponent;
-import javax.swing.JDialog;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
+import javax.swing.JTextArea;
 import javax.swing.KeyStroke;
 import javax.swing.SwingConstants;
-import javax.swing.WindowConstants;
 
 import interface_adapter.social.SocialController;
 
-/** Displays each reserved introduction in the same document-modal window. */
-final class DiscoveryDialog extends JDialog {
+/** Keeps the current introduction and its decisions together inside the main window. */
+final class DiscoveryDeck extends JPanel {
     private static final int PHOTO_EDGE = 290;
-    private static final int PADDING = 12;
     private final SocialController controller;
     private final Deque<String> remaining = new ArrayDeque<>();
     private final JLabel photo = new JLabel("", SwingConstants.CENTER);
-    private final JLabel position = new JLabel();
+    private final JLabel position = CampusStyle.label("", CampusStyle.SMALL, false);
+    private final JLabel name = CampusStyle.label("", CampusStyle.LARGE, true);
+    private final JTextArea interests = AgendaCards.copy("", CampusStyle.BODY, CampusStyle.MUTED);
+    private final JTextArea bio = AgendaCards.copy("", CampusStyle.BODY, CampusStyle.INK);
     private final JLabel status = new JLabel(" ");
     private final JButton full = new JButton("View profile");
     private final JButton pass = new JButton("Left / Pass");
     private final JButton like = new JButton("Right / Like");
     private final JButton retry = new JButton("Retry");
-    private int total;
+    private final Runnable changed;
+    private final int total;
 
-    DiscoveryDialog(Window owner, SocialController controller) {
-        super(owner, "CampusBuddy introductions", ModalityType.DOCUMENT_MODAL);
+    DiscoveryDeck(SocialController controller, List<String> batch, Runnable changed) {
+        super(new BorderLayout());
         this.controller = controller;
-        setDefaultCloseOperation(WindowConstants.DISPOSE_ON_CLOSE);
-        final JPanel content = new JPanel(new BorderLayout(PADDING, PADDING));
-        content.setBorder(BorderFactory.createEmptyBorder(PADDING, PADDING, PADDING, PADDING));
-        photo.setPreferredSize(new Dimension(PHOTO_EDGE, PHOTO_EDGE + PADDING * 2));
-        photo.putClientProperty("html.disable", true);
-        photo.setHorizontalTextPosition(SwingConstants.CENTER);
-        photo.setVerticalTextPosition(SwingConstants.BOTTOM);
-        content.add(position, BorderLayout.NORTH);
-        content.add(photo);
-        final JPanel actions = new JPanel();
-        actions.add(pass);
-        actions.add(full);
-        actions.add(like);
-        actions.add(retry);
-        final JPanel footer = new JPanel(new BorderLayout());
+        this.changed = changed;
+        remaining.addAll(batch);
+        total = batch.size();
+        setOpaque(false);
+        final JPanel card = CampusStyle.panel(CampusStyle.WHITE, CampusStyle.PAD);
+        photo.setPreferredSize(new Dimension(PHOTO_EDGE, PHOTO_EDGE));
+        photo.setOpaque(true);
+        photo.setBackground(CampusStyle.MINT);
+        card.add(photo, BorderLayout.WEST);
+        final JPanel information = CampusStyle.panel(CampusStyle.WHITE, CampusStyle.GAP);
+        information.add(summary(), BorderLayout.NORTH);
+        final JPanel footer = CampusStyle.panel(CampusStyle.WHITE, 0);
         footer.add(status, BorderLayout.NORTH);
-        footer.add(actions);
-        content.add(footer, BorderLayout.SOUTH);
-        setContentPane(content);
-        full.addActionListener(event -> PublicCardDialog.show(this, controller, remaining.getFirst()));
+        CampusStyle.select(like, true);
+        footer.add(AgendaCards.actions(pass, full, like, retry));
+        information.add(footer, BorderLayout.SOUTH);
+        card.add(information);
+        add(card, BorderLayout.NORTH);
+        full.addActionListener(event -> {
+            PublicProfilePage.open(this, controller, remaining.getFirst(), "Back to introduction");
+        });
         bind("LEFT", pass, false);
         bind("RIGHT", like, true);
         retry.addActionListener(event -> render());
     }
 
-    void showBatch(List<String> batch) {
-        remaining.addAll(batch);
-        total = batch.size();
-        render();
-        if (!remaining.isEmpty()) {
-            pack();
-            setLocationRelativeTo(getOwner());
-            setVisible(true);
-        }
+    private JPanel summary() {
+        final JPanel words = AgendaCards.column();
+        words.add(position);
+        words.add(Box.createVerticalStrut(CampusStyle.GAP));
+        words.add(name);
+        words.add(Box.createVerticalStrut(CampusStyle.GAP));
+        bio.setAlignmentX(LEFT_ALIGNMENT);
+        words.add(bio);
+        words.add(Box.createVerticalStrut(CampusStyle.GAP));
+        interests.setAlignmentX(LEFT_ALIGNMENT);
+        words.add(interests);
+        return words;
     }
 
-    List<String> remainingCards() {
-        return List.copyOf(remaining);
+    int remainingCount() {
+        return remaining.size();
     }
 
     private void bind(String key, JButton button, boolean positive) {
         button.addActionListener(event -> decide(positive));
-        getRootPane().getInputMap(JComponent.WHEN_IN_FOCUSED_WINDOW).put(KeyStroke.getKeyStroke(key), key);
-        getRootPane().getActionMap().put(key, new AbstractAction() {
+        getInputMap(JComponent.WHEN_ANCESTOR_OF_FOCUSED_COMPONENT).put(KeyStroke.getKeyStroke(key), key);
+        getActionMap().put(key, new AbstractAction() {
             @Override
             public void actionPerformed(ActionEvent event) {
                 if (isShowing() && button.isEnabled()) {
@@ -107,17 +112,21 @@ final class DiscoveryDialog extends JDialog {
         }
     }
 
-    private void render() {
+    void render() {
         status.setText(" ");
         photo.setIcon(null);
-        photo.setText("");
+        name.setText("");
+        bio.setText("");
+        interests.setText("");
         boolean loaded = false;
         boolean retryable = false;
         while (!remaining.isEmpty() && !loaded && !retryable) {
             position.setText("Introduction " + (total - remaining.size() + 1) + " of " + total);
             try {
                 final var card = controller.introduction(remaining.getFirst());
-                photo.setText(card.getName() + " / " + String.join(", ", card.getInterests()));
+                name.setText(card.getName());
+                bio.setText(card.getBio());
+                interests.setText(String.join(", ", card.getInterests()));
                 photo.setIcon(ProfilePhotos.icon(card.getPhotos().get(0), PHOTO_EDGE));
                 loaded = true;
             }
@@ -133,8 +142,12 @@ final class DiscoveryDialog extends JDialog {
         like.setEnabled(loaded);
         pass.setEnabled(loaded);
         full.setEnabled(loaded);
+        changed.run();
         if (remaining.isEmpty()) {
-            dispose();
+            MainShellView.containing(this).back();
+        }
+        else if (loaded) {
+            pass.requestFocusInWindow();
         }
     }
 }

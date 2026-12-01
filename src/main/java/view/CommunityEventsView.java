@@ -150,7 +150,7 @@ public final class CommunityEventsView extends JPanel implements PropertyChangeL
         organizer.addActionListener(event -> {
             final EventRow row = selectedRow;
             if (row != null) {
-                PublicCardDialog.show(this, social, row.getCreatorId());
+                PublicProfilePage.open(this, social, row.getCreatorId(), "Back to activity");
             }
         });
     }

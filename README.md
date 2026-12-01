@@ -127,9 +127,9 @@ As a student, I want to find people who share my goals and message the ones who 
 | Use case | In the app |
 | --- | --- |
 | Complete registration | Choose current goals, interests, preferred group formats and card visibility. The options are private, public, or public with matching enabled. Registration resumes here after an interrupted first visit. |
-| Edit a card | Open **Profile → Edit matching profile**. Add an optional bio and up to five JPEG/PNG photos. Click a thumbnail to remove it. People can open public cards from introductions, conversations and event organizer profiles. |
+| Edit a card | Open **Profile → Edit matching profile**. Add an optional bio and up to five JPEG/PNG photos. Click a thumbnail to remove it. Public profiles open within the main window from introductions, messages, course buddies and activity rosters. Use the back button to return to the same person, conversation or activity. |
 | Add private availability | Enter weekly Toronto-time free blocks and an optional preferred meeting place. To preview free time from a UofT timetable, select a PDF, PNG or JPEG, confirm sending it to Gemini, then edit the proposed times before saving. Manual entry works offline. |
-| Meet people | On the first eligible sign-in, view up to three previously unseen profiles with photos. One popup cycles through the cards. Use the left/right arrow keys or click **Pass** or **Like**. After the last choice it closes automatically and returns you to the app. Fewer available people produce fewer cards. |
+| Meet people | At eligible sign-in, **Today → View introductions** opens up to three new cards inside the main window. Use the left/right arrow keys or click **Pass** or **Like**. You can open a full profile, go back to the same card, or resume later from **Profile → Introductions**. |
 | Find activities | Select **For you** in Activities. The feed ranks upcoming events with space that you have yet to join. Your explicit interests, free time and past likes and passes influence the order. |
 | Send a message | After a mutual like, open **Messages** in the top navigation. Select a match, type a message and press Enter or **Send**. An open conversation refreshes as the other student replies. Pausing matching pauses new messages, and both participants retain their history. |
 
@@ -139,7 +139,7 @@ For a temporary demo, run `app.Main --dev-user=henry`, like Gracie, then sign in
 
 | Registration | Introduction | Conversation |
 | --- | --- | --- |
-| ![Required choices and optional details](docs/images/social-registration.png) | ![Sign-in popup with pass and like controls](docs/images/social-introduction.png) | ![A mutual match exchanging messages](docs/images/social-inbox.png) |
+| ![Required choices and optional details](docs/images/social-registration.png) | ![Introduction with pass and like controls](docs/images/social-introduction.png) | ![A mutual match exchanging messages](docs/images/social-inbox.png) |
 
 ### Ranking and persistence
 

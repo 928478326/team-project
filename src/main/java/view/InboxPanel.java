@@ -63,7 +63,7 @@ final class InboxPanel extends JPanel {
 
         profile.addActionListener(event -> {
             if (peer() != null) {
-                PublicCardDialog.show(this, controller, peer());
+                PublicProfilePage.open(this, controller, peer(), "Back to conversation");
             }
         });
         send.addActionListener(event -> send());

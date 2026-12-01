@@ -2,8 +2,12 @@ package view;
 
 import java.awt.BorderLayout;
 import java.awt.CardLayout;
+import java.awt.Component;
+import java.awt.KeyboardFocusManager;
 import java.beans.PropertyChangeEvent;
 import java.beans.PropertyChangeListener;
+import java.util.ArrayDeque;
+import java.util.Deque;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Objects;
@@ -17,11 +21,14 @@ import interface_adapter.account.LogoutController;
 
 /** Routes shared and contextual navigation to the same feature panel and refresh callback. */
 public final class MainShellView extends JPanel implements PropertyChangeListener {
+    private static final String PREVIOUS_FOCUS = "previousFocus";
     private final SessionViewModel session;
     private final CardLayout layout = new CardLayout();
     private final JPanel content = new JPanel(layout);
     private final Map<String, Runnable> callbacks = new LinkedHashMap<>();
     private final CampusNavigation navigation;
+    private final JPanel todayNotice = new JPanel(new BorderLayout());
+    private final Deque<JPanel> details = new ArrayDeque<>();
     private LogoutController logout;
     private String active;
     private JPanel registration;
@@ -34,7 +41,11 @@ public final class MainShellView extends JPanel implements PropertyChangeListene
                 logout.execute(session.getState().getUsername());
             }
         });
-        add(navigation, BorderLayout.NORTH);
+        final JPanel header = new JPanel(new BorderLayout());
+        header.add(navigation, BorderLayout.NORTH);
+        header.add(todayNotice, BorderLayout.SOUTH);
+        todayNotice.setVisible(false);
+        add(header, BorderLayout.NORTH);
         add(content, BorderLayout.CENTER);
         session.addPropertyChangeListener(this);
     }
@@ -74,10 +85,60 @@ public final class MainShellView extends JPanel implements PropertyChangeListene
         if (registration == null && callbacks.containsKey(key)) {
             active = key;
             layout.show(content, active);
+            clearDetails();
             updateNavigation();
             if (session.getState().isLoggedIn()) {
                 callbacks.get(active).run();
             }
+        }
+    }
+
+    static MainShellView containing(Component component) {
+        return (MainShellView) SwingUtilities.getAncestorOfClass(MainShellView.class, component);
+    }
+
+    void showDetail(JPanel page, String backLabel) {
+        if (registration == null && active != null && session.getState().isLoggedIn()) {
+            final JPanel screen = CampusStyle.panel(CampusStyle.PAPER, CampusStyle.PAD);
+            final var back = CampusStyle.button(backLabel, this::back, false);
+            screen.add(AgendaCards.actions(back), BorderLayout.NORTH);
+            screen.add(page, BorderLayout.CENTER);
+            screen.putClientProperty(PREVIOUS_FOCUS, KeyboardFocusManager.getCurrentKeyboardFocusManager()
+                    .getFocusOwner());
+            details.push(screen);
+            content.add(screen, detailKey());
+            layout.show(content, detailKey());
+            updateNotice();
+            back.requestFocusInWindow();
+        }
+    }
+
+    void back() {
+        if (!details.isEmpty()) {
+            final JPanel previous = details.pop();
+            String next = active;
+            if (!details.isEmpty()) {
+                next = detailKey();
+            }
+            layout.show(content, next);
+            content.remove(previous);
+            updateNotice();
+            final Component focus = (Component) previous.getClientProperty(PREVIOUS_FOCUS);
+            if (focus != null && focus.isShowing()) {
+                focus.requestFocusInWindow();
+            }
+            content.revalidate();
+            content.repaint();
+        }
+    }
+
+    private String detailKey() {
+        return "detail-" + details.size();
+    }
+
+    private void clearDetails() {
+        while (!details.isEmpty()) {
+            content.remove(details.pop());
         }
     }
 
@@ -92,6 +153,7 @@ public final class MainShellView extends JPanel implements PropertyChangeListene
         }
         registration = form;
         if (form != null) {
+            clearDetails();
             content.add(form, "registration");
             layout.show(content, "registration");
         }
@@ -119,7 +181,23 @@ public final class MainShellView extends JPanel implements PropertyChangeListene
         SwingUtilities.invokeLater(refresh);
     }
 
+    void setTodayNotice(JPanel notice) {
+        todayNotice.removeAll();
+        if (notice != null) {
+            todayNotice.add(notice);
+        }
+        updateNotice();
+        todayNotice.revalidate();
+        todayNotice.repaint();
+    }
+
+    private void updateNotice() {
+        todayNotice.setVisible(CampusRoute.TODAY.key().equals(active) && registration == null
+                && details.isEmpty() && todayNotice.getComponentCount() > 0);
+    }
+
     private void updateNavigation() {
+        updateNotice();
         navigation.update(active, session.getState().getDisplayName(), registration != null);
     }
 }

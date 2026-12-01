@@ -1,58 +1,64 @@
 package view;
 
 import java.awt.BorderLayout;
-import java.awt.Component;
-import java.awt.Dialog;
 import java.awt.Dimension;
-import java.time.ZoneId;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 
 import javax.swing.BorderFactory;
 import javax.swing.Box;
 import javax.swing.JButton;
-import javax.swing.JDialog;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
+import javax.swing.JTextArea;
 import javax.swing.SwingUtilities;
-import javax.swing.WindowConstants;
 
 import interface_adapter.calendar.CalendarRosterLoader;
 import interface_adapter.social.SocialController;
 
-/** An activity's guest list stays open beneath each public profile. */
-final class CalendarActivityDialog extends JDialog {
-    private static final int WIDTH = 480;
-    private static final int HEIGHT = 480;
+/** Event details and profile links inside the calendar's navigation context. */
+final class CalendarActivityPage extends JPanel {
+    private static final int PEOPLE_WIDTH = 360;
+    private final JTextArea about = AgendaCards.copy("", CampusStyle.BODY, CampusStyle.MUTED);
     private final JPanel list = AgendaCards.column();
     private final String owner;
     private final SocialController social;
 
-    CalendarActivityDialog(Component parent, String owner, String title, String when, ZoneId zone,
-            SocialController social) {
-        super(SwingUtilities.getWindowAncestor(parent), "Calendar activity", Dialog.ModalityType.DOCUMENT_MODAL);
+    private CalendarActivityPage(String owner, String title, String when, SocialController social) {
+        super(new BorderLayout());
         this.owner = owner;
         this.social = social;
-        setDefaultCloseOperation(WindowConstants.DISPOSE_ON_CLOSE);
-        final JPanel body = CampusStyle.panel(CampusStyle.WHITE, CampusStyle.PAD);
-        final var heading = CampusStyle.panel(CampusStyle.WHITE, 0);
-        heading.add(AgendaCards.copy(title, CampusStyle.LARGE, CampusStyle.INK), BorderLayout.CENTER);
-        heading.add(CampusStyle.label(when + "  /  " + zone, CampusStyle.SMALL, false), BorderLayout.SOUTH);
-        body.add(heading, BorderLayout.NORTH);
-        final JPanel top = CampusStyle.panel(CampusStyle.WHITE, 0);
-        top.add(list, BorderLayout.NORTH);
-        final JScrollPane scroll = new JScrollPane(top);
-        scroll.setBorder(BorderFactory.createMatteBorder(1, 0, 0, 0, CampusStyle.LINE));
+        setOpaque(false);
+        final JPanel details = CampusStyle.panel(CampusStyle.WHITE, CampusStyle.PAD);
+        final JPanel heading = CampusStyle.panel(CampusStyle.WHITE, 0);
+        heading.add(CampusStyle.label(when, CampusStyle.SMALL, false), BorderLayout.NORTH);
+        final var name = AgendaCards.copy(title, CampusStyle.LARGE, CampusStyle.INK);
+        name.setFont(CampusStyle.label("", CampusStyle.LARGE, true).getFont());
+        heading.add(name);
+        heading.add(about, BorderLayout.SOUTH);
+        details.add(heading, BorderLayout.NORTH);
+        final JScrollPane overview = new JScrollPane(details);
+        overview.setBorder(BorderFactory.createEmptyBorder());
+        overview.setHorizontalScrollBarPolicy(JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
+        add(overview);
+        final JPanel people = CampusStyle.panel(CampusStyle.WHITE, CampusStyle.PAD);
+        people.add(list, BorderLayout.NORTH);
+        final JScrollPane scroll = new JScrollPane(people);
+        scroll.setPreferredSize(new Dimension(PEOPLE_WIDTH, 0));
+        scroll.setBorder(BorderFactory.createMatteBorder(0, 1, 0, 0, CampusStyle.LINE));
         scroll.setHorizontalScrollBarPolicy(JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
         scroll.getVerticalScrollBar().setUnitIncrement(CampusStyle.PAD);
-        body.add(scroll);
-        body.add(AgendaCards.actions(CampusStyle.button("Back to calendar", this::dispose, false)), BorderLayout.SOUTH);
-        setContentPane(body);
-        setSize(WIDTH, HEIGHT);
-        setLocationRelativeTo(parent);
+        add(scroll, BorderLayout.EAST);
     }
 
-    void load(String eventId, CalendarRosterLoader source) {
+    static void open(CalendarView source, String owner, String id, String title, String when, SocialController social,
+            CalendarRosterLoader loader) {
+        final var roster = new CalendarActivityPage(owner, title, when, social);
+        MainShellView.containing(source).showDetail(roster, "Back to calendar");
+        roster.load(id, loader);
+    }
+
+    private void load(String eventId, CalendarRosterLoader source) {
         list.removeAll();
         label("Loading people...");
         list.revalidate();
@@ -79,11 +85,7 @@ final class CalendarActivityDialog extends JDialog {
     private void showPeople(String description, String organizerId, String organizer,
             Map<String, String> participants) {
         list.removeAll();
-        if (!description.isBlank()) {
-            final var text = AgendaCards.copy(description, CampusStyle.BODY, CampusStyle.MUTED);
-            text.setAlignmentX(LEFT_ALIGNMENT);
-            list.add(text);
-        }
+        about.setText(description);
         label("Organizer");
         person(organizerId, organizer);
         label("Participants (" + participants.size() + ")");
@@ -100,7 +102,9 @@ final class CalendarActivityDialog extends JDialog {
         if (id.equals(owner)) {
             caption += " (you)";
         }
-        final JButton button = CampusStyle.button("", () -> PublicCardDialog.show(this, social, id), false);
+        final JButton button = CampusStyle.button("", () -> {
+            PublicProfilePage.open(this, social, id, "Back to activity");
+        }, false);
         button.setLayout(new BorderLayout(CampusStyle.GAP, 0));
         button.add(CampusStyle.label(caption, CampusStyle.BODY, false), BorderLayout.CENTER);
         button.add(CampusStyle.label("View profile", CampusStyle.SMALL, false), BorderLayout.EAST);

@@ -109,7 +109,7 @@ public final class CourseMatchView extends JPanel
      */
     public void enableAvailability(SocialController controller) {
         social = controller;
-        buddies.setOpenProfile(id -> PublicCardDialog.show(this, social, id));
+        buddies.setOpenProfile(id -> PublicProfilePage.open(this, social, id, "Back to course buddies"));
         availability.setEnabled(true);
         availability.addActionListener(event -> QuestionnairePanel.editTimes(schedulePage, social, this::showTimes));
     }
