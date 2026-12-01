@@ -1,5 +1,7 @@
 package data_access.social;
 
+import java.time.Instant;
+import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -11,10 +13,14 @@ import java.util.Set;
 import java.util.function.Function;
 
 import data_access.in_memory.InMemoryCampusBuddyStore;
+import entity.ActivityEvidence;
+import entity.ActivityEvidence.Kind;
 import entity.BuddyRating;
 import entity.CourseEnrollment;
+import entity.Event;
 import entity.MeetupFeedback;
 import entity.MeetupSignal;
+import entity.Participation;
 import entity.User;
 
 /** Demo social data shares the in-memory account directory and its synchronization lock. */
@@ -35,12 +41,17 @@ public final class MemorySocialTables implements SocialTransactions, SocialRows 
 
     @Override
     public Map<String, String> entries(String bucket, String owner) {
-        return Map.copyOf(rows.getOrDefault(bucket + "/" + owner, Map.of()));
+        return Map.copyOf(rows.getOrDefault(bucket + '/' + owner, Map.of()));
+    }
+
+    @Override
+    public String entry(String bucket, String owner, String key) {
+        return rows.getOrDefault(bucket + '/' + owner, Map.of()).get(key);
     }
 
     @Override
     public void put(String bucket, String owner, String key, String value) {
-        rows.computeIfAbsent(bucket + "/" + owner, ignored -> new LinkedHashMap<>()).put(key, value);
+        rows.computeIfAbsent(bucket + '/' + owner, ignored -> new LinkedHashMap<>()).put(key, value);
     }
 
     @Override
@@ -70,6 +81,71 @@ public final class MemorySocialTables implements SocialTransactions, SocialRows 
             }
         }
         return signals;
+    }
+
+    @Override
+    public List<ActivityEvidence> activityHistory(String actor, Instant asOf) {
+        final List<ActivityEvidence> result = new ArrayList<>();
+        for (ActivityEvidence visit : accounts.visitsByActor().getOrDefault(actor, Map.of()).values()) {
+            if (!visit.getOccurredAt().isAfter(asOf)) {
+                result.add(visit);
+            }
+        }
+        final Set<String> confirmed = confirmedEvents(actor, asOf);
+        for (Participation join : accounts.participationsByKey().values()) {
+            if (actor.equals(join.getUserId()) && !join.getJoinedAt().truncatedTo(ChronoUnit.MILLIS).isAfter(asOf)) {
+                final Event event = accounts.eventsById().get(join.getEventId());
+                if (event != null) {
+                    result.add(participation(join, event, confirmed, asOf));
+                }
+            }
+        }
+        return result;
+    }
+
+    private Set<String> confirmedEvents(String actor, Instant asOf) {
+        final Set<String> confirmed = new LinkedHashSet<>();
+        for (BuddyRating rating : accounts.ratingsByKey().values()) {
+            if (actor.equals(rating.getRaterId()) && rating.getFeedback().hasMet()
+                    && rating.getFeedback().getFocus() != null
+                    && !rating.getRatedAt().truncatedTo(ChronoUnit.MILLIS).isAfter(asOf)) {
+                confirmed.add(rating.getEventId());
+            }
+        }
+        return confirmed;
+    }
+
+    private static ActivityEvidence participation(Participation join, Event event,
+            Set<String> confirmed, Instant asOf) {
+        Kind kind = Kind.JOIN;
+        Instant at = join.getJoinedAt().truncatedTo(ChronoUnit.MILLIS);
+        final Instant starts = event.getStartsAt().truncatedTo(ChronoUnit.MILLIS);
+        if (confirmed.contains(event.getEventId()) && !starts.isAfter(asOf)) {
+            kind = Kind.MET;
+            at = starts;
+        }
+        return new ActivityEvidence(kind, event.getEventId(), event.getCommunityId(), at);
+    }
+
+    @Override
+    public void recordView(String actor, ActivityEvidence view, LocalDate day) {
+        user(actor);
+        final String community = view.getCommunityId();
+        if (!accounts.communitiesById().containsKey(community)) {
+            throw new IllegalArgumentException("Unknown community.");
+        }
+        if (view.getKind() == Kind.EVENT_VIEW) {
+            final Event event = accounts.eventsById().get(view.getSubjectId());
+            if (event == null || !community.equals(event.getCommunityId())) {
+                throw new IllegalArgumentException("Unknown event in this community.");
+            }
+        }
+        final String key = String.join(":", day.toString(), view.getKind().name(), view.getSubjectId());
+        final var bySubject = accounts.visitsByActor().computeIfAbsent(actor, ignored -> new HashMap<>());
+        final ActivityEvidence previous = bySubject.get(key);
+        if (previous == null || view.getOccurredAt().isBefore(previous.getOccurredAt())) {
+            bySubject.put(key, view);
+        }
     }
 
     @Override

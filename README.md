@@ -115,6 +115,8 @@ For a persistence demo, run with `--sqlite`, sign up or log in, and open **Profi
 
 ## Community introductions and messages
 
+The [shared recommendation design](docs/shared-recommendation-core.md) describes the behavior signals and score budget available to the event, buddy and community screens.
+
 As a student, I want to find people who share my goals and message the ones who also want to meet me.
 
 | Use case | In the app |
