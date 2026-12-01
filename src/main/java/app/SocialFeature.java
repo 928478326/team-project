@@ -14,7 +14,7 @@ import use_case.discover_people.DiscoveryInteractor;
 import use_case.import_timetable.TimetableInteractor;
 import use_case.social_profile.ProfileInteractor;
 import view.MainShellView;
-import view.PeopleView;
+import view.SocialSession;
 
 /** Composes the signed-in discovery, questionnaire and inbox routes. */
 final class SocialFeature {
@@ -30,7 +30,7 @@ final class SocialFeature {
                 new DiscoveryInteractor(new DiscoveryStore(transactions), clock, presenter),
                 new MessageInteractor(new MessageStore(transactions), clock),
                 new TimetableInteractor(new GeminiTimetableGateway()));
-        new PeopleView(shell, session, social, presenter);
+        new SocialSession(shell, session, social, presenter);
         return social;
     }
 }

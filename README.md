@@ -101,9 +101,9 @@ Without a key or when the service fails, the app builds the summary locally from
 
 ## Try the profile editor
 
-To see a populated profile immediately, run `app.Main` with `--dev-user=henry` and select **Profile & Recommend**. The left side shows the signed-in student’s editable profile and private settings. The match card on the right shows the saved public details.
+To see a populated profile immediately, run `app.Main` with `--dev-user=henry` and select **Profile**. The left side shows the signed-in student’s editable profile and private settings. The match card on the right shows the saved public details.
 
-For a persistence demo, run with `--sqlite`, sign up or log in, and open **Profile & Recommend**. Type a custom weekend style, select communities, and set contact sharing under **Private Settings**. Click **Save Profile**. Quit and relaunch from the same directory, then log back in to see the saved profile. A recorded UTORid stays pending until verification.
+For a persistence demo, run with `--sqlite`, sign up or log in, and open **Profile**. Type a custom weekend style, select communities, and set contact sharing under **Private Settings**. Click **Save Profile**. Quit and relaunch from the same directory, then log back in to see the saved profile. A recorded UTORid stays pending until verification.
 
 ## Community introductions and messages
 
@@ -112,11 +112,11 @@ As a student, I want to find people who share my goals and message the ones who 
 | Use case | In the app |
 | --- | --- |
 | Complete registration | Choose current goals, interests, preferred group formats and card visibility. The options are private, public, or public with matching enabled. Registration resumes here after an interrupted first visit. |
-| Edit a card | Open **People & Messages → Edit matching profile**. Add an optional bio and up to five JPEG/PNG photos. Click a thumbnail to remove it. People can open public cards from introductions, conversations and event organizer profiles. |
+| Edit a card | Open **Profile → Edit matching profile**. Add an optional bio and up to five JPEG/PNG photos. Click a thumbnail to remove it. People can open public cards from introductions, conversations and event organizer profiles. |
 | Add private availability | Enter weekly Toronto-time free blocks and an optional preferred meeting place. To preview free time from a UofT timetable, select a PDF, PNG or JPEG, confirm sending it to Gemini, then edit the proposed times before saving. Manual entry works offline. |
-| Meet people | On the first eligible sign-in, view up to three previously unseen profiles with photos. Use the left/right arrow keys or click **Pass** or **Like**. Fewer available people produce fewer cards. |
+| Meet people | On the first eligible sign-in, view up to three previously unseen profiles with photos. One popup cycles through the cards. Use the left/right arrow keys or click **Pass** or **Like**. After the last choice it closes automatically and returns you to the app. Fewer available people produce fewer cards. |
 | Find activities | Select **Recommended for you** in Community. The feed ranks upcoming events with space that you have yet to join. Your explicit interests, free time and past likes and passes influence the order. |
-| Send a message | After a mutual like, open **People & Messages → Messages**. Select a match, type a message and press Enter or **Send**. An open conversation refreshes as the other student replies. Pausing matching pauses new messages, and both participants retain their history. |
+| Send a message | After a mutual like, open **Messages** in the top navigation. Select a match, type a message and press Enter or **Send**. An open conversation refreshes as the other student replies. Pausing matching pauses new messages, and both participants retain their history. |
 
 ### Desktop walkthrough
 
@@ -124,7 +124,7 @@ For a temporary demo, run `app.Main --dev-user=henry`, like Gracie, then sign in
 
 | Registration | Introduction | Conversation |
 | --- | --- | --- |
-| ![Required choices and optional details](docs/images/social-registration.png) | ![Photo introduction with pass and like controls](docs/images/social-introduction.png) | ![A mutual match exchanging messages](docs/images/social-inbox.png) |
+| ![Required choices and optional details](docs/images/social-registration.png) | ![Sign-in popup with pass and like controls](docs/images/social-introduction.png) | ![A mutual match exchanging messages](docs/images/social-inbox.png) |
 
 ### Ranking and persistence
 

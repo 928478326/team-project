@@ -43,7 +43,7 @@ public final class MainShellView extends JPanel implements PropertyChangeListene
 
     private LogoutController logoutController;
     private String activeTabKey;
-    private String requiredTab;
+    private JPanel registration;
 
     public MainShellView(SessionViewModel sessionViewModel) {
         this.sessionViewModel =
@@ -127,7 +127,7 @@ public final class MainShellView extends JPanel implements PropertyChangeListene
      * @param tabKey registered tab key
      */
     public void showTab(String tabKey) {
-        if ((requiredTab == null || requiredTab.equals(tabKey)) && tabRefreshCallbacks.containsKey(tabKey)) {
+        if (registration == null && tabRefreshCallbacks.containsKey(tabKey)) {
             activeTabKey = tabKey;
             contentLayout.show(contentPanel, tabKey);
             if (sessionViewModel.getState().isLoggedIn()) {
@@ -137,15 +137,24 @@ public final class MainShellView extends JPanel implements PropertyChangeListene
     }
 
     /**
-     * Locks navigation during required onboarding and keeps logout available.
-     * @param tab registration tab or null to restore navigation
+     * Temporarily replaces the active tab while a student completes registration.
+     * @param form required form, or null to return to the previously selected tab
      */
-    public void restrictTo(String tab) {
-        requiredTab = tab;
-        tabButtonsPanel.setVisible(tab == null);
-        if (tab != null) {
-            showTab(tab);
+    public void setRegistration(JPanel form) {
+        if (registration != null) {
+            contentPanel.remove(registration);
         }
+        registration = form;
+        tabButtonsPanel.setVisible(form == null);
+        if (form != null) {
+            contentPanel.add(form, "registration");
+            contentLayout.show(contentPanel, "registration");
+        }
+        else if (activeTabKey != null) {
+            contentLayout.show(contentPanel, activeTabKey);
+        }
+        contentPanel.revalidate();
+        contentPanel.repaint();
     }
 
     @Override

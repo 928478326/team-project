@@ -2,6 +2,7 @@ package view;
 
 import java.awt.BorderLayout;
 import java.awt.Component;
+import java.awt.Dialog;
 import java.awt.FlowLayout;
 import java.io.IOException;
 import java.util.ArrayList;
@@ -17,11 +18,13 @@ import javax.swing.BoxLayout;
 import javax.swing.JButton;
 import javax.swing.JCheckBox;
 import javax.swing.JComboBox;
+import javax.swing.JDialog;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.JTextArea;
 import javax.swing.JTextField;
+import javax.swing.SwingUtilities;
 
 import interface_adapter.social.SocialController;
 import interface_adapter.social.SocialController.Answers;
@@ -69,6 +72,24 @@ final class QuestionnairePanel extends JPanel {
         footer.add(save, BorderLayout.EAST);
         add(footer, BorderLayout.SOUTH);
         load();
+    }
+
+    static void edit(Component parent, SocialController controller, Runnable saved) {
+        final var owner = SwingUtilities.getWindowAncestor(parent);
+        final var dialog = new JDialog(owner, "Edit matching profile",
+                Dialog.ModalityType.DOCUMENT_MODAL);
+        try {
+            dialog.setContentPane(new QuestionnairePanel(controller, () -> {
+                dialog.dispose();
+                saved.run();
+            }));
+            dialog.setSize(owner.getSize());
+            dialog.setLocationRelativeTo(owner);
+            dialog.setVisible(true);
+        }
+        finally {
+            dialog.dispose();
+        }
     }
 
     private void load() {

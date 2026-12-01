@@ -65,6 +65,6 @@ class RecommendationProjectionTest {
                 new DefaultBuddyScoringStrategy(), bundle.primaryLlmGateway(), bundle.fallbackLlmGateway(), output,
                 Clock.systemUTC());
         legacy.execute(new RecommendBuddiesInputData("u-henry", false, 3));
-        assertTrue(outcomes.get(0).contains("People & Messages"));
+        assertTrue(outcomes.get(0).contains("sign in"));
     }
 }
