@@ -1,9 +1,10 @@
-package use_case.browse_events.recommended;
+package use_case.recommend_events;
 
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.time.Instant;
+import java.util.Map;
 import java.util.Set;
 
 import org.junit.jupiter.api.Test;
@@ -17,7 +18,7 @@ class ActivityPreferencesTest {
     @Test
     void aTopicAndTorontoStartTimeMustActuallyMatchTheRequestedPriority() {
         for (Focus focus : Focus.values()) {
-            final var prefs = new ActivityPreferences(Set.of("study"), TIMES, focus);
+            final var prefs = new ActivityPreferences(Set.of("study"), TIMES, focus, Map.of());
             final var both = prefs.match("study", START);
             assertTrue(both.matchesInterest());
             assertTrue(both.matchesAvailability());
@@ -32,6 +33,6 @@ class ActivityPreferencesTest {
             assertFalse(neither.matchesAvailability());
             assertFalse(neither.matchesPriority());
         }
-        assertFalse(new ActivityPreferences(Set.of(), "", null).match("study", START).matchesPriority());
+        assertFalse(new ActivityPreferences(Set.of(), "", null, Map.of()).match("study", START).matchesPriority());
     }
 }

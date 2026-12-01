@@ -167,7 +167,7 @@ class ActivityRecommendationsFeatureTest {
         assertTrue(campus.rateBuddyDataAccess().saveIfEligible(new BuddyRating(ACTOR, OBSERVER, "past", answer, NOW)));
     }
 
-    private static DataAccessBundle accounts(String file) {
+    static DataAccessBundle accounts(String file) {
         final var campus = new SqliteDataAccessBundle(file);
         for (String actor : List.of(ACTOR, OBSERVER)) {
             assertTrue(campus.signupDataAccess().saveUser(new CommonUserFactory().create(actor, actor, "hash")));
@@ -190,15 +190,15 @@ class ActivityRecommendationsFeatureTest {
                 .contains("fits topics you have explored"));
     }
 
-    private static Object firstEvent(MainShellView shell) {
+    static Object firstEvent(MainShellView shell) {
         return find(shell, JTable.class, item -> true).getValueAt(0, 2);
     }
 
-    private static void seed(DataAccessBundle campus, String id, String topic, String title) {
+    static void seed(DataAccessBundle campus, String id, String topic, String title) {
         campus.createEventDataAccess().saveEvent(new Event(id, topic, OBSERVER, title, "", 4, NOW.plusSeconds(3600)));
     }
 
-    private static MainShellView open(DataAccessBundle campus, String actor) {
+    static MainShellView open(DataAccessBundle campus, String actor) {
         final var session = new SessionViewModel();
         session.setState(SessionState.loggedIn(actor, actor, actor));
         final var shell = new MainShellView(session);

@@ -1,4 +1,4 @@
-package use_case.browse_events.recommended;
+package use_case.recommend_events;
 
 import java.time.Instant;
 

@@ -47,8 +47,23 @@ class BrowseEventsInteractorTest {
     }
 
     @Test
-    void outputWithoutFilterOptionsDefaultsToAnEmptyDirectory() {
+    void recommendedRequiresItsOwnEntryPoint() {
+        interactor.execute(new BrowseEventsInputData("u-viewer", "recommended"));
+        assertNull(presenter.success);
+        assertEquals("Unknown community: recommended", presenter.error);
         assertTrue(new BrowseEventsOutputData("study", List.of()).getCommunities().isEmpty());
+    }
+
+    @Test
+    void unavailableCatalogReportsFailure() {
+        final var offline = (BrowseEventsDataAccessInterface) java.lang.reflect.Proxy.newProxyInstance(
+                getClass().getClassLoader(), new Class<?>[]{BrowseEventsDataAccessInterface.class},
+                (proxy, method, arguments) -> {
+                    throw new IllegalStateException("Offline");
+                });
+        new BrowseEventsInteractor(offline, presenter, Clock.fixed(NOW, TORONTO))
+                .execute(new BrowseEventsInputData("viewer", "ALL"));
+        assertNotNull(presenter.error);
     }
 
     private static Instant at(int year, int month, int day, int hour) {
@@ -152,14 +167,6 @@ class BrowseEventsInteractorTest {
 
         assertNull(presenter.error);
         assertTrue(presenter.success.getEvents().isEmpty());
-    }
-
-    @Test
-    void personalRecommendationsAreOutsideTheBrowseBoundary() {
-        interactor.execute(new BrowseEventsInputData("u-viewer", "recommended"));
-
-        assertNull(presenter.success);
-        assertEquals("Unknown community: recommended", presenter.error);
     }
 
     @Test

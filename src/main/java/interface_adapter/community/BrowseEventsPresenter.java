@@ -1,11 +1,11 @@
 package interface_adapter.community;
 
+import java.time.Instant;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
-import java.util.Map;
 import java.util.Objects;
 
 import use_case.browse_events.BrowseEventsOutputBoundary;
@@ -37,16 +37,12 @@ public final class BrowseEventsPresenter implements BrowseEventsOutputBoundary {
 
     @Override
     public void prepareSuccessView(BrowseEventsOutputData outputData) {
-        presentList(outputData, "", Map.of());
-    }
-
-    void presentList(BrowseEventsOutputData outputData, String owner, Map<String, String> explanations) {
         final List<CommunityEventsState.EventRow> rows = new ArrayList<>();
         for (BrowseEventsOutputData.EventItem item : outputData.getEvents()) {
             final String formattedTime =
-                    item.getStartsAt().atZone(displayZone).format(DISPLAY_FORMATTER);
-            rows.add(new CommunityEventsState.EventRow(item, formattedTime,
-                    explanations.getOrDefault(item.getEventId(), "")));
+                    formatTime(item.getStartsAt(), displayZone);
+            rows.add(
+                    new CommunityEventsState.EventRow(item, formattedTime));
         }
         final List<CommunityEventsState.CommunityOption> options = new ArrayList<>();
         for (BrowseEventsOutputData.CommunityOption option : outputData.getCommunities()) {
@@ -54,12 +50,16 @@ public final class BrowseEventsPresenter implements BrowseEventsOutputBoundary {
         }
         final CommunityEventsState state = viewModel.getState();
         state.setListError("");
-        state.setRecommendationOwner(owner);
+        state.setRecommendationOwner("");
         state.setSelectedCommunityId(outputData.getSelectedCommunityId());
         state.setEvents(rows);
         state.setCommunities(options);
         state.setClearCreateForm(false);
         viewModel.firePropertyChanged();
+    }
+
+    static String formatTime(Instant start, ZoneId zone) {
+        return start.atZone(zone).format(DISPLAY_FORMATTER);
     }
 
     @Override

@@ -1,8 +1,10 @@
-package use_case.browse_events.recommended;
+package use_case.recommend_events;
 
 import java.time.Instant;
+import java.util.Map;
 import java.util.Set;
 
+import entity.DiscoveryPreferences;
 import entity.MeetupFeedback.Focus;
 import entity.WeeklyTimes;
 
@@ -11,8 +13,10 @@ public final class ActivityPreferences {
     private final Set<String> interests;
     private final String weeklyTimes;
     private final Focus focus;
+    private final DiscoveryPreferences learned;
 
-    public ActivityPreferences(Set<String> interests, String weeklyTimes, Focus focus) {
+    public ActivityPreferences(Set<String> interests, String weeklyTimes, Focus focus, Map<String, Integer> weights) {
+        learned = new DiscoveryPreferences(weights);
         this.interests = Set.copyOf(interests);
         this.weeklyTimes = weeklyTimes;
         this.focus = focus;
@@ -27,7 +31,8 @@ public final class ActivityPreferences {
     public Match match(String community, Instant start) {
         final boolean topic = interests.contains(community);
         final boolean time = WeeklyTimes.bonus(weeklyTimes, start) > 0;
-        return new Match(topic, time, focus == Focus.INTERESTS && topic || focus == Focus.AVAILABILITY && time);
+        return new Match(topic, time, focus == Focus.INTERESTS && topic || focus == Focus.AVAILABILITY && time,
+                learned.score(Set.of(), Set.of(community)));
     }
 
     /** Match facts for one event. The student's schedule and survey answers stay private. */
@@ -35,11 +40,17 @@ public final class ActivityPreferences {
         private final boolean interest;
         private final boolean availability;
         private final boolean priority;
+        private final int learnedPreference;
 
-        private Match(boolean interest, boolean availability, boolean priority) {
+        private Match(boolean interest, boolean availability, boolean priority, int learnedPreference) {
+            this.learnedPreference = learnedPreference;
             this.interest = interest;
             this.availability = availability;
             this.priority = priority;
+        }
+
+        public int getLearnedPreference() {
+            return learnedPreference;
         }
 
         /**

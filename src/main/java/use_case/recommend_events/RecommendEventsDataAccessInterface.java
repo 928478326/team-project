@@ -1,4 +1,4 @@
-package use_case.browse_events;
+package use_case.recommend_events;
 
 import java.util.List;
 import java.util.Optional;
@@ -7,10 +7,8 @@ import entity.Community;
 import entity.Event;
 import entity.User;
 
-/** Reads the event, participant and display facts used by the two community feeds. */
-public interface EventCatalogGateway {
-    /** Directory filter requesting events across all communities. */
-    String ALL_COMMUNITIES = "ALL";
+/** Event and participation reads needed to establish recommendation eligibility. */
+public interface RecommendEventsDataAccessInterface {
 
     /**
      * Returns all communities for name resolution.

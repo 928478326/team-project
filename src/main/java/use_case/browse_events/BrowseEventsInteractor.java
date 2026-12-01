@@ -1,14 +1,18 @@
 package use_case.browse_events;
 
 import java.time.Clock;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Objects;
 
+import entity.Community;
 import entity.Event;
-import use_case.browse_events.BrowseEventsOutputData.EventItem;
+import entity.User;
 
 /**
  * Interactor for browsing events within a community (or across all communities).
@@ -22,10 +26,10 @@ import use_case.browse_events.BrowseEventsOutputData.EventItem;
 public final class BrowseEventsInteractor implements BrowseEventsInputBoundary {
 
     /** Shown when an event's creator account can no longer be found. */
-    public static final String UNKNOWN_CREATOR = EventCatalog.UNKNOWN_CREATOR;
+    public static final String UNKNOWN_CREATOR = "Unknown organizer";
 
-    private static final Comparator<EventItem> EVENT_ORDER =
-            Comparator.comparing(EventItem::getStartsAt).thenComparing(EventItem::getEventId);
+    private static final Comparator<Event> EVENT_ORDER =
+            Comparator.comparing(Event::getStartsAt).thenComparing(Event::getEventId);
 
     private final BrowseEventsDataAccessInterface dataAccess;
     private final BrowseEventsOutputBoundary outputBoundary;
@@ -46,12 +50,11 @@ public final class BrowseEventsInteractor implements BrowseEventsInputBoundary {
         final String communityFilter = normalizeFilter(inputData.getCommunityId());
         try {
             if (isAll(communityFilter) || dataAccess.communityExists(communityFilter)) {
-                final EventCatalog catalog = new EventCatalog(dataAccess, inputData.getCurrentUserId(),
-                        communityFilter, clock.instant());
-                final List<EventItem> items = new ArrayList<>(catalog.getEvents());
-                items.sort(EVENT_ORDER);
-                outputBoundary.prepareSuccessView(new BrowseEventsOutputData(communityFilter, items,
-                        catalog.getCommunities()));
+                final List<Community> communities = dataAccess.findAllCommunities();
+                outputBoundary.prepareSuccessView(new BrowseEventsOutputData(
+                        communityFilter,
+                        loadItems(inputData.getCurrentUserId(), communityFilter, namesById(communities)),
+                        toOptions(communities)));
             }
             else {
                 outputBoundary.prepareFailView("Unknown community: " + inputData.getCommunityId());
@@ -60,6 +63,46 @@ public final class BrowseEventsInteractor implements BrowseEventsInputBoundary {
         catch (IllegalStateException ex) {
             outputBoundary.prepareFailView("Could not load events. Please try again.");
         }
+    }
+
+    private List<BrowseEventsOutputData.EventItem> loadItems(
+            String currentUserId, String communityFilter, Map<String, String> communityNames) {
+        final List<Event> events = new ArrayList<>(dataAccess.findEventsByCommunity(communityFilter));
+        events.sort(EVENT_ORDER);
+
+        final Map<String, String> creatorNames = new HashMap<>();
+        final Instant now = clock.instant();
+        final List<BrowseEventsOutputData.EventItem> items = new ArrayList<>();
+        for (Event event : events) {
+            final String creatorName =
+                    creatorNames.computeIfAbsent(event.getCreatorId(), this::creatorDisplayName);
+            items.add(new BrowseEventsOutputData.EventItem(
+                    event, communityNames.getOrDefault(event.getCommunityId(), event.getCommunityId()), creatorName,
+                    dataAccess.countParticipants(event.getEventId()),
+                    !currentUserId.isEmpty() && dataAccess.hasUserJoined(currentUserId, event.getEventId()),
+                    event.isOpenAt(now)));
+        }
+        return items;
+    }
+
+    private static Map<String, String> namesById(List<Community> communities) {
+        final Map<String, String> names = new HashMap<>();
+        for (Community community : communities) {
+            names.put(community.getCommunityId(), community.getName());
+        }
+        return names;
+    }
+
+    private static List<BrowseEventsOutputData.CommunityOption> toOptions(List<Community> communities) {
+        final List<BrowseEventsOutputData.CommunityOption> options = new ArrayList<>();
+        for (Community community : communities) {
+            options.add(new BrowseEventsOutputData.CommunityOption(community.getCommunityId(), community.getName()));
+        }
+        return options;
+    }
+
+    private String creatorDisplayName(String creatorId) {
+        return dataAccess.findUserById(creatorId).map(User::getDisplayName).orElse(UNKNOWN_CREATOR);
     }
 
     /**

@@ -1,4 +1,4 @@
-package use_case.browse_events.recommended;
+package use_case.recommend_events;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -9,8 +9,8 @@ import static org.junit.jupiter.api.Assertions.fail;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
-import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -20,10 +20,8 @@ import data_access.in_memory.InMemoryCampusBuddyStore;
 import data_access.in_memory.InMemoryEventDataAccess;
 import entity.Event;
 import entity.Participation;
-import use_case.browse_events.BrowseEventsOutputData.CommunityOption;
-import use_case.browse_events.BrowseEventsOutputData.EventItem;
 
-class RecommendActivitiesInteractorTest {
+class PersonalActivityRankingTest {
     private static final Instant NOW = Instant.parse("2026-12-01T15:00:00Z");
     private static final Clock CLOCK = Clock.fixed(NOW, ZoneOffset.UTC);
     private final InMemoryCampusBuddyStore store = new InMemoryCampusBuddyStore();
@@ -42,13 +40,15 @@ class RecommendActivitiesInteractorTest {
         store.putParticipation(new Participation("student", "joined", NOW));
         final ActivityRanking ranker = (actor, eligible) -> {
             assertEquals("student", actor);
-            return eligible.keySet().stream().sorted(Comparator.comparing(EventItem::getEventId).reversed())
-                    .map(row -> new RankedActivity(row, eligible.get(row), false)).collect(Collectors.toList());
+            return eligible.keySet().stream().map(row -> {
+                final double points = Map.of("a", 0, "b", 1).get(row.getEventId());
+                return new RankedActivity(row, eligible.get(row), false, points);
+            }).collect(Collectors.toList());
         };
         final ActivityPreferencesGateway preferences = (actor, time) -> {
             assertEquals("student", actor);
             assertEquals(NOW, time);
-            return new ActivityPreferences(Set.of("study"), "", null);
+            return new ActivityPreferences(Set.of("study"), "", null, Map.of());
         };
 
         interactor(preferences, ranker).execute("student");
@@ -59,7 +59,7 @@ class RecommendActivitiesInteractorTest {
                 .collect(Collectors.toList()));
         assertFalse(output.activities.get(0).getMatch().matchesInterest());
         assertTrue(output.activities.get(1).getMatch().matchesInterest());
-        assertTrue(output.communities.stream().anyMatch(option -> "gaming".equals(option.getCommunityId())));
+        assertTrue(output.communities.containsKey("gaming"));
     }
 
     @Test
@@ -81,30 +81,30 @@ class RecommendActivitiesInteractorTest {
         assertNull(output.activities);
     }
 
-    private RecommendActivitiesInteractor interactor(ActivityPreferencesGateway preferences, ActivityRanking ranking) {
-        return new RecommendActivitiesInteractor(new InMemoryEventDataAccess(store), preferences, ranking,
-                output, CLOCK);
+    private RecommendEventsInteractor interactor(ActivityPreferencesGateway preferences, ActivityRanking ranking) {
+        return new RecommendEventsInteractor(new InMemoryEventDataAccess(store),
+                new PreferenceEventRanking(preferences, ranking), output, CLOCK);
     }
 
     private void add(String id, String community, Instant start) {
         store.putEvent(new Event(id, community, "organizer", id, "", 2, start));
     }
 
-    private static final class RecordingPresenter implements RecommendActivitiesOutputBoundary {
+    private static final class RecordingPresenter implements RecommendEventsOutputBoundary {
         private String owner;
         private List<RankedActivity> activities;
-        private List<CommunityOption> communities;
+        private Map<String, String> communities;
         private String error;
 
         @Override
-        public void present(String actor, List<RankedActivity> events, List<CommunityOption> options) {
-            owner = actor;
-            activities = events;
-            communities = options;
+        public void present(RecommendEventsOutputData data) {
+            owner = data.getActor();
+            activities = data.getEvents();
+            communities = data.getCommunities();
         }
 
         @Override
-        public void prepareFailView(String message) {
+        public void fail(String message) {
             error = message;
         }
     }

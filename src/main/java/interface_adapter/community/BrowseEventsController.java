@@ -4,24 +4,17 @@ import java.util.Objects;
 
 import use_case.browse_events.BrowseEventsInputBoundary;
 import use_case.browse_events.BrowseEventsInputData;
-import use_case.browse_events.recommended.RecommendActivitiesInputBoundary;
 
 /**
- * Routes the Community filter selection to the corresponding input boundary.
+ * Controller for browsing events by community.
  *
  * <p><b>Owner: Track B (Community &amp; Calendar Lead)</b>
  */
 public final class BrowseEventsController {
 
-    /** Filter ID used by the Community view for personalized recommendations. */
-    public static final String RECOMMENDED = "recommended";
-
     private final BrowseEventsInputBoundary interactor;
-    private final RecommendActivitiesInputBoundary recommendations;
 
-    public BrowseEventsController(BrowseEventsInputBoundary interactor,
-            RecommendActivitiesInputBoundary recommendations) {
-        this.recommendations = Objects.requireNonNull(recommendations);
+    public BrowseEventsController(BrowseEventsInputBoundary interactor) {
         this.interactor = Objects.requireNonNull(interactor, "interactor must not be null");
     }
 
@@ -32,12 +25,6 @@ public final class BrowseEventsController {
      * @param communityId community ID or {@code "ALL"}
      */
     public void execute(String currentUserId, String communityId) {
-        final BrowseEventsInputData request = new BrowseEventsInputData(currentUserId, communityId);
-        if (RECOMMENDED.equalsIgnoreCase(request.getCommunityId())) {
-            recommendations.execute(request.getCurrentUserId());
-        }
-        else {
-            interactor.execute(request);
-        }
+        interactor.execute(new BrowseEventsInputData(currentUserId, communityId));
     }
 }

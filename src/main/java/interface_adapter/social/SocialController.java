@@ -9,7 +9,6 @@ import use_case.direct_messages.MessageInputBoundary;
 import use_case.discover_people.DiscoveryInputBoundary;
 import use_case.import_timetable.TimetableInputBoundary;
 import use_case.social_profile.Availability;
-import use_case.social_profile.ProfileCard;
 import use_case.social_profile.ProfileForm;
 import use_case.social_profile.ProfileInputBoundary;
 
@@ -34,8 +33,8 @@ public final class SocialController {
      * Loads the current student's editable questionnaire.
      * @return owner questionnaire
      */
-    public ProfileForm mine() {
-        return profiles.edit(actor());
+    public QuestionnaireState mine() {
+        return new QuestionnaireState(profiles.edit(actor()));
     }
 
     /**
@@ -53,8 +52,8 @@ public final class SocialController {
      * @param peer other student ID
      * @return public card
      */
-    public ProfileCard card(String peer) {
-        return profiles.open(actor(), peer);
+    public PublicCardState card(String peer) {
+        return new PublicCardState(profiles.open(actor(), peer));
     }
 
     /**
@@ -115,9 +114,9 @@ public final class SocialController {
      * @param peer offered student ID
      * @return current introduction
      */
-    public ProfileCard introduction(String peer) {
+    public PublicCardState introduction(String peer) {
         actor();
-        return profiles.introduction(peer);
+        return new PublicCardState(profiles.introduction(peer));
     }
 
     private String actor() {

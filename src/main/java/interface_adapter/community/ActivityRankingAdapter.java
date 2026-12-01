@@ -7,10 +7,10 @@ import java.util.Map;
 import java.util.Set;
 import java.util.function.Function;
 
-import use_case.browse_events.BrowseEventsOutputData.EventItem;
-import use_case.browse_events.recommended.ActivityPreferences.Match;
-import use_case.browse_events.recommended.ActivityRanking;
-import use_case.browse_events.recommended.RankedActivity;
+import use_case.recommend_events.ActivityPreferences.Match;
+import use_case.recommend_events.ActivityRanking;
+import use_case.recommend_events.RankedActivity;
+import use_case.recommend_events.RecommendEventsOutputData.EventItem;
 import use_case.recommendation_history.CandidateInput;
 import use_case.recommendation_history.RankCandidatesInputBoundary;
 import use_case.recommendation_history.RankCandidatesOutputBoundary;
@@ -38,7 +38,8 @@ public final class ActivityRankingAdapter implements ActivityRanking {
         final RankCandidatesOutputBoundary ordered = order -> {
             for (RankedCandidate ranked : order) {
                 final EventItem event = byId.get(ranked.getId());
-                result.add(new RankedActivity(event, eligible.get(event), ranked.matchesActivityHistory()));
+                result.add(new RankedActivity(event, eligible.get(event), ranked.matchesActivityHistory(),
+                        ranked.getPoints()));
             }
         };
         ranker.apply(ordered).execute(actor, candidates);

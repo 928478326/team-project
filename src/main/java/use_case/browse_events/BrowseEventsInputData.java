@@ -8,7 +8,7 @@ import java.util.Objects;
 public final class BrowseEventsInputData {
 
     /** Filter constant indicating all communities should be included. */
-    public static final String ALL_COMMUNITIES = EventCatalogGateway.ALL_COMMUNITIES;
+    public static final String ALL_COMMUNITIES = "ALL";
 
     private final String currentUserId;
     private final String communityId;
