@@ -1,12 +1,20 @@
 package data_access.social;
 
+import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.Function;
 
 import data_access.in_memory.InMemoryCampusBuddyStore;
+import entity.BuddyRating;
+import entity.CourseEnrollment;
+import entity.MeetupFeedback;
+import entity.MeetupSignal;
 import entity.User;
 
 /** Demo social data shares the in-memory account directory and its synchronization lock. */
@@ -48,6 +56,31 @@ public final class MemorySocialTables implements SocialTransactions, SocialRows 
     @Override
     public Set<String> interests(String id) {
         return user(id).getInterestedCommunityIds();
+    }
+
+    @Override
+    public List<MeetupSignal> meetupSignals(String actor) {
+        final List<MeetupSignal> signals = new ArrayList<>();
+        for (BuddyRating rating : accounts.ratingsByKey().values()) {
+            final MeetupFeedback feedback = rating.getFeedback();
+            if (feedback.hasMet() && (actor.equals(rating.getRaterId()) || actor.equals(rating.getRateeId()))) {
+                signals.add(new MeetupSignal(rating.getRaterId(), rating.getRateeId(), rating.getEventId(),
+                        rating.getRatedAt().truncatedTo(ChronoUnit.MILLIS), feedback.getScore(),
+                        feedback.getMeetAgain(), feedback.getFocus()));
+            }
+        }
+        return signals;
+    }
+
+    @Override
+    public Set<String> courses(String userId) {
+        final Set<String> codes = new LinkedHashSet<>();
+        for (CourseEnrollment enrollment : accounts.enrollmentsByKey().values()) {
+            if (userId.equals(enrollment.getUserId())) {
+                codes.add(enrollment.getCourseCode());
+            }
+        }
+        return codes;
     }
 
     @Override

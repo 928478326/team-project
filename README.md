@@ -52,27 +52,33 @@ As a student, I want to record how a meetup went and whether I would meet that b
 
 | Use case | What the student sees |
 | --- | --- |
-| Find a buddy to rate | **Ratings** lists other students who signed up for the same event. A row becomes available when the event starts. Select someone you actually met. |
-| Rate or update a meetup | Choose 1–5 stars, indicate whether you would meet again, and optionally add a comment of up to 300 characters. Saving again updates your feedback for that buddy at that event. Each student sees only the ratings they wrote. |
+| Find a buddy to rate | Open **Ratings** after meeting a buddy. Select their name and the shared event, then click **Finish meetup** to open that survey. Each buddy at the event has a separate row. |
+| Rate or update a meetup | Rate this meetup (1–5), choose what matters for your next match, and indicate whether you would meet this buddy again (Yes / Not sure / No). Select a saved response to edit it. |
 
 ### Try the ratings demo
+
+The first introduction deck ranks students by shared interests. After you save a meetup survey, the next eligible deck puts people matching your latest priority first. Choose shared interests, a shared course, overlapping free time, or a similar group format. **Other** and **No preference** clear the previous priority. Custom text and private notes stay in Ratings.
+
+For example, a student who likes gaming sees another gamer first. After choosing **Overlapping free time**, a new buddy who is free at the same time can appear ahead of a gamer whose schedule does not overlap.
 
 For a quick walkthrough, run `app.Main --dev-user=gracie` and open **Ratings**. The in-memory demo includes the Post-Midterm Hotpot Hangout.
 
 To demonstrate saving across launches, use a demo database in a separate working directory:
 
-1. Launch `app.Main --sqlite` there and register the demo accounts `gracie` and `henry` with passwords of your choice.
+1. Launch `app.Main --sqlite` there, register the demo accounts `gracie` and `henry` with passwords of your choice, and complete their matching profiles.
 2. From that directory, load the [prepared meetup](demo/rating-meetup.sql) with `sqlite3 data/campusbuddy.db < /path/to/team-project/demo/rating-meetup.sql`. This adds one shared study meetup for those accounts.
-3. Log in as Gracie, open **Ratings**, select Henry at **Robarts study meetup** and save feedback. Edit the rating and save again.
-4. Restart with `--sqlite` from the same directory and log back in as Gracie. The saved values return. Log in as Henry to see his own feedback form for Gracie.
+3. Log in as Gracie, open **Ratings**, select Henry at **Robarts study meetup**. Click **Finish meetup**, answer the three questions, and select **Save feedback**.
+4. Restart with `--sqlite` from the same directory and log back in as Gracie. The saved values return. Log in as Henry to see his own **Finish meetup** action for Gracie.
+
+Run `mvn -Dtest=MeetupRankingTest test` to replay two introduction rounds across a SQLite restart. The test compares the next deck after your own survey with one where only the other student answered.
 
 ### Rating walkthrough
 
-The same student can reopen a meetup and edit their feedback.
+Old ratings keep their score and note. An unchecked legacy checkbox leaves the new willingness question unanswered.
 
-| Before saving | After saving |
+| Before finishing a meetup | After saving feedback |
 | --- | --- |
-| ![Unrated buddy at the Robarts study meetup](docs/images/buddy-rating-before.png) | ![Saved five-star rating with a comment and willingness to meet again](docs/images/buddy-rating-saved.png) |
+| ![Finish meetup action for Henry at the Robarts study meetup](docs/images/buddy-rating-before.png) | ![Saved five-star meetup survey with a matching preference](docs/images/buddy-rating-saved.png) |
 
 ```mermaid
 sequenceDiagram
@@ -82,8 +88,10 @@ sequenceDiagram
     participant I as RateBuddyInteractor
     participant D as Rating data access
     participant P as RateBuddyPresenter
-    Student->>V: Choose a buddy, stars and feedback
-    V->>C: Save rating
+    Student->>V: Finish meetup with the selected buddy
+    V-->>Student: Open the survey for this buddy and event
+    Student->>V: Answer the three questions
+    V->>C: Save feedback
     C->>I: Submit rating input
     I->>I: Create and validate BuddyRating
     I->>D: Save if both joined and the event has started
@@ -128,7 +136,7 @@ For a temporary demo, run `app.Main --dev-user=henry`, like Gracie, then sign in
 
 ### Ranking and persistence
 
-A SQLite transaction claims a batch once per account on entry and starts a rolling 210-minute cooldown, including when there are zero eligible candidates. Tab refreshes and simultaneous app instances cannot issue a second batch. Each decision trains a small per-account online logistic regression model on the categories of the offered card. Persisted weights rank future people and community events. Shared availability and preferred location also influence people ranking. The model uses declared categories and decisions. Private chats and photographs are stored separately.
+A SQLite transaction claims a batch once per account on entry and starts a rolling 210-minute cooldown, including when there are zero eligible candidates. Tab refreshes and simultaneous app instances cannot issue a second batch. Each decision trains a small per-account online logistic regression model on the categories of the offered card. These weights influence community events. For people, the first deck and subsequent decks without a completed survey use the number of shared interests, then the account ID to break ties. After a survey, candidates matching the latest selected priority come first. Within each group the existing category, availability, location and swipe scores apply, with a bonus for a buddy you rated at least four stars and would meet again. Either student’s latest explicit **No** excludes that pair from new introductions. Private chats and photographs are stored separately.
 
 ```mermaid
 sequenceDiagram
