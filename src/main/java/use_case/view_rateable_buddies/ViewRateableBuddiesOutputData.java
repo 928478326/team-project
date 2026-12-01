@@ -83,6 +83,14 @@ public final class ViewRateableBuddiesOutputData {
             return buddyDisplayName;
         }
 
+        /**
+         * Checks whether this meetup already has a response.
+         * @return whether the student has submitted feedback
+         */
+        public boolean isAnswered() {
+            return alreadyRated;
+        }
+
         public boolean isAlreadyRated() {
             return alreadyRated;
         }

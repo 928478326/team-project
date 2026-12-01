@@ -5,16 +5,22 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.nio.file.Path;
+import java.time.Clock;
 import java.time.Instant;
+import java.time.ZoneOffset;
 import java.util.List;
 import java.util.stream.Collectors;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import data_access.social.AgendaContextStore;
 import entity.CommonUserFactory;
 import entity.Event;
-import use_case.browse_events.BrowseEventsOutputData.EventItem;
+import interface_adapter.agenda.AgendaController;
+import interface_adapter.agenda.AgendaPresenter;
+import use_case.view_agenda.AgendaEvent;
+import use_case.view_agenda.ViewAgendaInteractor;
 
 class AgendaEventsTest {
     private static final Instant NOW = Instant.parse("2036-12-01T12:00:00Z");
@@ -47,8 +53,8 @@ class AgendaEventsTest {
         campus.joinEventDataAccess().joinAtomically(HOST, "full", NOW.minusSeconds(1));
         campus.joinEventDataAccess().joinAtomically(HOST, OPEN, NOW.minusSeconds(1));
 
-        final var agenda = campus.browseEventsDataAccess();
-        final List<EventItem> rows = agenda.findUpcomingEvents(VIEWER, NOW, true);
+        final var agenda = campus.agendaEventsDataAccess();
+        final List<AgendaEvent> rows = agenda.findUpcomingEvents(VIEWER, NOW, true);
         assertEquals(List.of(OPEN, BOOKED, "later"), ids(rows));
         assertEquals(1, rows.get(0).getJoinedCount());
         assertFalse(rows.get(0).isJoinedByCurrentUser());
@@ -56,13 +62,23 @@ class AgendaEventsTest {
         assertTrue(rows.get(1).isJoinedByCurrentUser());
         assertEquals(List.of(BOOKED), ids(agenda.findUpcomingEvents(VIEWER, NOW, false)));
         assertEquals(List.of(OPEN, "full"), ids(agenda.findUpcomingEvents(HOST, NOW, false)));
+        final var dashboard = new AgendaController(
+                new ViewAgendaInteractor(agenda, new AgendaContextStore(
+                        campus.socialTransactions(), campus.viewRateableBuddiesDataAccess()),
+                        Clock.fixed(NOW, ZoneOffset.UTC)), new AgendaPresenter(ZoneOffset.UTC));
+        assertEquals(1, dashboard.load(VIEWER, false).plans().size());
+        final var today = dashboard.load(VIEWER, true);
+        assertEquals(2, today.suggestions().size());
+        assertFalse(today.startsInWindow());
+        assertEquals("", today.freeTime());
+        assertEquals(0, today.feedbackCount());
     }
 
     private static void addEvent(DataAccessBundle campus, String id, Instant time, int capacity) {
         campus.createEventDataAccess().saveEvent(new Event(id, "study", HOST, id, "", capacity, time));
     }
 
-    private static List<String> ids(List<EventItem> rows) {
-        return rows.stream().map(EventItem::getEventId).collect(Collectors.toList());
+    private static List<String> ids(List<AgendaEvent> rows) {
+        return rows.stream().map(AgendaEvent::getEventId).collect(Collectors.toList());
     }
 }

@@ -1,7 +1,5 @@
 package interface_adapter.calendar;
 
-import use_case.view_calendar.EventRoster;
-
 /** Opens a calendar activity's guest list for the current student. */
 @FunctionalInterface
 public interface CalendarRosterLoader {
@@ -11,5 +9,5 @@ public interface CalendarRosterLoader {
      * @param eventId activity ID
      * @return the activity roster
      */
-    EventRoster load(String owner, String eventId);
+    CalendarRosterState load(String owner, String eventId);
 }

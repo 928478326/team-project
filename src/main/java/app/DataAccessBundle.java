@@ -16,6 +16,7 @@ import use_case.recommend_buddies.LlmRecommendationGateway;
 import use_case.recommend_buddies.RecommendBuddiesDataAccessInterface;
 import use_case.recommend_events.RecommendEventsDataAccessInterface;
 import use_case.signup.SignupDataAccessInterface;
+import use_case.view_agenda.AgendaEventsDataAccessInterface;
 import use_case.view_calendar.CalendarExportGateway;
 import use_case.view_calendar.CalendarPeopleDataAccessInterface;
 import use_case.view_calendar.PublicHolidayGateway;
@@ -91,6 +92,12 @@ public interface DataAccessBundle {
      * @return activity roster queries
      */
     CalendarPeopleDataAccessInterface calendarPeopleDataAccess();
+
+    /**
+     * Reads personal agenda rows.
+     * @return upcoming events query
+     */
+    AgendaEventsDataAccessInterface agendaEventsDataAccess();
 
     /**
      * Looks up holidays for the calendar.

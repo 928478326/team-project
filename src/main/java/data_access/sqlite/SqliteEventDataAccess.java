@@ -14,17 +14,12 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 
+import data_access.EventDataAccess;
 import entity.Community;
 import entity.Event;
 import entity.User;
-import use_case.browse_events.BrowseEventsDataAccessInterface;
 import use_case.browse_events.BrowseEventsInputData;
-import use_case.browse_events.BrowseEventsOutputData.EventItem;
-import use_case.create_event.CreateEventDataAccessInterface;
-import use_case.join_event.JoinEventDataAccessInterface;
-import use_case.recommend_events.RecommendEventsDataAccessInterface;
-import use_case.view_calendar.CalendarPeopleDataAccessInterface;
-import use_case.view_calendar.ViewCalendarDataAccessInterface;
+import use_case.view_agenda.AgendaEvent;
 
 /**
  * SQLite implementation of the community event, atomic participation, and calendar DAIs.
@@ -34,11 +29,7 @@ import use_case.view_calendar.ViewCalendarDataAccessInterface;
  * tables on first launch and inserts the default communities.
  */
 public final class SqliteEventDataAccess
-        implements BrowseEventsDataAccessInterface, RecommendEventsDataAccessInterface,
-                CreateEventDataAccessInterface,
-                JoinEventDataAccessInterface,
-                ViewCalendarDataAccessInterface,
-                CalendarPeopleDataAccessInterface {
+        implements EventDataAccess {
 
     private static final String EVENT_COLUMNS = "e.event_id, e.community_id, e.creator_id, e.title, "
             + "e.description, e.capacity, e.starts_at_ms";
@@ -155,7 +146,7 @@ public final class SqliteEventDataAccess
     }
 
     @Override
-    public List<EventItem> findUpcomingEvents(String owner, Instant now, boolean includeSuggestions) {
+    public List<AgendaEvent> findUpcomingEvents(String owner, Instant now, boolean includeSuggestions) {
         String membershipJoin = "JOIN";
         if (includeSuggestions) {
             membershipJoin = "LEFT JOIN";
@@ -164,15 +155,15 @@ public final class SqliteEventDataAccess
                 + " participations mine ON mine.event_id=e.event_id AND mine.user_id=? WHERE e.starts_at_ms>?";
         final String query = "SELECT * FROM (" + upcoming + ") WHERE joined OR joined_count < capacity"
                 + " ORDER BY starts_at_ms, event_id";
-        final List<EventItem> result = new ArrayList<>();
+        final List<AgendaEvent> result = new ArrayList<>();
         try (Connection connection = database.openConnection();
                 PreparedStatement sql = connection.prepareStatement(query)) {
             sql.setString(1, owner);
             sql.setLong(2, now.toEpochMilli());
             try (ResultSet rows = sql.executeQuery()) {
                 while (rows.next()) {
-                    result.add(new EventItem(readEvent(rows), rows.getString("community_name"),
-                            rows.getString("organizer"), rows.getInt("joined_count"), rows.getBoolean("joined"), true));
+                    result.add(new AgendaEvent(readEvent(rows), rows.getString("community_name"),
+                            rows.getString("organizer"), rows.getInt("joined_count"), rows.getBoolean("joined")));
                 }
             }
         }

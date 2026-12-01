@@ -1,4 +1,4 @@
-package view;
+package interface_adapter.agenda;
 
 import java.util.List;
 
@@ -21,23 +21,43 @@ public final class AgendaSnapshot {
         this.feedbackCount = feedbackCount;
     }
 
-    List<EventRow> plans() {
+    /**
+     * Reads the dashboard result.
+     * @return booked activities
+     */
+    public List<EventRow> plans() {
         return plans;
     }
 
-    List<EventRow> suggestions() {
+    /**
+     * Reads the dashboard result.
+     * @return ordered suggestions
+     */
+    public List<EventRow> suggestions() {
         return suggestions;
     }
 
-    String freeTime() {
+    /**
+     * Reads the dashboard result.
+     * @return weekly availability
+     */
+    public String freeTime() {
         return freeTime;
     }
 
-    boolean startsInWindow() {
+    /**
+     * Reads the dashboard result.
+     * @return whether the first suggestion fits today
+     */
+    public boolean startsInWindow() {
         return startsInWindow;
     }
 
-    long feedbackCount() {
+    /**
+     * Reads the dashboard result.
+     * @return number of unanswered meetups
+     */
+    public long feedbackCount() {
         return feedbackCount;
     }
 }

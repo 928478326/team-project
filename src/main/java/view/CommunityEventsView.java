@@ -20,9 +20,9 @@ import javax.swing.SwingUtilities;
 
 import interface_adapter.SessionState;
 import interface_adapter.SessionViewModel;
+import interface_adapter.community.CommunityEventsState;
 import interface_adapter.community.CommunityEventsState.CommunityOption;
 import interface_adapter.community.CommunityEventsState.EventRow;
-import interface_adapter.community.CommunityEventsState;
 import interface_adapter.community.CommunityEventsViewModel;
 import interface_adapter.community.CommunityFeedController;
 import interface_adapter.community.CreateEventController;

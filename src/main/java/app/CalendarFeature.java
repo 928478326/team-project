@@ -5,6 +5,7 @@ import java.time.ZoneId;
 import javax.swing.SwingUtilities;
 
 import interface_adapter.SessionViewModel;
+import interface_adapter.calendar.CalendarRosterState;
 import interface_adapter.calendar.CalendarViewModel;
 import interface_adapter.calendar.ViewCalendarController;
 import interface_adapter.calendar.ViewCalendarPresenter;
@@ -35,8 +36,9 @@ final class CalendarFeature {
 
     void wire(DataAccessBundle dataAccessBundle, ZoneId zoneId, SessionViewModel sessionViewModel,
             AgendaFeature agenda) {
-        calendarView.setActivitySources(agenda::upcoming,
-                (owner, event) -> EventRoster.load(dataAccessBundle.calendarPeopleDataAccess(), owner, event));
+        calendarView.setActivitySources(agenda::upcoming, (owner, event) -> {
+            return new CalendarRosterState(EventRoster.load(dataAccessBundle.calendarPeopleDataAccess(), owner, event));
+        });
         final var calendarPresenter =
                 new ViewCalendarPresenter(calendarViewModel, sessionViewModel, SwingUtilities::invokeLater);
         final var calendarInteractor = new ViewCalendarInteractor(

@@ -21,6 +21,7 @@ import javax.swing.JScrollPane;
 import javax.swing.SwingWorker;
 
 import interface_adapter.SessionViewModel;
+import interface_adapter.agenda.AgendaSnapshot;
 import interface_adapter.community.CommunityEventsState.EventRow;
 
 /** Today and Upcoming render account-specific event data off the Swing event thread. */
