@@ -102,8 +102,8 @@ final class QuestionnairePanel extends JPanel {
             visibility.setSelectedItem(form.getVisibility());
         }
         bio.setText(form.getBio());
-        times.setText(form.getAvailability().getTimes());
-        place.setText(form.getAvailability().getPlace());
+        times.setText(form.getTimes());
+        place.setText(form.getPlace());
         photos.addAll(form.getPhotos());
         renderPhotos();
     }
