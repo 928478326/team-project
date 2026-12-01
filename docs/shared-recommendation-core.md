@@ -25,6 +25,9 @@ classDiagram
     ImpressionInputBoundary <|.. RecordImpressionInteractor
     RecordImpressionInteractor --> ImpressionGateway
     ImpressionGateway <|.. ImpressionStore
+    RecommendationTracking --> ActiveDwellController
+    RecommendationExposure --> VisibleImpressionController
+    VisibleImpressionController --> ImpressionInputBoundary
     ActiveDwellController --> QualifiedViewInputBoundary
     QualifiedViewInputBoundary <|.. RecordViewInteractor
     RecordViewInteractor --> QualifiedViewGateway
@@ -44,6 +47,10 @@ classDiagram
 - **Use cases.** `RankCandidatesInteractor` reads through its gateway and sends ordered results to an output boundary. `RecordViewInteractor` creates a Command for one qualified visit with a fixed account, subject and timestamp. Retrying it retains the original day. Separate input and storage interfaces let each caller depend only on what it uses (interface segregation).
 - **Interface adapter.** `ActiveDwellController` measures foreground reading with a monotonic clock. Losing focus, logging out or a long gap between timer samples prevents idle time from counting. UI wiring calls the open methods only for deliberate selections.
 - **External adapters and composition.** `RecommendationHistoryFeature` connects the same use cases to SQLite or the in-memory campus. Storage details implement inward-facing interfaces (dependency inversion). The impression recorder uses a separate store so a large volume of impressions does not change a score.
+
+The Swing bindings observe the focused window, signed-in account and visible component. Each screen supplies the candidate IDs visible in its viewport. Scrolling within the same delivery records each card once. Closing a detail ends its visit. The event and community screens call the same dwell controller through these bindings.
+
+The weights are an initial product choice. The tests establish the score calculation, bounds and ordering. A campus pilot with consenting participants would be needed to measure whether these weights improve outcomes.
 
 ## Three integration PRs
 
