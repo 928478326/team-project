@@ -1,8 +1,6 @@
 package data_access.social;
 
 import java.time.Instant;
-import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -14,6 +12,7 @@ import org.json.JSONObject;
 
 import entity.DiscoveryPreferences;
 import entity.DiscoverySignals;
+import entity.MeetupRanking;
 import entity.WeeklyTimes;
 import use_case.discover_people.DiscoveryDataAccessInterface;
 
@@ -39,8 +38,12 @@ public final class DiscoveryStore implements DiscoveryDataAccessInterface {
         final String previous = rows.entries(ROUND, actor).get(START);
         List<String> batch = List.of();
         if (CardStore.matching(rows, actor) && (previous == null || !Instant.parse(previous).isAfter(cutoff))) {
-            final Map<String, DiscoverySignals> available = candidates(rows, actor);
-            batch = rank(rows, actor, available, limit);
+            final var ranking = ranking(rows, actor);
+            final boolean firstRound = previous == null;
+            final boolean useCourses = ranking.usesCourses(firstRound);
+            final Map<String, DiscoverySignals> available = candidates(rows, actor, useCourses);
+            final var model = new DiscoveryPreferences(CardStore.weights(rows, actor));
+            batch = ranking.rank(CardStore.signals(rows, actor, useCourses), available, model, firstRound, limit);
             rows.put(ROUND, actor, START, now.toString());
             for (String peer : batch) {
                 final JSONObject snapshot = new JSONObject().put(START, now.toString())
@@ -51,27 +54,19 @@ public final class DiscoveryStore implements DiscoveryDataAccessInterface {
         return batch;
     }
 
-    private static Map<String, DiscoverySignals> candidates(SocialRows rows, String actor) {
+    private static MeetupRanking ranking(SocialRows rows, String actor) {
+        return new MeetupRanking(actor, rows.meetupSignals(actor));
+    }
+
+    private static Map<String, DiscoverySignals> candidates(SocialRows rows, String actor, boolean useCourses) {
         final Map<String, DiscoverySignals> result = new HashMap<>();
         final Set<String> shown = rows.entries(SEEN, actor).keySet();
         rows.entries("roster", "").forEach((peer, eligible) -> {
             if (Boolean.parseBoolean(eligible) && !actor.equals(peer) && !shown.contains(peer)) {
-                result.put(peer, CardStore.signals(rows, peer));
+                result.put(peer, CardStore.signals(rows, peer, useCourses));
             }
         });
         return result;
-    }
-
-    private static List<String> rank(SocialRows rows, String actor,
-            Map<String, DiscoverySignals> available, int limit) {
-        final var own = CardStore.signals(rows, actor);
-        final DiscoveryPreferences model = new DiscoveryPreferences(CardStore.weights(rows, actor));
-        final List<String> ids = new ArrayList<>(available.keySet());
-        final Map<String, Integer> scores = new HashMap<>();
-        available.forEach((peer, signals) -> scores.put(peer, own.relevance(signals, model)));
-        ids.sort(Comparator.<String>comparingInt(scores::get).reversed()
-                .thenComparing(Comparator.naturalOrder()));
-        return List.copyOf(ids.subList(0, Math.min(ids.size(), limit)));
     }
 
     @Override
@@ -82,7 +77,7 @@ public final class DiscoveryStore implements DiscoveryDataAccessInterface {
     private static Void choose(SocialRows rows, String actor, String peer, boolean like, Instant now) {
         final String shown = rows.entries(SEEN, actor).get(peer);
         final String start = rows.entries(ROUND, actor).get(START);
-        if (shown == null || !CardStore.matching(rows, actor)
+        if (shown == null || !ranking(rows, actor).permits(peer) || !CardStore.matching(rows, actor)
                 || !Boolean.parseBoolean(rows.entries("roster", "").get(peer))) {
             throw new IllegalArgumentException("This card is no longer available.");
         }

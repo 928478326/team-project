@@ -57,16 +57,20 @@ As a student, I want to record how a meetup went and whether I would meet that b
 
 ### Try the ratings demo
 
-Matching priorities include similar interests, the same major or courses, overlapping free time, similar activity style, no preference, or **Other** with a short description. A private note is optional. Answers are saved for future matching work.
+The first introduction deck ranks students by shared interests. After you save a meetup survey, the next eligible deck puts people matching your latest priority first. Choose shared interests, a shared course, overlapping free time, or a similar group format. **Other** and **No preference** clear the previous priority. Custom text and private notes stay in Ratings.
+
+For example, a student who likes gaming sees another gamer first. After choosing **Overlapping free time**, a new buddy who is free at the same time can appear ahead of a gamer whose schedule does not overlap.
 
 For a quick walkthrough, run `app.Main --dev-user=gracie` and open **Ratings**. The in-memory demo includes the Post-Midterm Hotpot Hangout.
 
 To demonstrate saving across launches, use a demo database in a separate working directory:
 
-1. Launch `app.Main --sqlite` there and register the demo accounts `gracie` and `henry` with passwords of your choice.
+1. Launch `app.Main --sqlite` there, register the demo accounts `gracie` and `henry` with passwords of your choice, and complete their matching profiles.
 2. From that directory, load the [prepared meetup](demo/rating-meetup.sql) with `sqlite3 data/campusbuddy.db < /path/to/team-project/demo/rating-meetup.sql`. This adds one shared study meetup for those accounts.
 3. Log in as Gracie, open **Ratings**, select Henry at **Robarts study meetup**. Click **Finish meetup**, answer the three questions, and select **Save feedback**.
 4. Restart with `--sqlite` from the same directory and log back in as Gracie. The saved values return. Log in as Henry to see his own **Finish meetup** action for Gracie.
+
+Run `mvn -Dtest=MeetupRankingTest test` to replay two introduction rounds across a SQLite restart. The test compares the next deck after your own survey with one where only the other student answered.
 
 ### Rating walkthrough
 
@@ -132,7 +136,7 @@ For a temporary demo, run `app.Main --dev-user=henry`, like Gracie, then sign in
 
 ### Ranking and persistence
 
-A SQLite transaction claims a batch once per account on entry and starts a rolling 210-minute cooldown, including when there are zero eligible candidates. Tab refreshes and simultaneous app instances cannot issue a second batch. Each decision trains a small per-account online logistic regression model on the categories of the offered card. Persisted weights rank future people and community events. Shared availability and preferred location also influence people ranking. The model uses declared categories and decisions. Private chats and photographs are stored separately.
+A SQLite transaction claims a batch once per account on entry and starts a rolling 210-minute cooldown, including when there are zero eligible candidates. Tab refreshes and simultaneous app instances cannot issue a second batch. Each decision trains a small per-account online logistic regression model on the categories of the offered card. These weights influence community events. For people, the first deck and subsequent decks without a completed survey use the number of shared interests, then the account ID to break ties. After a survey, candidates matching the latest selected priority come first. Within each group the existing category, availability, location and swipe scores apply, with a bonus for a buddy you rated at least four stars and would meet again. Either student’s latest explicit **No** excludes that pair from new introductions. Private chats and photographs are stored separately.
 
 ```mermaid
 sequenceDiagram

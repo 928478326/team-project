@@ -193,7 +193,7 @@ final class BuddyRatingForm extends JPanel {
 
     /** Stable form values with user-facing labels. */
     private enum Option {
-        INTERESTS("Similar interests"), MAJOR_OR_COURSES("Same major or courses"),
+        INTERESTS("Similar interests"), MAJOR_OR_COURSES("Shared courses"),
         AVAILABILITY("Overlapping free time"), ACTIVITY_STYLE("Similar activity style"),
         OTHER("Other"), NO_PREFERENCE("No preference"),
         YES("Yes"), UNSURE("Not sure"), NO("No");
