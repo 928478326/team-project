@@ -77,7 +77,7 @@ public final class DiscoveryStore implements DiscoveryDataAccessInterface {
     private static Void choose(SocialRows rows, String actor, String peer, boolean like, Instant now) {
         final String shown = rows.entries(SEEN, actor).get(peer);
         final String start = rows.entries(ROUND, actor).get(START);
-        if (shown == null || !ranking(rows, actor).permits(peer) || !CardStore.matching(rows, actor)
+        if (shown == null || !ranking(rows, actor).allowsIntroduction(peer) || !CardStore.matching(rows, actor)
                 || !Boolean.parseBoolean(rows.entries("roster", "").get(peer))) {
             throw new IllegalArgumentException("This card is no longer available.");
         }

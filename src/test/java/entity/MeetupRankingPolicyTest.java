@@ -73,9 +73,9 @@ class MeetupRankingPolicyTest {
                 signal(ACTOR, "a", 1, MeetAgain.NO, Focus.OTHER),
                 signal("b", ACTOR, 1, MeetAgain.NO, Focus.INTERESTS), earlier,
                 signal("c", ACTOR, 2, MeetAgain.UNSURE, Focus.NO_PREFERENCE)));
-        assertFalse(ranking.permits("a"));
-        assertFalse(ranking.permits("b"));
-        assertTrue(ranking.permits("c"));
+        assertFalse(ranking.allowsIntroduction("a"));
+        assertFalse(ranking.allowsIntroduction("b"));
+        assertTrue(ranking.allowsIntroduction("c"));
         assertEquals(List.of("c"), ranking.rank(OWN, Map.of("a", OWN, "b", OWN, "c", OWN), MODEL, false, 3));
     }
 

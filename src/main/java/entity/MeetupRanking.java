@@ -53,7 +53,7 @@ public final class MeetupRanking {
         for (Map.Entry<String, DiscoverySignals> candidate : available.entrySet()) {
             final String peer = candidate.getKey();
             final DiscoverySignals signals = candidate.getValue();
-            if (permits(peer)) {
+            if (allowsIntroduction(peer)) {
                 int score = own.sharedInterests(signals);
                 if (!firstRound && focus != null) {
                     score = own.relevance(signals, model) + positiveBonus(given.get(peer));
@@ -74,7 +74,7 @@ public final class MeetupRanking {
      * @param peer prospective buddy ID
      * @return whether both students still permit an introduction
      */
-    public boolean permits(String peer) {
+    public boolean allowsIntroduction(String peer) {
         return !declined(given.get(peer)) && !declined(received.get(peer));
     }
 
