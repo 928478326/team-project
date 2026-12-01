@@ -82,6 +82,10 @@ public final class SqliteDatabase {
         try {
             initializeUsers(sql);
             createMeetupTables(sql);
+            sql.execute("CREATE TABLE IF NOT EXISTS course_enrollments ("
+                    + "user_id TEXT NOT NULL REFERENCES users(user_id), course_code TEXT NOT NULL, "
+                    + "lec_section TEXT NOT NULL, tut_section TEXT NOT NULL, PRIMARY KEY (user_id, course_code))");
+            sql.execute("CREATE INDEX IF NOT EXISTS enrollments_by_course ON course_enrollments (course_code)");
             sql.execute("CREATE TABLE IF NOT EXISTS social_data (bucket TEXT NOT NULL, owner TEXT NOT NULL, "
                     + "item TEXT NOT NULL, value TEXT NOT NULL, PRIMARY KEY(bucket,owner,item))");
             sql.execute("COMMIT");
