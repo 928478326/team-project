@@ -19,6 +19,7 @@ import use_case.browse_events.BrowseEventsDataAccessInterface;
 import use_case.browse_events.BrowseEventsInputData;
 import use_case.create_event.CreateEventDataAccessInterface;
 import use_case.join_event.JoinEventDataAccessInterface;
+import use_case.recommend_events.RecommendEventsDataAccessInterface;
 import use_case.view_calendar.ViewCalendarDataAccessInterface;
 
 /**
@@ -29,7 +30,7 @@ import use_case.view_calendar.ViewCalendarDataAccessInterface;
  * tables on first launch and inserts the default communities.
  */
 public final class SqliteEventDataAccess
-        implements BrowseEventsDataAccessInterface,
+        implements BrowseEventsDataAccessInterface, RecommendEventsDataAccessInterface,
                 CreateEventDataAccessInterface,
                 JoinEventDataAccessInterface,
                 ViewCalendarDataAccessInterface {

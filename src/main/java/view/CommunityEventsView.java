@@ -26,11 +26,11 @@ import javax.swing.table.DefaultTableModel;
 
 import interface_adapter.SessionState;
 import interface_adapter.SessionViewModel;
-import interface_adapter.community.BrowseEventsController;
-import interface_adapter.community.CommunityEventsState;
 import interface_adapter.community.CommunityEventsState.CommunityOption;
 import interface_adapter.community.CommunityEventsState.EventRow;
+import interface_adapter.community.CommunityEventsState;
 import interface_adapter.community.CommunityEventsViewModel;
+import interface_adapter.community.CommunityFeedController;
 import interface_adapter.community.CreateEventController;
 import interface_adapter.community.JoinEventController;
 import interface_adapter.social.SocialController;
@@ -89,7 +89,7 @@ public final class CommunityEventsView extends JPanel implements PropertyChangeL
     private List<CommunityOption> knownCommunities = Collections.emptyList();
     private boolean updatingFilter;
 
-    private BrowseEventsController browseEventsController;
+    private CommunityFeedController feedController;
     private CreateEventController createEventController;
     private JoinEventController joinEventController;
 
@@ -110,7 +110,7 @@ public final class CommunityEventsView extends JPanel implements PropertyChangeL
         add(feedbackLabel, BorderLayout.SOUTH);
 
         filterModel.addElement(allCommunitiesOption());
-        filterModel.addElement(new CommunityOption("recommended", "Recommended for you"));
+        filterModel.addElement(new CommunityOption(CommunityFeedController.RECOMMENDED, "Recommended for you"));
         createForm.reset();
         showSelectedEvent();
     }
@@ -132,8 +132,8 @@ public final class CommunityEventsView extends JPanel implements PropertyChangeL
         });
     }
 
-    public void setBrowseEventsController(BrowseEventsController browseEventsController) {
-        this.browseEventsController = browseEventsController;
+    public void setFeedController(CommunityFeedController controller) {
+        feedController = controller;
     }
 
     public void setCreateEventController(CreateEventController createEventController) {
@@ -150,8 +150,8 @@ public final class CommunityEventsView extends JPanel implements PropertyChangeL
      */
     public void refreshData() {
         final SessionState session = sessionViewModel.getState();
-        if (session.isLoggedIn() && browseEventsController != null) {
-            browseEventsController.execute(session.getUserId(), selectedFilterId());
+        if (session.isLoggedIn() && feedController != null) {
+            feedController.load(session.getUserId(), selectedFilterId());
         }
     }
 
@@ -308,7 +308,7 @@ public final class CommunityEventsView extends JPanel implements PropertyChangeL
             createForm.setCommunities(communities);
             filterModel.removeAllElements();
             filterModel.addElement(allCommunitiesOption());
-            filterModel.addElement(new CommunityOption("recommended", "Recommended for you"));
+            filterModel.addElement(new CommunityOption(CommunityFeedController.RECOMMENDED, "Recommended for you"));
             for (CommunityOption option : communities) {
                 filterModel.addElement(option);
             }
