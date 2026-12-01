@@ -86,7 +86,7 @@ public final class SqliteUserDataAccess
         }
     }
 
-    private User readUser(ResultSet row) throws SQLException {
+    static User readUser(ResultSet row) throws SQLException {
         final JSONArray interests = new JSONArray(row.getString("interested_communities"));
         final Set<String> ids = new LinkedHashSet<>();
         for (int index = 0; index < interests.length(); index++) {
