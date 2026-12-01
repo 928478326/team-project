@@ -8,9 +8,9 @@ import interface_adapter.ViewModel;
  * <p>Two kinds of change are fired so a list refresh never wipes out a message the student
  * still needs to read:
  * <ul>
- *   <li>{@link #STATE_PROPERTY}: the event list, its load error, or the community options changed.</li>
+ *   <li>{@link #STATE_PROPERTY}: the event list or community options changed.</li>
  *   <li>{@link #FEEDBACK_PROPERTY}: a new status or error message should be shown
- *       (after publishing or joining).</li>
+ *       (after publishing, joining, or a failed load).</li>
  * </ul>
  *
  * <p><b>Owner: Track B (Community &amp; Calendar Lead)</b>

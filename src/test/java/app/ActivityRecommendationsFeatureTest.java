@@ -123,7 +123,7 @@ class ActivityRecommendationsFeatureTest {
     }
 
     @Test
-    void ordinaryBrowseClearsPreviouslyDisplayedRowsIfTheCatalogReadFails(@TempDir Path folder) throws Exception {
+    void leavingRecommendationsClearsPersonalRowsIfTheCatalogReadFails(@TempDir Path folder) throws Exception {
         final String file = folder.resolve("catalog.db").toString();
         final var campus = accounts(file);
         seed(campus, "open", "study", STUDY);
@@ -137,6 +137,51 @@ class ActivityRecommendationsFeatureTest {
             assertEquals(0, find(shell, JTable.class, item -> true).getRowCount());
             find(shell, JLabel.class, item -> item.getText().contains("Could not load events"));
         });
+    }
+
+    @Test
+    void switchingBackToBrowsePreservesItsOwnFailureFeedbackAndRows(@TempDir Path folder) throws Exception {
+        final String file = folder.resolve("browse.db").toString();
+        final var campus = accounts(file);
+        seed(campus, "open", "study", STUDY);
+        final var setup = new FutureTask<>(() -> {
+            final var shell = open(campus, ACTOR);
+            filter(shell).setSelectedIndex(0);
+            assertEquals(STUDY, firstEvent(shell));
+            return shell;
+        });
+        SwingUtilities.invokeAndWait(setup);
+        final var shell = setup.get();
+        executeSql(file, "ALTER TABLE events RENAME TO unavailable_events");
+
+        SwingUtilities.invokeAndWait(() -> {
+            find(shell, JButton.class, button -> "Refresh".equals(button.getText())).doClick();
+            assertEquals(1, find(shell, JTable.class, item -> true).getRowCount());
+            assertEquals(STUDY, firstEvent(shell));
+            find(shell, JLabel.class, label -> label.getText().contains("Could not load events"));
+        });
+    }
+
+    @Test
+    void switchingAccountsClearsThePreviousStudentsRecommendationDetails(@TempDir Path folder) throws Exception {
+        final var campus = accounts(folder.resolve("switch.db").toString());
+        seed(campus, "open", "study", STUDY);
+        campus.joinEventDataAccess().joinAtomically(OBSERVER, "open", NOW);
+        SwingUtilities.invokeAndWait(() -> verifyAccountSwitch(campus));
+    }
+
+    private static void verifyAccountSwitch(DataAccessBundle campus) {
+        final var session = new SessionViewModel();
+        session.setState(SessionState.loggedIn(ACTOR, ACTOR, ACTOR));
+        final var shell = open(campus, session);
+        final var table = find(shell, JTable.class, item -> true);
+        table.setRowSelectionInterval(0, 0);
+        find(shell, JTextArea.class, area -> area.getText().contains("Why this event?"));
+
+        session.setState(SessionState.loggedIn(OBSERVER, OBSERVER, OBSERVER));
+        session.firePropertyChanged();
+        assertEquals(0, table.getRowCount());
+        assertNull(search(shell, JTextArea.class, area -> area.getText().contains("Why this event?")));
     }
 
     private static void executeSql(String file, String sql) throws SQLException {
@@ -201,6 +246,10 @@ class ActivityRecommendationsFeatureTest {
     static MainShellView open(DataAccessBundle campus, String actor) {
         final var session = new SessionViewModel();
         session.setState(SessionState.loggedIn(actor, actor, actor));
+        return open(campus, session);
+    }
+
+    private static MainShellView open(DataAccessBundle campus, SessionViewModel session) {
         final var shell = new MainShellView(session);
         final var feature = new CommunityFeature(shell, session);
         feature.wire(campus, CLOCK, AppBuilder.TORONTO_ZONE);

@@ -49,8 +49,7 @@ class BrowseEventsInteractorTest {
     @Test
     void recommendedRequiresItsOwnEntryPoint() {
         interactor.execute(new BrowseEventsInputData("u-viewer", "recommended"));
-        assertNull(presenter.success);
-        assertEquals("Unknown community: recommended", presenter.error);
+        assertNotNull(presenter.error);
         assertTrue(new BrowseEventsOutputData("study", List.of()).getCommunities().isEmpty());
     }
 

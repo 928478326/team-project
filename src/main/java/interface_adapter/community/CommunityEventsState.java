@@ -15,30 +15,12 @@ import use_case.recommend_events.RecommendEventsOutputData;
  */
 public final class CommunityEventsState {
 
-    private String recommendationOwner = "";
-    private String listError = "";
     private String selectedCommunityId = "ALL";
     private List<EventRow> events = Collections.emptyList();
     private List<CommunityOption> communities = Collections.emptyList();
     private String statusMessage = "";
     private String errorMessage = "";
     private boolean clearCreateForm;
-
-    public String getListError() {
-        return listError;
-    }
-
-    public void setListError(String message) {
-        listError = message;
-    }
-
-    public String getRecommendationOwner() {
-        return recommendationOwner;
-    }
-
-    public void setRecommendationOwner(String owner) {
-        recommendationOwner = owner;
-    }
 
     public String getSelectedCommunityId() {
         return selectedCommunityId;
@@ -121,7 +103,7 @@ public final class CommunityEventsState {
     /**
      * Formatted view-model row representing one community event card/row.
      */
-    public static final class EventRow {
+    public static class EventRow {
 
         private final String eventId;
         private final String communityId;
@@ -130,7 +112,6 @@ public final class CommunityEventsState {
         private final String creatorDisplayName;
         private final String title;
         private final String description;
-        private final String explanation;
         private final String startsAtDisplay;
         private final int joinedCount;
         private final int capacity;
@@ -138,7 +119,6 @@ public final class CommunityEventsState {
         private final boolean openForJoin;
 
         public EventRow(EventItem item, String startsAtDisplay) {
-            this.explanation = "";
             this.eventId = item.getEventId();
             this.communityId = item.getCommunityId();
             this.communityName = item.getCommunityName();
@@ -153,8 +133,7 @@ public final class CommunityEventsState {
             this.openForJoin = item.isOpenForJoin();
         }
 
-        EventRow(RecommendEventsOutputData.EventItem item, String startsAtDisplay, String explanation) {
-            this.explanation = explanation;
+        public EventRow(RecommendEventsOutputData.EventItem item, String startsAtDisplay) {
             this.eventId = item.getEventId();
             this.communityId = item.getCommunityId();
             this.communityName = item.getCommunityName();
@@ -195,10 +174,6 @@ public final class CommunityEventsState {
 
         public String getDescription() {
             return description;
-        }
-
-        public String getExplanation() {
-            return explanation;
         }
 
         public String getStartsAtDisplay() {

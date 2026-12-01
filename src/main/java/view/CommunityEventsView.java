@@ -6,6 +6,8 @@ import java.awt.FlowLayout;
 import java.awt.Font;
 import java.beans.PropertyChangeEvent;
 import java.beans.PropertyChangeListener;
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
 
@@ -16,9 +18,13 @@ import javax.swing.JComboBox;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
+import javax.swing.JTable;
 import javax.swing.JTextArea;
+import javax.swing.ListSelectionModel;
 import javax.swing.SwingUtilities;
+import javax.swing.table.DefaultTableModel;
 
+import interface_adapter.SessionState;
 import interface_adapter.SessionViewModel;
 import interface_adapter.community.CommunityEventsState;
 import interface_adapter.community.CommunityEventsState.CommunityOption;
@@ -45,6 +51,8 @@ public final class CommunityEventsView extends JPanel implements PropertyChangeL
     /** A single space keeps an empty label at its normal height. */
     private static final String BLANK_LABEL = " ";
     private static final String JOIN_TEXT = "Join event";
+    private static final String[] COLUMNS = {"When", "Community", "Event", "Organizer", "Spots", "Status"};
+    private static final int[] COLUMN_WIDTHS = {130, 80, 220, 90, 55, 70};
     private static final int GAP = 8;
     private static final int OUTER_MARGIN = 12;
 
@@ -63,9 +71,13 @@ public final class CommunityEventsView extends JPanel implements PropertyChangeL
     private final JButton refreshButton = new JButton("Refresh");
     private final JLabel listHintLabel = new JLabel(BLANK_LABEL);
 
-    private final ActivityEventTable eventTable = new ActivityEventTable();
-    private final JScrollPane eventScroll = new JScrollPane(eventTable);
-    private ActivityTableTracking activityTracking;
+    private final DefaultTableModel tableModel = new DefaultTableModel(COLUMNS, 0) {
+        @Override
+        public boolean isCellEditable(int row, int column) {
+            return false;
+        }
+    };
+    private final JTable eventTable = new JTable(tableModel);
     private final JTextArea detailsArea = new JTextArea(DETAILS_ROWS, TEXT_COLUMNS);
     private final JButton organizer = new JButton("Organizer profile");
     private final JButton joinButton = new JButton(JOIN_TEXT);
@@ -73,8 +85,8 @@ public final class CommunityEventsView extends JPanel implements PropertyChangeL
     private final CommunityEventForm createForm = new CommunityEventForm();
     private final JLabel feedbackLabel = new JLabel(BLANK_LABEL);
 
-    private List<EventRow> rows = List.of();
-    private List<CommunityOption> knownCommunities = List.of();
+    private List<EventRow> rows = Collections.emptyList();
+    private List<CommunityOption> knownCommunities = Collections.emptyList();
     private boolean updatingFilter;
 
     private CommunityFeedController feedController;
@@ -103,6 +115,33 @@ public final class CommunityEventsView extends JPanel implements PropertyChangeL
         showSelectedEvent();
     }
 
+    JTable eventTable() {
+        return eventTable;
+    }
+
+    JTextArea eventDetails() {
+        return detailsArea;
+    }
+
+    List<EventRow> displayedRows() {
+        return Collections.unmodifiableList(rows);
+    }
+
+    SessionViewModel session() {
+        return sessionViewModel;
+    }
+
+    void clearDisplayedRows() {
+        listHintLabel.setText(BLANK_LABEL);
+        rows = Collections.emptyList();
+        tableModel.setRowCount(0);
+        showSelectedEvent();
+    }
+
+    void showListHint(String message) {
+        listHintLabel.setText(message);
+    }
+
     public String getViewName() {
         return viewModel.getViewName();
     }
@@ -120,18 +159,8 @@ public final class CommunityEventsView extends JPanel implements PropertyChangeL
         });
     }
 
-    /**
-     * Tracks displayed recommendation rows and deliberate event-detail selections.
-     * @param tracking activity display and dwell bindings
-     */
-    public void enableActivityTracking(ActivityTableTracking tracking) {
-        activityTracking = tracking;
-        tracking.attach(eventTable, eventScroll, detailsArea, sessionViewModel, () -> rows,
-                () -> firePropertyChange("eventOpened", false, true));
-    }
-
-    public void setFeedController(CommunityFeedController feedController) {
-        this.feedController = feedController;
+    public void setFeedController(CommunityFeedController controller) {
+        feedController = controller;
     }
 
     public void setCreateEventController(CreateEventController createEventController) {
@@ -147,7 +176,7 @@ public final class CommunityEventsView extends JPanel implements PropertyChangeL
      * Triggered by {@link MainShellView} when this tab becomes visible, and after publish/join.
      */
     public void refreshData() {
-        final var session = sessionViewModel.getState();
+        final SessionState session = sessionViewModel.getState();
         if (session.isLoggedIn() && feedController != null) {
             feedController.load(session.getUserId(), selectedFilterId());
         }
@@ -170,6 +199,12 @@ public final class CommunityEventsView extends JPanel implements PropertyChangeL
     }
 
     private JPanel buildListPanel() {
+        eventTable.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
+        eventTable.setFillsViewportHeight(true);
+        eventTable.getTableHeader().setReorderingAllowed(false);
+        for (int i = 0; i < COLUMN_WIDTHS.length; i++) {
+            eventTable.getColumnModel().getColumn(i).setPreferredWidth(COLUMN_WIDTHS[i]);
+        }
         eventTable.getSelectionModel().addListSelectionListener(event -> {
             if (!event.getValueIsAdjusting()) {
                 showSelectedEvent();
@@ -191,13 +226,13 @@ public final class CommunityEventsView extends JPanel implements PropertyChangeL
         detailsPanel.add(joinRow, BorderLayout.SOUTH);
 
         final JPanel panel = new JPanel(new BorderLayout(GAP, GAP));
-        panel.add(eventScroll, BorderLayout.CENTER);
+        panel.add(new JScrollPane(eventTable), BorderLayout.CENTER);
         panel.add(detailsPanel, BorderLayout.SOUTH);
         return panel;
     }
 
     private void publishEvent() {
-        final var session = sessionViewModel.getState();
+        final SessionState session = sessionViewModel.getState();
         if (createEventController != null && session.isLoggedIn()) {
             createForm.publish(createEventController, session.getUserId());
             refreshData();
@@ -205,7 +240,7 @@ public final class CommunityEventsView extends JPanel implements PropertyChangeL
     }
 
     private void joinSelectedEvent() {
-        final var session = sessionViewModel.getState();
+        final SessionState session = sessionViewModel.getState();
         final EventRow row = selectedRow();
         if (joinEventController != null && session.isLoggedIn() && row != null) {
             joinEventController.execute(session.getUserId(), row.getEventId());
@@ -225,9 +260,8 @@ public final class CommunityEventsView extends JPanel implements PropertyChangeL
 
     private void handleChange(PropertyChangeEvent evt) {
         if (evt.getSource() == sessionViewModel) {
-            final var session = sessionViewModel.getState();
-            final String owner = viewModel.getState().getRecommendationOwner();
-            if (!session.isLoggedIn() || !owner.isEmpty() && !owner.equals(session.getUserId())) {
+            final SessionState session = (SessionState) evt.getNewValue();
+            if (session != null && !session.isLoggedIn()) {
                 clearForLogout();
             }
         }
@@ -235,18 +269,7 @@ public final class CommunityEventsView extends JPanel implements PropertyChangeL
             renderFeedback((CommunityEventsState) evt.getNewValue());
         }
         else {
-            final var state = (CommunityEventsState) evt.getNewValue();
-            if (!state.getListError().isEmpty()) {
-                clearEventRows();
-                listHintLabel.setText(state.getListError());
-            }
-            else if (state.getRecommendationOwner().isEmpty()
-                    || state.getRecommendationOwner().equals(sessionViewModel.getState().getUserId())) {
-                renderList(state);
-            }
-            else {
-                clearForLogout();
-            }
+            renderList((CommunityEventsState) evt.getNewValue());
         }
     }
 
@@ -263,7 +286,6 @@ public final class CommunityEventsView extends JPanel implements PropertyChangeL
     }
 
     private void renderList(CommunityEventsState state) {
-        clearActivityTracking();
         updateCommunityOptions(state.getCommunities(), state.getSelectedCommunityId());
 
         final EventRow selectedBefore = selectedRow();
@@ -271,25 +293,33 @@ public final class CommunityEventsView extends JPanel implements PropertyChangeL
         if (selectedBefore != null) {
             previouslySelected = selectedBefore.getEventId();
         }
-        rows = state.getEvents();
-        eventTable.showRows(rows, previouslySelected);
-        showListHint(state);
-        if (activityTracking != null) {
-            activityTracking.delivered(state.getRecommendationOwner());
+        rows = new ArrayList<>(state.getEvents());
+        tableModel.setRowCount(0);
+        int reselect = -1;
+        for (int i = 0; i < rows.size(); i++) {
+            final EventRow row = rows.get(i);
+            tableModel.addRow(new Object[] {
+                row.getStartsAtDisplay(),
+                row.getCommunityName(),
+                row.getTitle(),
+                row.getCreatorDisplayName(),
+                row.getJoinedCount() + "/" + row.getCapacity(),
+                statusText(row),
+            });
+            if (row.getEventId().equals(previouslySelected)) {
+                reselect = i;
+            }
         }
-        showSelectedEvent();
-    }
-
-    private void showListHint(CommunityEventsState state) {
-        if (!rows.isEmpty()) {
-            listHintLabel.setText(rows.size() + " event(s)");
+        if (reselect >= 0) {
+            eventTable.setRowSelectionInterval(reselect, reselect);
         }
-        else if (state.getRecommendationOwner().isEmpty()) {
+        if (rows.isEmpty()) {
             listHintLabel.setText("No events in this community yet. Publish one!");
         }
         else {
-            listHintLabel.setText("No joinable activities right now.");
+            listHintLabel.setText(rows.size() + " event(s)");
         }
+        showSelectedEvent();
     }
 
     /**
@@ -301,7 +331,7 @@ public final class CommunityEventsView extends JPanel implements PropertyChangeL
     private void updateCommunityOptions(List<CommunityOption> communities, String selectedId) {
         updatingFilter = true;
         if (!sameCommunities(communities)) {
-            knownCommunities = List.copyOf(communities);
+            knownCommunities = new ArrayList<>(communities);
             createForm.setCommunities(communities);
             filterModel.removeAllElements();
             filterModel.addElement(allCommunitiesOption());
@@ -346,19 +376,11 @@ public final class CommunityEventsView extends JPanel implements PropertyChangeL
             detailsArea.setText(row.getTitle() + "  -  " + row.getCommunityName() + "\n"
                     + row.getStartsAtDisplay() + " (Toronto time), organized by " + row.getCreatorDisplayName()
                     + "\n" + row.getJoinedCount() + " of " + row.getCapacity() + " spots taken\n\n"
-                    + description + explanation(row));
+                    + description);
             detailsArea.setCaretPosition(0);
             joinButton.setText(joinButtonText(row));
             joinButton.setEnabled(canJoin(row));
         }
-    }
-
-    private static String explanation(EventRow row) {
-        String text = "";
-        if (!row.getExplanation().isEmpty()) {
-            text = "\n\nWhy this event? " + row.getExplanation();
-        }
-        return text;
     }
 
     private static boolean canJoin(EventRow row) {
@@ -382,6 +404,23 @@ public final class CommunityEventsView extends JPanel implements PropertyChangeL
         return text;
     }
 
+    private static String statusText(EventRow row) {
+        final String text;
+        if (row.isJoinedByCurrentUser()) {
+            text = "Joined";
+        }
+        else if (!row.isOpenForJoin()) {
+            text = "Started";
+        }
+        else if (row.isFull()) {
+            text = "Full";
+        }
+        else {
+            text = "Open";
+        }
+        return text;
+    }
+
     private EventRow selectedRow() {
         final int index = eventTable.getSelectedRow();
         EventRow row = null;
@@ -391,7 +430,7 @@ public final class CommunityEventsView extends JPanel implements PropertyChangeL
         return row;
     }
 
-    private String selectedFilterId() {
+    String selectedFilterId() {
         final CommunityOption selected = (CommunityOption) filterCombo.getSelectedItem();
         String communityId = ALL_COMMUNITIES_ID;
         if (selected != null) {
@@ -415,27 +454,16 @@ public final class CommunityEventsView extends JPanel implements PropertyChangeL
         }
     }
 
-    private void clearActivityTracking() {
-        if (activityTracking != null) {
-            activityTracking.clear();
-        }
-    }
-
-    private void clearEventRows() {
-        clearActivityTracking();
-        rows = List.of();
-        eventTable.showRows(rows, null);
-        showSelectedEvent();
-    }
-
     private void clearForLogout() {
-        clearEventRows();
+        rows = Collections.emptyList();
+        tableModel.setRowCount(0);
         updatingFilter = true;
         filterCombo.setSelectedIndex(0);
         updatingFilter = false;
         listHintLabel.setText(BLANK_LABEL);
         showFeedback("", false);
         createForm.reset();
+        showSelectedEvent();
     }
 
     private static CommunityOption allCommunitiesOption() {

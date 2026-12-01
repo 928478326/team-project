@@ -24,12 +24,7 @@ Only recommendation rows shown in the foreground viewport generate impressions. 
 classDiagram
     direction LR
     CommunityEventsView --> CommunityFeedController
-    CommunityFeedController --> BrowseEventsController : browse
     CommunityFeedController --> RecommendEventsController : recommended
-    BrowseEventsController --> BrowseEventsInputBoundary
-    BrowseEventsInputBoundary <|.. BrowseEventsInteractor
-    BrowseEventsInteractor --> BrowseEventsOutputBoundary
-    BrowseEventsOutputBoundary <|.. BrowseEventsPresenter
     RecommendEventsController --> RecommendEventsInputBoundary
     RecommendEventsInputBoundary <|.. RecommendEventsInteractor
     RecommendEventsInteractor --> Event : check start and seats
@@ -47,11 +42,12 @@ classDiagram
     RecommendEventsInteractor --> RecommendEventsOutputBoundary
     RecommendEventsOutputBoundary <|.. RecommendEventsPresenter
     RecommendEventsPresenter --> CommunityEventsViewModel
-    BrowseEventsPresenter --> CommunityEventsViewModel
     CommunityEventsView ..> CommunityEventsViewModel : observes
 ```
 
-**Single responsibility.** The feed controller selects one action. Browse Events validates the community and orders events by start time and ID. Recommend Events owns eligibility. Its ranking policy reads the student's preferences once and combines verified match facts with shared scores. The recommendation presenter formats the reasons.
+**Team responsibilities.** James owns community and event browsing, publishing and joining. Gracie connects the shared ranking algorithm to the existing Recommended for you entry point. The activity use case supplies eligible events, and the existing Community table displays the results.
+
+**Single responsibility.** The ranking policy reads the student's preferences once and scores the eligible events. The recommendation presenter adds a reason to each personalized row. A Swing observer records visible recommendations and clears personal details when the account changes.
 
 **Dependency inversion.** The use case declares its event, preference and scoring ports. The composition root selects the persistence adapter and the adapter to the shared ranking algorithm. A failed recommendation request leaves ordinary browsing available.
 

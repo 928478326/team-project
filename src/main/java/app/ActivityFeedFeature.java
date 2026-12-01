@@ -31,8 +31,9 @@ final class ActivityFeedFeature {
         final var browseInteractor = new BrowseEventsInteractor(
                 dataAccessBundle.browseEventsDataAccess(), browsePresenter, clock);
         final var history = new RecommendationHistoryFeature(dataAccessBundle, clock);
-        view.enableActivityTracking(new ActivityTableTracking(new ActiveDwellController(history.views()),
-                new VisibleImpressionController(history.impressions(), Surface.EVENT)));
+        final var tracking = new ActivityTableTracking(new ActiveDwellController(history.views()),
+                new VisibleImpressionController(history.impressions(), Surface.EVENT));
+        tracking.install(view, model);
         final var preferences = new ActivityPreferencesStore(dataAccessBundle.socialTransactions());
         final var ranking = new PreferenceEventRanking(preferences, new ActivityRankingAdapter(history::ranker));
         final var recommendations = new RecommendEventsInteractor(dataAccessBundle.recommendEventsDataAccess(), ranking,

@@ -54,14 +54,14 @@ class RecommendEventsInteractorTest {
         assertEquals("Unknown organizer", state.getEvents().get(0).getCreatorDisplayName());
         controller.execute("");
         assertTrue(state.getEvents().isEmpty());
-        assertTrue(state.getListError().contains("Sign in"));
+        assertTrue(state.getErrorMessage().contains("Sign in"));
         controller.execute(VIEWER);
-        assertEquals("", state.getListError());
+        assertEquals("", state.getErrorMessage());
         controller((actor, time, candidates) -> {
             throw new IllegalStateException("Offline");
         }).execute(VIEWER);
         assertTrue(state.getEvents().isEmpty());
-        assertTrue(state.getListError().contains("try again"));
+        assertTrue(state.getErrorMessage().contains("try again"));
     }
 
     private void add(String id, String community, Instant start) {
