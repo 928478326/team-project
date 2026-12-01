@@ -1,6 +1,7 @@
 package app;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -20,7 +21,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 
 import data_access.social.CardStore;
-import data_access.social.DiscoveryStore;
+import data_access.social.IntroductionStore;
 import entity.CommonUserFactory;
 import entity.CourseEnrollment;
 import entity.Event;
@@ -51,7 +52,7 @@ class MeetupRankingTest {
         add(first, VIEWER, "gaming", TIME, photo);
         first.signupDataAccess().saveUser(new CommonUserFactory().create(PRIOR, PRIOR, "hash"));
         addCandidates(first, "1", TIME, photo);
-        assertEquals(List.of("games1", "available1"), deck(first, START).enter(VIEWER));
+        assertEquals(List.of("games1", "schedule1"), deck(first, START).enter(VIEWER));
         meetup(first, PRIOR);
         answer(first, PRIOR, VIEWER, "UNSURE", focus);
         if (saveMySurvey) {
@@ -60,7 +61,7 @@ class MeetupRankingTest {
         final var reopened = new SqliteDataAccessBundle(file);
         if ("MAJOR_OR_COURSES".equals(focus)) {
             addCandidates(reopened, "2", "", photo);
-            for (String id : List.of(VIEWER, "available2")) {
+            for (String id : List.of(VIEWER, "schedule2")) {
                 reopened.editScheduleDataAccess().saveEnrollment(new CourseEnrollment(id, "CSC207H1F", "LEC0101", ""));
             }
         }
@@ -70,11 +71,23 @@ class MeetupRankingTest {
         assertTrue(deck(reopened, START.plusSeconds(60)).enter(VIEWER).isEmpty());
         final var next = deck(reopened, START.plus(DiscoveryInteractor.INTERVAL)).enter(VIEWER);
         if (saveMySurvey) {
-            assertEquals(List.of("available2", "games2"), next);
+            assertEquals(List.of("schedule2", "games2"), next);
         }
         else {
-            assertEquals(List.of("games2", "available2"), next);
+            assertEquals(List.of("games2", "schedule2"), next);
         }
+    }
+
+    @Test
+    void aFuturePositiveAnswerCannotChangeThePreviousDeck(@TempDir Path folder) throws IOException {
+        final var data = new SqliteDataAccessBundle(folder.resolve("future.db").toString());
+        final String photo = samplePhoto();
+        for (String id : List.of(VIEWER, PRIOR, "alpha")) {
+            add(data, id, "gaming", TIME, photo);
+        }
+        meetup(data, PRIOR);
+        answer(data, VIEWER, PRIOR, "YES", "NO_PREFERENCE");
+        assertEquals(List.of("alpha", PRIOR), deck(data, START).enter(VIEWER));
     }
 
     @Test
@@ -87,7 +100,35 @@ class MeetupRankingTest {
         assertEquals(List.of(PRIOR), discovery.enter(VIEWER));
         meetup(data, PRIOR);
         answer(data, PRIOR, VIEWER, "NO", "INTERESTS");
+        final var cards = new CardStore(data.socialTransactions());
+        assertThrows(IllegalArgumentException.class, () -> cards.introduction(VIEWER, PRIOR));
         assertThrows(IllegalArgumentException.class, () -> discovery.decide(VIEWER, PRIOR, true));
+    }
+
+    @Test
+    void declinedPairsNeverReachTheRankerOrTheAlternateCourseList(@TempDir Path folder) throws IOException {
+        final var data = new SqliteDataAccessBundle(folder.resolve("consent.db").toString());
+        final String photo = samplePhoto();
+        add(data, VIEWER, "gaming", TIME, photo);
+        add(data, PRIOR, "gaming", TIME, photo);
+        add(data, "eligible", "sports", "", photo);
+        meetup(data, PRIOR);
+        answer(data, VIEWER, PRIOR, "NO", "INTERESTS");
+        final var checked = new IntroductionStore(data.socialTransactions(), (actor, now, history, candidates) -> {
+            assertEquals(Set.of("eligible"), candidates.keySet());
+            return List.copyOf(candidates.keySet());
+        });
+        final var deck = new DiscoveryInteractor(checked, Clock.fixed(START.plusSeconds(60), ZoneOffset.UTC));
+        assertEquals(List.of("eligible"), deck.enter(VIEWER));
+        final var profiles = new CardStore(data.socialTransactions());
+        assertFalse(profiles.acceptsMatches(PRIOR, VIEWER));
+        assertFalse(profiles.acceptsMatches(VIEWER, PRIOR));
+        final var original = profiles.read(VIEWER);
+        profiles.write(VIEWER, new ProfileForm(original.getGoals(), original.getInterests(), original.getFormats(),
+                ProfileForm.PUBLIC, "", List.of(photo), original.getAvailability()));
+        assertThrows(IllegalArgumentException.class, () -> profiles.introduction(VIEWER, "eligible"));
+        assertThrows(IllegalArgumentException.class, () -> deck.decide(VIEWER, "eligible", true));
+        assertTrue(deck.enter(VIEWER).isEmpty());
     }
 
     private static String samplePhoto() throws IOException {
@@ -104,7 +145,7 @@ class MeetupRankingTest {
     }
 
     private static void addCandidates(SqliteDataAccessBundle data, String suffix, String time, String photo) {
-        add(data, "available" + suffix, "sports", time, photo);
+        add(data, "schedule" + suffix, "sports", time, photo);
         add(data, "games" + suffix, "gaming", "", photo);
     }
 
@@ -125,6 +166,7 @@ class MeetupRankingTest {
     }
 
     private static DiscoveryInteractor deck(SqliteDataAccessBundle data, Instant now) {
-        return new DiscoveryInteractor(new DiscoveryStore(data.socialTransactions()), Clock.fixed(now, ZoneOffset.UTC));
+        final Clock clock = Clock.fixed(now, ZoneOffset.UTC);
+        return new DiscoveryInteractor(BuddyDiscoveryFeature.store(data), clock);
     }
 }

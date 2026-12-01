@@ -1,0 +1,131 @@
+package data_access.social;
+
+import java.time.Instant;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.stream.Collectors;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+import entity.DiscoveryPreferences;
+import entity.DiscoverySignals;
+import entity.MeetupFeedback.Focus;
+import entity.MeetupRanking;
+import use_case.discover_people.DiscoveryDataAccessInterface;
+import use_case.recommendation_history.BehaviorHistoryGateway;
+import use_case.recommendation_history.CandidateInput;
+
+/** Atomically reserves previously unseen people and learns from the exact categories shown. */
+public final class IntroductionStore implements DiscoveryDataAccessInterface {
+    private static final String ROSTER = "roster";
+    private static final String SEEN = "shown";
+    private static final String ROUND = "round";
+    private static final String START = "start";
+    private static final String LIKES = "likes";
+    private final SocialTransactions transactions;
+    private final BuddyRanking ranker;
+
+    public IntroductionStore(SocialTransactions transactions, BuddyRanking ranker) {
+        this.ranker = ranker;
+        this.transactions = transactions;
+    }
+
+    @Override
+    public List<String> claim(String actor, Instant now, Instant cutoff, int limit) {
+        return transactions.transact(true, rows -> reserve(rows, actor, now, cutoff, limit));
+    }
+
+    private List<String> reserve(SocialRows rows, String actor, Instant now, Instant cutoff, int limit) {
+        final String previous = rows.entry(ROUND, actor, START);
+        List<String> batch = List.of();
+        if (CardStore.matching(rows, actor) && (previous == null || !Instant.parse(previous).isAfter(cutoff))) {
+            final var signals = rows.meetupSignals(actor);
+            final var history = new MeetupRanking(actor, signals, now);
+            final Focus focus = MeetupRanking.latestFocus(actor, signals, now);
+            final var own = CardStore.signals(rows, actor);
+            final var model = new DiscoveryPreferences(CardStore.weights(rows, actor));
+            final Map<String, DiscoverySignals> available = candidates(rows, actor, history);
+            final Map<String, CandidateInput> inputs = new HashMap<>();
+            available.forEach((peer, other) -> {
+                final var factors = own.match(other, model, focus, history.positiveExperience(peer));
+                inputs.put(peer, new CandidateInput(other.getInterests(), factors));
+            });
+            batch = ranker.order(actor, now, rows::activityHistory, inputs).stream()
+                    .limit(limit).collect(Collectors.toUnmodifiableList());
+            rows.put(ROUND, actor, START, now.toString());
+            for (String peer : batch) {
+                final JSONObject snapshot = new JSONObject().put(START, now.toString())
+                        .put("categories", new JSONArray(available.get(peer).getCategories()));
+                rows.put(SEEN, actor, peer, snapshot.toString());
+            }
+        }
+        return batch;
+    }
+
+    private static Map<String, DiscoverySignals> candidates(SocialRows rows, String actor, MeetupRanking history) {
+        final Map<String, DiscoverySignals> result = new HashMap<>();
+        final Set<String> shown = rows.entries(SEEN, actor).keySet();
+        rows.entries(ROSTER, "").forEach((peer, eligible) -> {
+            if (Boolean.parseBoolean(eligible) && !actor.equals(peer) && !shown.contains(peer)
+                    && permitsPair(rows, actor, peer, history)) {
+                result.put(peer, CardStore.signals(rows, peer));
+            }
+        });
+        return result;
+    }
+
+    static boolean permitsPair(SocialRows rows, String actor, String peer, MeetupRanking history) {
+        return CardStore.matching(rows, actor) && CardStore.matching(rows, peer) && history.allowsIntroduction(peer)
+                && !"false".equals(rows.entry(LIKES, peer, actor))
+                && !"false".equals(rows.entry(LIKES, actor, peer));
+    }
+
+    static JSONObject activeCard(SocialRows rows, String actor, String peer, Instant now) {
+        final String saved = rows.entry(SEEN, actor, peer);
+        if (saved == null || !Boolean.parseBoolean(rows.entry(ROSTER, "", peer))
+                || !permitsPair(rows, actor, peer, new MeetupRanking(actor, rows.meetupSignals(actor), now))
+                || rows.entry(LIKES, actor, peer) != null) {
+            throw new IllegalArgumentException("This introduction is no longer available.");
+        }
+        final JSONObject reservation = new JSONObject(saved);
+        if (!reservation.getString(START).equals(rows.entry(ROUND, actor, START))) {
+            throw new IllegalArgumentException("This introduction has closed.");
+        }
+        return reservation;
+    }
+
+    @Override
+    public void choose(String actor, String peer, boolean like, Instant now) {
+        transactions.transact(true, rows -> choose(rows, actor, peer, like, now));
+    }
+
+    private static Void choose(SocialRows rows, String actor, String peer, boolean like, Instant now) {
+        final JSONObject card = activeCard(rows, actor, peer, now);
+        final Set<String> categories = Set.copyOf(CardStore.list(card.getJSONArray("categories")));
+        final DiscoveryPreferences model = new DiscoveryPreferences(CardStore.weights(rows, actor));
+        model.learn(categories, like).forEach((tag, score) -> rows.put("weights", actor, tag, score.toString()));
+        rows.put(LIKES, actor, peer, Boolean.toString(like));
+        if (like && Boolean.parseBoolean(rows.entries(LIKES, peer).get(actor))) {
+            rows.put("matches", actor, peer, now.toString());
+            rows.put("matches", peer, actor, now.toString());
+        }
+        return null;
+    }
+
+    /** Orders candidates within the same transaction and clock instant as their consent snapshot. */
+    @FunctionalInterface
+    public interface BuddyRanking {
+        /**
+         * Ranks the eligible pool with the viewer's private history.
+         * @param actor signed-in student
+         * @param now reservation and scoring instant
+         * @param history transaction-local activity query
+         * @param pool eligible candidates and their verified factors
+         * @return candidate IDs in shared score order
+         */
+        List<String> order(String actor, Instant now, BehaviorHistoryGateway history, Map<String, CandidateInput> pool);
+    }
+}

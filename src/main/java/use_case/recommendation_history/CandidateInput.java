@@ -11,8 +11,12 @@ public final class CandidateInput {
 
     public CandidateInput(Set<String> topics, double interests, double courses, double availability, double style,
             boolean matchesPriority) {
+        this(topics, new MatchFactors(interests, courses, availability, style, matchesPriority));
+    }
+
+    public CandidateInput(Set<String> topics, MatchFactors factors) {
         this.topics = Set.copyOf(topics);
-        factors = new MatchFactors(interests, courses, availability, style, matchesPriority);
+        this.factors = factors;
     }
 
     Set<String> getTopics() {

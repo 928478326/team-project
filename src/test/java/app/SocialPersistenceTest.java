@@ -45,7 +45,7 @@ class SocialPersistenceTest {
         final String file = folder.resolve("campus.db").toString();
         final var first = new SqliteDataAccessBundle(file);
         final var profiles = new ProfileInteractor(new CardStore(first.socialTransactions()));
-        final var discovery = new DiscoveryStore(first.socialTransactions());
+        final var discovery = BuddyDiscoveryFeature.store(first);
         final var rounds = new DiscoveryInteractor(discovery, CLOCK);
         final String photo = samplePhoto();
         for (String id : List.of(OWNER, PEER, "nopicture", "hidden", "public")) {
@@ -55,11 +55,12 @@ class SocialPersistenceTest {
         profiles.save("nopicture", form(ProfileForm.MATCH, List.of()));
         profiles.save("hidden", form(ProfileForm.PRIVATE, List.of(photo)));
         profiles.save("public", form(ProfileForm.PUBLIC, List.of(photo)));
-        verifyVisibility(profiles, photo);
         assertEquals(List.of(PEER), rounds.enter(OWNER));
-        final int before = discovery.eventScorer(OWNER).applyAsInt(INTEREST, NOW);
+        verifyVisibility(profiles, photo);
+        final var events = new DiscoveryStore(first.socialTransactions());
+        final int before = events.eventScorer(OWNER).applyAsInt(INTEREST, NOW);
         rounds.decide(OWNER, PEER, true);
-        assertTrue(discovery.eventScorer(OWNER).applyAsInt(INTEREST, NOW) > before);
+        assertTrue(events.eventScorer(OWNER).applyAsInt(INTEREST, NOW) > before);
         assertThrows(IllegalArgumentException.class, () -> rounds.decide(OWNER, PEER, false));
 
         final var inbox = new MessageInteractor(new MessageStore(first.socialTransactions()), CLOCK);
@@ -74,9 +75,9 @@ class SocialPersistenceTest {
 
     private static void verifyVisibility(ProfileInteractor profiles, String photo) {
         assertEquals("About me", profiles.open(OWNER, "public").getBio());
-        assertEquals(PEER, profiles.introduction(PEER).getId());
-        assertThrows(IllegalArgumentException.class, () -> profiles.introduction("public"));
-        assertThrows(IllegalArgumentException.class, () -> profiles.introduction("nopicture"));
+        assertEquals(PEER, profiles.introduction(OWNER, PEER).getId());
+        assertThrows(IllegalArgumentException.class, () -> profiles.introduction(OWNER, "public"));
+        assertThrows(IllegalArgumentException.class, () -> profiles.introduction(OWNER, "nopicture"));
         assertThrows(IllegalArgumentException.class, () -> profiles.open(OWNER, "hidden"));
         assertEquals(List.of(photo), profiles.open("hidden", "hidden").getPhotos());
     }
@@ -90,7 +91,7 @@ class SocialPersistenceTest {
         assertThrows(IllegalArgumentException.class, () -> newInbox.thread("hidden", PEER));
         final var newProfiles = new ProfileInteractor(new CardStore(reopened.socialTransactions()));
         assertEquals(List.of(photo), newProfiles.edit(PEER).getPhotos());
-        assertTrue(new DiscoveryInteractor(new DiscoveryStore(reopened.socialTransactions()), CLOCK).enter(OWNER)
+        assertTrue(new DiscoveryInteractor(BuddyDiscoveryFeature.store(reopened), CLOCK).enter(OWNER)
                 .isEmpty());
         newProfiles.save(PEER, form(ProfileForm.PRIVATE, List.of(photo)));
         assertThrows(IllegalArgumentException.class, () -> newInbox.send(OWNER, PEER, "later"));
@@ -106,8 +107,8 @@ class SocialPersistenceTest {
             profiles.save(id, form(ProfileForm.MATCH, List.of(samplePhoto())));
         }
         final var second = new SqliteDataAccessBundle(file);
-        final var store = new DiscoveryStore(first.socialTransactions());
-        final var other = new DiscoveryStore(second.socialTransactions());
+        final var store = BuddyDiscoveryFeature.store(first);
+        final var other = BuddyDiscoveryFeature.store(second);
         final var pool = Executors.newFixedThreadPool(2);
         final List<String> seen = new ArrayList<>();
         try {
@@ -123,9 +124,9 @@ class SocialPersistenceTest {
         assertEquals(3, new HashSet<>(seen).size());
         assertEquals(3, seen.size());
         final String peer = seen.get(0);
-        final int prior = store.eventScorer(OWNER).applyAsInt(INTEREST, NOW);
+        final int prior = new DiscoveryStore(first.socialTransactions()).eventScorer(OWNER).applyAsInt(INTEREST, NOW);
         new DiscoveryInteractor(store, CLOCK).decide(OWNER, peer, false);
-        assertTrue(store.eventScorer(OWNER).applyAsInt(INTEREST, NOW) < prior);
+        assertTrue(new DiscoveryStore(first.socialTransactions()).eventScorer(OWNER).applyAsInt(INTEREST, NOW) < prior);
         final Instant boundary = NOW.plus(DiscoveryInteractor.INTERVAL);
         assertTrue(new DiscoveryInteractor(store, Clock.fixed(boundary.minusMillis(1), ZoneOffset.UTC))
                 .enter(OWNER).isEmpty());

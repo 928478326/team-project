@@ -24,8 +24,12 @@ final class PublicCardDialog {
     }
 
     static void show(Component parent, SocialController controller, String id) {
+        show(parent, controller, id, false);
+    }
+
+    static void show(Component parent, SocialController controller, String id, boolean introduction) {
         try {
-            final var card = controller.card(id);
+            final var card = controller.card(id, introduction);
             final JPanel body = new JPanel();
             body.setLayout(new BoxLayout(body, BoxLayout.Y_AXIS));
             final JTextArea about = new JTextArea(card.getBio() + "\n\n"

@@ -26,8 +26,9 @@ public interface ProfileInputBoundary {
 
     /**
      * Reloads a reserved card for display in the introduction deck.
+     * @param viewer signed-in student ID
      * @param target offered student ID
      * @return public details of the still-eligible student
      */
-    ProfileCard introduction(String target);
+    ProfileCard introduction(String viewer, String target);
 }

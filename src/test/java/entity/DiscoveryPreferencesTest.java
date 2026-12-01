@@ -13,13 +13,13 @@ class DiscoveryPreferencesTest {
     @Test
     void aSwipeChangesFuturePeopleAndEventsEvenAfterModelReload() {
         final Set<String> boardGames = Set.of("gaming", "Small group");
-        final var owner = new DiscoverySignals(Set.of(), "", "");
+        final var owner = new DiscoverySignals(Set.of("gaming", "sports"), "", "");
         final var gameBuddy = new DiscoverySignals(boardGames, "", "");
         final var sportBuddy = new DiscoverySignals(Set.of("sports"), "", "");
         final var cold = new DiscoveryPreferences(Map.of());
-        assertEquals(gameBuddy.relevance(owner, cold), sportBuddy.relevance(owner, cold));
+        assertEquals(owner.interestCoverage(gameBuddy, cold), owner.interestCoverage(sportBuddy, cold));
         final var restored = new DiscoveryPreferences(cold.learn(boardGames, true));
-        assertTrue(owner.relevance(gameBuddy, restored) > owner.relevance(sportBuddy, restored));
+        assertTrue(owner.interestCoverage(gameBuddy, restored) > owner.interestCoverage(sportBuddy, restored));
         assertTrue(restored.score(Set.of(), Set.of("gaming")) > restored.score(Set.of(), Set.of("sports")));
         final var updated = new DiscoveryPreferences(restored.learn(Set.of("sports"), false));
         assertTrue(updated.score(Set.of(), Set.of("sports")) < 0);

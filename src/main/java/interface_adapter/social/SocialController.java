@@ -51,10 +51,18 @@ public final class SocialController {
     /**
      * Opens the selected student's public card.
      * @param peer other student ID
-     * @return public card
+     * @param reserved whether the request comes from the active introduction dialog
+     * @return permitted public card
      */
-    public ProfileCard card(String peer) {
-        return profiles.open(actor(), peer);
+    public ProfileCard card(String peer, boolean reserved) {
+        final ProfileCard card;
+        if (reserved) {
+            card = introduction(peer);
+        }
+        else {
+            card = profiles.open(actor(), peer);
+        }
+        return card;
     }
 
     /**
@@ -116,8 +124,7 @@ public final class SocialController {
      * @return current introduction
      */
     public ProfileCard introduction(String peer) {
-        actor();
-        return profiles.introduction(peer);
+        return profiles.introduction(actor(), peer);
     }
 
     private String actor() {
