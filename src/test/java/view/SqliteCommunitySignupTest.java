@@ -44,7 +44,7 @@ class SqliteCommunitySignupTest {
                 register(frame);
                 return choices;
             });
-            awaitControl(() -> filter.getItemCount() == Community.defaultCommunities().size() + 1);
+            awaitControl(() -> filter.getItemCount() == Community.defaultCommunities().size() + 2);
             assertTrue(data.loginDataAccess().findByUsername("maple").isPresent());
         }
         finally {

@@ -1,5 +1,6 @@
 package app;
 
+import data_access.social.SocialTransactions;
 import entity.PasswordHasher;
 import use_case.browse_events.BrowseEventsDataAccessInterface;
 import use_case.create_event.CreateEventDataAccessInterface;
@@ -34,6 +35,12 @@ public interface DataAccessBundle {
      * @return the password hashing service used by signup and login
      */
     PasswordHasher passwordHasher();
+
+    /**
+     * Supplies storage shared by social features.
+     * @return the social transaction provider
+     */
+    SocialTransactions socialTransactions();
 
     /**
      * Supports registering a new account.

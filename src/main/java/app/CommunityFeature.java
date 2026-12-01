@@ -3,6 +3,7 @@ package app;
 import java.time.Clock;
 import java.time.ZoneId;
 
+import data_access.social.DiscoveryStore;
 import interface_adapter.SessionViewModel;
 import interface_adapter.community.BrowseEventsController;
 import interface_adapter.community.BrowseEventsPresenter;
@@ -11,6 +12,7 @@ import interface_adapter.community.CreateEventController;
 import interface_adapter.community.CreateEventPresenter;
 import interface_adapter.community.JoinEventController;
 import interface_adapter.community.JoinEventPresenter;
+import interface_adapter.social.SocialController;
 import use_case.browse_events.BrowseEventsInteractor;
 import use_case.create_event.CreateEventInteractor;
 import use_case.join_event.JoinEventInteractor;
@@ -32,10 +34,15 @@ final class CommunityFeature {
                 communityEventsView::refreshData);
     }
 
+    void enablePublicCards(SocialController social) {
+        communityEventsView.enablePublicCards(social);
+    }
+
     void wire(DataAccessBundle dataAccessBundle, Clock clock, ZoneId zoneId) {
         final var browsePresenter = new BrowseEventsPresenter(communityEventsViewModel, zoneId);
         final var browseInteractor = new BrowseEventsInteractor(
-                dataAccessBundle.browseEventsDataAccess(), browsePresenter, clock);
+                dataAccessBundle.browseEventsDataAccess(), browsePresenter, clock,
+                new DiscoveryStore(dataAccessBundle.socialTransactions())::eventScorer);
         communityEventsView.setBrowseEventsController(new BrowseEventsController(browseInteractor));
         final var createPresenter = new CreateEventPresenter(communityEventsViewModel);
         final var createInteractor = new CreateEventInteractor(

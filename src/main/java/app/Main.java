@@ -10,8 +10,8 @@ import javax.swing.SwingUtilities;
  *
  * <p>Supported optional CLI flags for independent parallel development:
  * <ul>
- *   <li>{@code --sqlite} — persist accounts between launches. The default remains the seeded
- *       in-memory store for feature development.</li>
+ *   <li>Normal launch and {@code --sqlite} use the persistent campus database.</li>
+ *   <li>{@code --demo} starts a temporary seeded campus.</li>
  *   <li>{@code --dev-user=<username>} — in memory only, sign in immediately as a seeded demo user
  *       (e.g., {@code --dev-user=henry}, {@code james}, {@code herry}, {@code gracie}) so Tracks
  *       B/C/D can preview their Swing tabs before Login/Signup is implemented</li>
@@ -30,11 +30,15 @@ public final class Main {
      * @param args optional runtime flags ({@code --sqlite}, {@code --dev-user=...})
      */
     public static void main(String[] args) {
-        boolean useSqlite = false;
+        boolean explicitSqlite = false;
+        boolean demo = false;
         String devUser = null;
         for (String arg : args) {
             if ("--sqlite".equals(arg)) {
-                useSqlite = true;
+                explicitSqlite = true;
+            }
+            else if ("--demo".equals(arg)) {
+                demo = true;
             }
             else if (arg.startsWith("--dev-user=")) {
                 devUser = arg.substring("--dev-user=".length());
@@ -43,7 +47,7 @@ public final class Main {
 
         final DataAccessBundle bundle;
         final String preAuthUser;
-        if (useSqlite) {
+        if (explicitSqlite || !demo && devUser == null) {
             bundle = new SqliteDataAccessBundle(DEFAULT_SQLITE_PATH);
             preAuthUser = null;
         }

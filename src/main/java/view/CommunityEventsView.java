@@ -33,6 +33,7 @@ import interface_adapter.community.CommunityEventsState.EventRow;
 import interface_adapter.community.CommunityEventsViewModel;
 import interface_adapter.community.CreateEventController;
 import interface_adapter.community.JoinEventController;
+import interface_adapter.social.SocialController;
 
 /**
  * Community Events Swing tab: browse events by community, publish new event invitations
@@ -78,6 +79,7 @@ public final class CommunityEventsView extends JPanel implements PropertyChangeL
     };
     private final JTable eventTable = new JTable(tableModel);
     private final JTextArea detailsArea = new JTextArea(DETAILS_ROWS, TEXT_COLUMNS);
+    private final JButton organizer = new JButton("Organizer profile");
     private final JButton joinButton = new JButton(JOIN_TEXT);
 
     private final CommunityEventForm createForm = new CommunityEventForm();
@@ -108,12 +110,26 @@ public final class CommunityEventsView extends JPanel implements PropertyChangeL
         add(feedbackLabel, BorderLayout.SOUTH);
 
         filterModel.addElement(allCommunitiesOption());
+        filterModel.addElement(new CommunityOption("recommended", "Recommended for you"));
         createForm.reset();
         showSelectedEvent();
     }
 
     public String getViewName() {
         return viewModel.getViewName();
+    }
+
+    /**
+     * Enables opening the selected organizer's public card.
+     * @param social authenticated social controller
+     */
+    public void enablePublicCards(SocialController social) {
+        organizer.addActionListener(event -> {
+            final EventRow row = selectedRow();
+            if (row != null) {
+                PublicCardDialog.show(this, social, row.getCreatorId());
+            }
+        });
     }
 
     public void setBrowseEventsController(BrowseEventsController browseEventsController) {
@@ -178,6 +194,7 @@ public final class CommunityEventsView extends JPanel implements PropertyChangeL
         detailsPanel.setBorder(BorderFactory.createTitledBorder("Selected event"));
         detailsPanel.add(new JScrollPane(detailsArea), BorderLayout.CENTER);
         final JPanel joinRow = new JPanel(new FlowLayout(FlowLayout.RIGHT, 0, 0));
+        joinRow.add(organizer);
         joinRow.add(joinButton);
         detailsPanel.add(joinRow, BorderLayout.SOUTH);
 
@@ -291,6 +308,7 @@ public final class CommunityEventsView extends JPanel implements PropertyChangeL
             createForm.setCommunities(communities);
             filterModel.removeAllElements();
             filterModel.addElement(allCommunitiesOption());
+            filterModel.addElement(new CommunityOption("recommended", "Recommended for you"));
             for (CommunityOption option : communities) {
                 filterModel.addElement(option);
             }

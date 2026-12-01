@@ -107,6 +107,7 @@ public final class CommunityEventsState {
         private final String eventId;
         private final String communityId;
         private final String communityName;
+        private final String creatorId;
         private final String creatorDisplayName;
         private final String title;
         private final String description;
@@ -120,6 +121,7 @@ public final class CommunityEventsState {
             this.eventId = item.getEventId();
             this.communityId = item.getCommunityId();
             this.communityName = item.getCommunityName();
+            this.creatorId = item.getCreatorId();
             this.creatorDisplayName = item.getCreatorDisplayName();
             this.title = item.getTitle();
             this.description = item.getDescription();
@@ -140,6 +142,10 @@ public final class CommunityEventsState {
 
         public String getCommunityName() {
             return communityName;
+        }
+
+        public String getCreatorId() {
+            return creatorId;
         }
 
         public String getCreatorDisplayName() {

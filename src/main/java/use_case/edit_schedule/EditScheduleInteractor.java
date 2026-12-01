@@ -40,14 +40,10 @@ public final class EditScheduleInteractor
     }
 
     private void updateSchedule(EditScheduleInputData inputData, String userId) {
-        final String statusMessage;
+        String statusMessage = "Schedule loaded.";
 
         try {
             switch (inputData.getAction()) {
-                case LOAD:
-                    statusMessage = "Schedule loaded.";
-                    break;
-
                 case ADD:
                     final CourseEnrollment enrollment = new CourseEnrollment(
                         userId,
@@ -68,8 +64,9 @@ public final class EditScheduleInteractor
                     statusMessage = "Course removed successfully.";
                     break;
 
+                case LOAD:
                 default:
-                    throw new IllegalArgumentException("Unsupported action.");
+                    break;
             }
 
             final List<CourseEnrollment> enrollments =
