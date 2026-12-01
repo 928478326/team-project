@@ -3,8 +3,8 @@ package data_access.social;
 import java.time.Instant;
 
 import entity.MeetupRanking;
-import use_case.browse_events.ActivityPreferences;
-import use_case.browse_events.ActivityPreferencesGateway;
+import use_case.browse_events.recommended.ActivityPreferences;
+import use_case.browse_events.recommended.ActivityPreferencesGateway;
 
 /** Reads the event-relevant profile fields without loading photos or free-text feedback. */
 public final class ActivityPreferencesStore implements ActivityPreferencesGateway {

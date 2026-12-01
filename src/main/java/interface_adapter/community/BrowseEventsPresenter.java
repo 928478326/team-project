@@ -5,10 +5,9 @@ import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Objects;
-import java.util.Set;
 
-import use_case.browse_events.ActivityPreferences.Match;
 import use_case.browse_events.BrowseEventsOutputBoundary;
 import use_case.browse_events.BrowseEventsOutputData;
 
@@ -38,19 +37,16 @@ public final class BrowseEventsPresenter implements BrowseEventsOutputBoundary {
 
     @Override
     public void prepareSuccessView(BrowseEventsOutputData outputData) {
-        presentList(outputData, outputData.getEvents(), Set.of());
+        presentList(outputData, "", Map.of());
     }
 
-    void presentList(BrowseEventsOutputData outputData, List<BrowseEventsOutputData.EventItem> events,
-            Set<String> historyMatches) {
+    void presentList(BrowseEventsOutputData outputData, String owner, Map<String, String> explanations) {
         final List<CommunityEventsState.EventRow> rows = new ArrayList<>();
-        for (BrowseEventsOutputData.EventItem item : events) {
+        for (BrowseEventsOutputData.EventItem item : outputData.getEvents()) {
             final String formattedTime =
                     item.getStartsAt().atZone(displayZone).format(DISPLAY_FORMATTER);
-            rows.add(
-                    new CommunityEventsState.EventRow(item, formattedTime,
-                            explain(outputData.getMatch(item.getEventId()), item.getCommunityName(),
-                                    historyMatches.contains(item.getEventId()))));
+            rows.add(new CommunityEventsState.EventRow(item, formattedTime,
+                    explanations.getOrDefault(item.getEventId(), "")));
         }
         final List<CommunityEventsState.CommunityOption> options = new ArrayList<>();
         for (BrowseEventsOutputData.CommunityOption option : outputData.getCommunities()) {
@@ -58,32 +54,12 @@ public final class BrowseEventsPresenter implements BrowseEventsOutputBoundary {
         }
         final CommunityEventsState state = viewModel.getState();
         state.setListError("");
-        state.setRecommendationOwner(outputData.getRecommendationOwner());
+        state.setRecommendationOwner(owner);
         state.setSelectedCommunityId(outputData.getSelectedCommunityId());
         state.setEvents(rows);
         state.setCommunities(options);
         state.setClearCreateForm(false);
         viewModel.firePropertyChanged();
-    }
-
-    private static String explain(Match match, String community, boolean historyMatch) {
-        final StringBuilder reason = new StringBuilder();
-        if (match != null) {
-            reason.append("Open event in ").append(community).append(" with seats available.");
-            if (match.matchesInterest()) {
-                reason.append(" You selected ").append(community).append(" as an interest.");
-            }
-            if (match.matchesAvailability()) {
-                reason.append(" The start fits your weekly free time.");
-            }
-            if (historyMatch && !match.matchesInterest() && !match.matchesAvailability()) {
-                reason.append(" This activity fits topics you have explored.");
-            }
-            if (match.matchesPriority()) {
-                reason.append(" This also matches your survey priority.");
-            }
-        }
-        return reason.toString();
     }
 
     @Override

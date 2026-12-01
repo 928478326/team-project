@@ -1,4 +1,4 @@
-package use_case.browse_events;
+package use_case.browse_events.recommended;
 
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;

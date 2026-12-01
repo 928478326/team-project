@@ -23,28 +23,38 @@ Only recommendation rows shown in the foreground viewport generate impressions. 
 ```mermaid
 classDiagram
     direction LR
-    CommunityEventsView --> BrowseEventsController
-    BrowseEventsController --> BrowseEventsInputBoundary
+    CommunityEventsView --> BrowseEventsController : selected filter
+    BrowseEventsController --> BrowseEventsInputBoundary : directory
+    BrowseEventsController --> RecommendActivitiesInputBoundary : recommended
     BrowseEventsInputBoundary <|.. BrowseEventsInteractor
-    BrowseEventsInteractor --> Event : reads start and capacity
-    BrowseEventsInteractor --> ActivityPreferencesGateway
+    RecommendActivitiesInputBoundary <|.. RecommendActivitiesInteractor
+    BrowseEventsInteractor --> EventCatalog : order by start and ID
+    RecommendActivitiesInteractor --> EventCatalog : select joinable events
+    EventCatalog --> EventCatalogGateway
+    EventCatalog --> Event : start and capacity
+    EventCatalogGateway <|.. SqliteEventDataAccess
+    RecommendActivitiesInteractor --> ActivityPreferencesGateway
     ActivityPreferencesGateway <|.. ActivityPreferencesStore
-    BrowseEventsInteractor --> BrowseEventsOutputBoundary
-    BrowseEventsOutputBoundary <|.. ActivityRecommendationsPresenter
-    ActivityRecommendationsPresenter --> RankCandidatesInputBoundary
+    RecommendActivitiesInteractor --> ActivityRanking
+    ActivityRanking <|.. ActivityRankingAdapter
+    ActivityRankingAdapter --> RankCandidatesInputBoundary
     RankCandidatesInputBoundary <|.. RankCandidatesInteractor
-    RankCandidatesInteractor --> TopicAffinity : scores recent activity
-    RankCandidatesInteractor --> RankCandidatesOutputBoundary
-    ActivityRecommendationsPresenter ..> RankCandidatesOutputBoundary : supplies ordered result callback
-    ActivityRecommendationsPresenter --> BrowseEventsPresenter : ordered rows
+    RankCandidatesInteractor --> TopicAffinity : recent activity
+    BrowseEventsInteractor --> BrowseEventsOutputBoundary
+    BrowseEventsOutputBoundary <|.. BrowseEventsPresenter
+    RecommendActivitiesInteractor --> RecommendActivitiesOutputBoundary
+    RecommendActivitiesOutputBoundary <|.. ActivityRecommendationsPresenter
+    ActivityRecommendationsPresenter --> BrowseEventsPresenter : formatted reasons and ordered rows
     BrowseEventsPresenter --> CommunityEventsViewModel
     CommunityEventsView ..> CommunityEventsViewModel : observes
 ```
 
-The browse use case owns eligibility and derives match facts from a single profile snapshot. Dependency inversion lets memory and SQLite provide the same event and preference ports. The ranking presenter connects the eligible rows to the shared scoring boundary. The ordinary presenter owns date formatting and card explanations, keeping display decisions out of scoring. An impression recorder and dwell controller observe Swing visibility and selections independently of ranking.
+**Single responsibility.** The controller routes the selected filter. Ordinary browsing validates the community and sorts all matching events by start time and ID. The recommendation interactor filters joinable events, reads one preference snapshot and requests their ranked order. The recommendation presenter formats the reasons. Both paths use the same event catalog and table.
+
+**Dependency inversion.** The recommendation use case defines the preference and ranking ports. The composition root supplies a storage adapter and an adapter to the shared ranking boundary. Changing the scoring policy requires no change to the browse interactor or Swing view. A ranking outage leaves chronological browsing available.
 
 ## Demo and verification
 
 Run `mvn -Dtest=ActivityRecommendationsFeatureTest test` to reproduce the before/after table. The test opens the normal Swing Community screen, selects the recommendation filter, joins the third event, and reopens the same SQLite file in a new session. It checks the new order, the on-screen explanation and a second account's results.
 
-Run `mvn -Dtest=ActivityPreferencesTest,BrowseEventsInteractorTest,ActivityTableTrackingTest test` for the weekly-time boundary, survey focus, full and started events, deliberate selections and SQLite impression counts while scrolling a clipped table. The [shared scoring policy](shared-recommendation-core.md) specifies the decay and weights.
+Run `mvn -Dtest=ActivityPreferencesTest,BrowseEventsInteractorTest,RecommendActivitiesInteractorTest,ActivityTableTrackingTest test` for the weekly-time boundary, survey focus, full and started events, deliberate selections and SQLite impression counts while scrolling a clipped table. The [shared scoring policy](shared-recommendation-core.md) specifies the decay and weights.

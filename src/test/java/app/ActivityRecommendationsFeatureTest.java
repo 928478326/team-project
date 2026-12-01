@@ -104,9 +104,15 @@ class ActivityRecommendationsFeatureTest {
         });
         SwingUtilities.invokeAndWait(setup);
         final var shell = setup.get();
-        renameViews(file, true);
-        SwingUtilities.invokeAndWait(() -> assertFailedRefresh(shell));
-        renameViews(file, false);
+        executeSql(file, "ALTER TABLE activity_views RENAME TO unavailable_views");
+        SwingUtilities.invokeAndWait(() -> {
+            assertFailedRefresh(shell);
+            filter(shell).setSelectedIndex(0);
+            assertEquals(2, find(shell, JTable.class, item -> true).getRowCount());
+            assertEquals(GAMES, firstEvent(shell));
+            assertFailedRefresh(shell);
+        });
+        executeSql(file, "ALTER TABLE unavailable_views RENAME TO activity_views");
         SwingUtilities.invokeAndWait(() -> {
             find(shell, JButton.class, item -> "Refresh".equals(item.getText())).doClick();
             assertEquals(1, find(shell, JTable.class, item -> true).getRowCount());
@@ -116,11 +122,24 @@ class ActivityRecommendationsFeatureTest {
         });
     }
 
-    private static void renameViews(String file, boolean unavailable) throws SQLException {
-        String sql = "ALTER TABLE unavailable_views RENAME TO activity_views";
-        if (unavailable) {
-            sql = "ALTER TABLE activity_views RENAME TO unavailable_views";
-        }
+    @Test
+    void ordinaryBrowseClearsPreviouslyDisplayedRowsIfTheCatalogReadFails(@TempDir Path folder) throws Exception {
+        final String file = folder.resolve("catalog.db").toString();
+        final var campus = accounts(file);
+        seed(campus, "open", "study", STUDY);
+        final var setup = new FutureTask<>(() -> open(campus, ACTOR));
+        SwingUtilities.invokeAndWait(setup);
+        final var shell = setup.get();
+        executeSql(file, "ALTER TABLE events RENAME TO unavailable_events");
+
+        SwingUtilities.invokeAndWait(() -> {
+            filter(shell).setSelectedIndex(0);
+            assertEquals(0, find(shell, JTable.class, item -> true).getRowCount());
+            find(shell, JLabel.class, item -> item.getText().contains("Could not load events"));
+        });
+    }
+
+    private static void executeSql(String file, String sql) throws SQLException {
         try (var connection = DriverManager.getConnection("jdbc:sqlite:" + file);
                 var statement = connection.createStatement()) {
             statement.executeUpdate(sql);

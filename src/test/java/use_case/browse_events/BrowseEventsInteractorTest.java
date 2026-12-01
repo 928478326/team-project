@@ -47,21 +47,7 @@ class BrowseEventsInteractorTest {
     }
 
     @Test
-    void recommendedFeedRanksEligibleEventsUsingPersonalPreferences() {
-        store.putEvent(new Event("unknown", "unlisted", "u-james", "Unlisted", "", 4, at(2026, 12, 4, 14)));
-        store.putEvent(new Event("full", "study", "u-james", "Full", "", 1, at(2026, 12, 4, 14)));
-        store.putParticipation(new Participation("u-other", "full", NOW));
-        interactor.execute(new BrowseEventsInputData("u-viewer", "recommended"));
-        assertEquals(List.of("e-3", "e-1"), ids(presenter.success.getEvents()));
-        assertEquals("u-viewer", presenter.success.getRecommendationOwner());
-        interactor.execute(new BrowseEventsInputData("", "recommended"));
-        assertTrue(presenter.error.contains("Sign in"));
-        final var failed = new BrowseEventsInteractor(new InMemoryEventDataAccess(store), presenter,
-                Clock.fixed(NOW, TORONTO), (actor, asOf) -> {
-                    throw new IllegalStateException("Unavailable preference store");
-                });
-        failed.execute(new BrowseEventsInputData("u-viewer", "recommended"));
-        assertNotNull(presenter.error);
+    void outputWithoutFilterOptionsDefaultsToAnEmptyDirectory() {
         assertTrue(new BrowseEventsOutputData("study", List.of()).getCommunities().isEmpty());
     }
 
@@ -166,6 +152,14 @@ class BrowseEventsInteractorTest {
 
         assertNull(presenter.error);
         assertTrue(presenter.success.getEvents().isEmpty());
+    }
+
+    @Test
+    void personalRecommendationsAreOutsideTheBrowseBoundary() {
+        interactor.execute(new BrowseEventsInputData("u-viewer", "recommended"));
+
+        assertNull(presenter.success);
+        assertEquals("Unknown community: recommended", presenter.error);
     }
 
     @Test

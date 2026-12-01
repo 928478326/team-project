@@ -1,4 +1,4 @@
-package use_case.browse_events;
+package use_case.browse_events.recommended;
 
 import java.time.Instant;
 import java.util.Set;

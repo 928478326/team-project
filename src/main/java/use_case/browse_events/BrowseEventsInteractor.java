@@ -1,19 +1,14 @@
 package use_case.browse_events;
 
 import java.time.Clock;
-import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Comparator;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
-import java.util.Map;
 import java.util.Objects;
-import java.util.Set;
 
-import entity.Community;
 import entity.Event;
-import entity.User;
+import use_case.browse_events.BrowseEventsOutputData.EventItem;
 
 /**
  * Interactor for browsing events within a community (or across all communities).
@@ -27,26 +22,19 @@ import entity.User;
 public final class BrowseEventsInteractor implements BrowseEventsInputBoundary {
 
     /** Shown when an event's creator account can no longer be found. */
-    public static final String UNKNOWN_CREATOR = "Unknown organizer";
+    public static final String UNKNOWN_CREATOR = EventCatalog.UNKNOWN_CREATOR;
 
-    private static final Comparator<Event> EVENT_ORDER =
-            Comparator.comparing(Event::getStartsAt).thenComparing(Event::getEventId);
+    private static final Comparator<EventItem> EVENT_ORDER =
+            Comparator.comparing(EventItem::getStartsAt).thenComparing(EventItem::getEventId);
 
     private final BrowseEventsDataAccessInterface dataAccess;
     private final BrowseEventsOutputBoundary outputBoundary;
     private final Clock clock;
-    private final ActivityPreferencesGateway preferences;
 
     public BrowseEventsInteractor(
             BrowseEventsDataAccessInterface dataAccess,
             BrowseEventsOutputBoundary outputBoundary,
             Clock clock) {
-        this(dataAccess, outputBoundary, clock, (actor, asOf) -> new ActivityPreferences(Set.of(), "", null));
-    }
-
-    public BrowseEventsInteractor(BrowseEventsDataAccessInterface dataAccess, BrowseEventsOutputBoundary outputBoundary,
-            Clock clock, ActivityPreferencesGateway preferences) {
-        this.preferences = preferences;
         this.dataAccess = Objects.requireNonNull(dataAccess, "dataAccess must not be null");
         this.outputBoundary =
                 Objects.requireNonNull(outputBoundary, "outputBoundary must not be null");
@@ -57,33 +45,13 @@ public final class BrowseEventsInteractor implements BrowseEventsInputBoundary {
     public void execute(BrowseEventsInputData inputData) {
         final String communityFilter = normalizeFilter(inputData.getCommunityId());
         try {
-            final String actor = inputData.getCurrentUserId();
-            final boolean recommended = BrowseEventsInputData.RECOMMENDED.equals(communityFilter);
-            if (recommended && actor.isEmpty()) {
-                outputBoundary.prepareFailView("Sign in to see recommended activities.");
-            }
-            else if (isAll(communityFilter) || recommended || dataAccess.communityExists(communityFilter)) {
-                final List<Community> communities = dataAccess.findAllCommunities();
-                final Instant now = clock.instant();
-                String query = communityFilter;
-                if (recommended) {
-                    query = BrowseEventsInputData.ALL_COMMUNITIES;
-                }
-                final List<BrowseEventsOutputData.EventItem> items = loadItems(actor, query, namesById(communities),
-                        now, recommended);
-                if (recommended) {
-                    final ActivityPreferences profile = preferences.read(actor, now);
-                    final Map<String, ActivityPreferences.Match> matches = new HashMap<>();
-                    items.forEach(item -> {
-                        matches.put(item.getEventId(), profile.match(item.getCommunityId(), item.getStartsAt()));
-                    });
-                    outputBoundary.prepareSuccessView(new BrowseEventsOutputData(communityFilter, items,
-                            toOptions(communities), actor, matches));
-                }
-                else {
-                    outputBoundary.prepareSuccessView(new BrowseEventsOutputData(communityFilter, items,
-                            toOptions(communities)));
-                }
+            if (isAll(communityFilter) || dataAccess.communityExists(communityFilter)) {
+                final EventCatalog catalog = new EventCatalog(dataAccess, inputData.getCurrentUserId(),
+                        communityFilter, clock.instant());
+                final List<EventItem> items = new ArrayList<>(catalog.getEvents());
+                items.sort(EVENT_ORDER);
+                outputBoundary.prepareSuccessView(new BrowseEventsOutputData(communityFilter, items,
+                        catalog.getCommunities()));
             }
             else {
                 outputBoundary.prepareFailView("Unknown community: " + inputData.getCommunityId());
@@ -92,51 +60,6 @@ public final class BrowseEventsInteractor implements BrowseEventsInputBoundary {
         catch (IllegalStateException ex) {
             outputBoundary.prepareFailView("Could not load events. Please try again.");
         }
-    }
-
-    private List<BrowseEventsOutputData.EventItem> loadItems(
-            String currentUserId, String query, Map<String, String> communityNames, Instant now, boolean recommended) {
-        final List<Event> events = new ArrayList<>(dataAccess.findEventsByCommunity(query));
-        events.sort(EVENT_ORDER);
-
-        final Map<String, String> creatorNames = new HashMap<>();
-        final List<BrowseEventsOutputData.EventItem> items = new ArrayList<>();
-        for (Event event : events) {
-            final String creatorName =
-                    creatorNames.computeIfAbsent(event.getCreatorId(), this::creatorDisplayName);
-            items.add(new BrowseEventsOutputData.EventItem(
-                    event, communityNames.getOrDefault(event.getCommunityId(), event.getCommunityId()), creatorName,
-                    dataAccess.countParticipants(event.getEventId()),
-                    !currentUserId.isEmpty() && dataAccess.hasUserJoined(currentUserId, event.getEventId()),
-                    event.isOpenAt(now)));
-        }
-        if (recommended) {
-            items.removeIf(item -> {
-                return !communityNames.containsKey(item.getCommunityId()) || !item.isOpenForJoin()
-                        || item.isJoinedByCurrentUser() || item.getJoinedCount() >= item.getCapacity();
-            });
-        }
-        return items;
-    }
-
-    private static Map<String, String> namesById(List<Community> communities) {
-        final Map<String, String> names = new HashMap<>();
-        for (Community community : communities) {
-            names.put(community.getCommunityId(), community.getName());
-        }
-        return names;
-    }
-
-    private static List<BrowseEventsOutputData.CommunityOption> toOptions(List<Community> communities) {
-        final List<BrowseEventsOutputData.CommunityOption> options = new ArrayList<>();
-        for (Community community : communities) {
-            options.add(new BrowseEventsOutputData.CommunityOption(community.getCommunityId(), community.getName()));
-        }
-        return options;
-    }
-
-    private String creatorDisplayName(String creatorId) {
-        return dataAccess.findUserById(creatorId).map(User::getDisplayName).orElse(UNKNOWN_CREATOR);
     }
 
     /**

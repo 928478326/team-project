@@ -98,7 +98,7 @@ public final class CommunityEventsView extends JPanel implements PropertyChangeL
         add(feedbackLabel, BorderLayout.SOUTH);
 
         filterModel.addElement(allCommunitiesOption());
-        filterModel.addElement(new CommunityOption("recommended", "Recommended for you"));
+        filterModel.addElement(new CommunityOption(BrowseEventsController.RECOMMENDED, "Recommended for you"));
         createForm.reset();
         showSelectedEvent();
     }
@@ -305,7 +305,7 @@ public final class CommunityEventsView extends JPanel implements PropertyChangeL
             createForm.setCommunities(communities);
             filterModel.removeAllElements();
             filterModel.addElement(allCommunitiesOption());
-            filterModel.addElement(new CommunityOption("recommended", "Recommended for you"));
+            filterModel.addElement(new CommunityOption(BrowseEventsController.RECOMMENDED, "Recommended for you"));
             for (CommunityOption option : communities) {
                 filterModel.addElement(option);
             }
