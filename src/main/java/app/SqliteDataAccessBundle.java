@@ -20,6 +20,7 @@ import use_case.match_course_buddies.MatchCourseBuddiesDataAccessInterface;
 import use_case.rate_buddy.RateBuddyDataAccessInterface;
 import use_case.recommend_buddies.RecommendBuddiesDataAccessInterface;
 import use_case.signup.SignupDataAccessInterface;
+import use_case.view_calendar.CalendarPeopleDataAccessInterface;
 import use_case.view_calendar.ViewCalendarDataAccessInterface;
 import use_case.view_rateable_buddies.ViewRateableBuddiesDataAccessInterface;
 
@@ -85,6 +86,11 @@ public final class SqliteDataAccessBundle extends AbstractGatewayBundle {
 
     @Override
     public ViewCalendarDataAccessInterface viewCalendarDataAccess() {
+        return eventDao;
+    }
+
+    @Override
+    public CalendarPeopleDataAccessInterface calendarPeopleDataAccess() {
         return eventDao;
     }
 

@@ -7,8 +7,10 @@ import java.sql.SQLException;
 import java.sql.Statement;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 
@@ -19,6 +21,7 @@ import use_case.browse_events.BrowseEventsDataAccessInterface;
 import use_case.browse_events.BrowseEventsInputData;
 import use_case.create_event.CreateEventDataAccessInterface;
 import use_case.join_event.JoinEventDataAccessInterface;
+import use_case.view_calendar.CalendarPeopleDataAccessInterface;
 import use_case.view_calendar.ViewCalendarDataAccessInterface;
 
 /**
@@ -32,7 +35,8 @@ public final class SqliteEventDataAccess
         implements BrowseEventsDataAccessInterface,
                 CreateEventDataAccessInterface,
                 JoinEventDataAccessInterface,
-                ViewCalendarDataAccessInterface {
+                ViewCalendarDataAccessInterface,
+                CalendarPeopleDataAccessInterface {
 
     private static final String EVENT_COLUMNS = "e.event_id, e.community_id, e.creator_id, e.title, "
             + "e.description, e.capacity, e.starts_at_ms";
@@ -140,6 +144,26 @@ public final class SqliteEventDataAccess
                     communityId.trim().toLowerCase(Locale.ROOT));
         }
         return result;
+    }
+
+    @Override
+    public Map<String, String> participantNames(String eventId) {
+        final Map<String, String> names = new HashMap<>();
+        final String query = "SELECT u.user_id, u.display_name FROM participations p "
+                + "JOIN users u ON u.user_id = p.user_id WHERE p.event_id = ?";
+        try (Connection connection = database.openConnection();
+                PreparedStatement statement = connection.prepareStatement(query)) {
+            statement.setString(1, eventId);
+            try (ResultSet rows = statement.executeQuery()) {
+                while (rows.next()) {
+                    names.put(rows.getString("user_id"), rows.getString("display_name"));
+                }
+            }
+        }
+        catch (SQLException ex) {
+            throw new IllegalStateException("Could not read participants.", ex);
+        }
+        return names;
     }
 
     @Override

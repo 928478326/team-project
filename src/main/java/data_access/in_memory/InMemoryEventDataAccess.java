@@ -3,7 +3,9 @@ package data_access.in_memory;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 
@@ -15,6 +17,7 @@ import use_case.browse_events.BrowseEventsDataAccessInterface;
 import use_case.browse_events.BrowseEventsInputData;
 import use_case.create_event.CreateEventDataAccessInterface;
 import use_case.join_event.JoinEventDataAccessInterface;
+import use_case.view_calendar.CalendarPeopleDataAccessInterface;
 import use_case.view_calendar.ViewCalendarDataAccessInterface;
 
 /**
@@ -24,7 +27,8 @@ public final class InMemoryEventDataAccess
         implements BrowseEventsDataAccessInterface,
                 CreateEventDataAccessInterface,
                 JoinEventDataAccessInterface,
-                ViewCalendarDataAccessInterface {
+                ViewCalendarDataAccessInterface,
+                CalendarPeopleDataAccessInterface {
 
     private static final Comparator<Event> EVENT_ORDER =
             Comparator.comparing(Event::getStartsAt).thenComparing(Event::getEventId);
@@ -64,6 +68,20 @@ public final class InMemoryEventDataAccess
             result.sort(EVENT_ORDER);
             return result;
         }
+    }
+
+    @Override
+    public Map<String, String> participantNames(String eventId) {
+        final Map<String, String> names = new HashMap<>();
+        synchronized (store) {
+            for (Participation registration : store.participationsByKey().values()) {
+                if (eventId.equals(registration.getEventId())) {
+                    final User student = store.usersById().get(registration.getUserId());
+                    names.put(student.getUserId(), student.getDisplayName());
+                }
+            }
+        }
+        return names;
     }
 
     @Override

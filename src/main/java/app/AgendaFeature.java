@@ -49,9 +49,13 @@ final class AgendaFeature {
         }
     }
 
+    List<EventRow> upcoming(String owner) {
+        return events(owner, "ALL").stream().filter(row -> row.isOpenForJoin() && row.isJoinedByCurrentUser())
+                .collect(Collectors.toList());
+    }
+
     private AgendaSnapshot load(String owner, boolean today) {
-        final List<EventRow> plans = events(owner, "ALL").stream()
-                .filter(row -> row.isOpenForJoin() && row.isJoinedByCurrentUser()).collect(Collectors.toList());
+        final List<EventRow> plans = upcoming(owner);
         AgendaSnapshot snapshot = new AgendaSnapshot(plans, List.of(), "", 0, false);
         if (today) {
             final String times = new ProfileInteractor(new CardStore(data.socialTransactions()))

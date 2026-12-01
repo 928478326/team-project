@@ -111,9 +111,9 @@ public final class AppBuilder {
      */
     public AppBuilder addCommunityAndCalendarUseCases() {
         communityFeature.wire(dataAccessBundle, clock, zoneId);
-        communityFeature.installAgenda(mainShellView, sessionViewModel,
-                new AgendaFeature(dataAccessBundle, clock, zoneId));
-        calendarFeature.wire(dataAccessBundle, zoneId, sessionViewModel);
+        final var agenda = new AgendaFeature(dataAccessBundle, clock, zoneId);
+        communityFeature.installAgenda(mainShellView, sessionViewModel, agenda);
+        calendarFeature.wire(dataAccessBundle, zoneId, sessionViewModel, agenda);
         return this;
     }
 
@@ -135,6 +135,9 @@ public final class AppBuilder {
         profileFeature.wire(dataAccessBundle, sessionViewModel, clock, zoneId);
         final var social = SocialFeature.install(mainShellView, sessionViewModel, dataAccessBundle, clock);
         profileFeature.enableMatchingProfile(social);
+        if (calendarFeature != null) {
+            calendarFeature.enablePublicCards(social);
+        }
         if (courseMatchFeature != null) {
             courseMatchFeature.enableAvailability(social);
         }

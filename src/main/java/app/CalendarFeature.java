@@ -8,6 +8,8 @@ import interface_adapter.SessionViewModel;
 import interface_adapter.calendar.CalendarViewModel;
 import interface_adapter.calendar.ViewCalendarController;
 import interface_adapter.calendar.ViewCalendarPresenter;
+import interface_adapter.social.SocialController;
+import use_case.view_calendar.EventRoster;
 import use_case.view_calendar.ViewCalendarInteractor;
 import view.CalendarView;
 import view.MainShellView;
@@ -27,7 +29,14 @@ final class CalendarFeature {
                 calendarView::refreshData);
     }
 
-    void wire(DataAccessBundle dataAccessBundle, ZoneId zoneId, SessionViewModel sessionViewModel) {
+    void enablePublicCards(SocialController social) {
+        calendarView.enablePublicCards(social);
+    }
+
+    void wire(DataAccessBundle dataAccessBundle, ZoneId zoneId, SessionViewModel sessionViewModel,
+            AgendaFeature agenda) {
+        calendarView.setActivitySources(agenda::upcoming,
+                (owner, event) -> EventRoster.load(dataAccessBundle.calendarPeopleDataAccess(), owner, event));
         final var calendarPresenter =
                 new ViewCalendarPresenter(calendarViewModel, sessionViewModel, SwingUtilities::invokeLater);
         final var calendarInteractor = new ViewCalendarInteractor(
