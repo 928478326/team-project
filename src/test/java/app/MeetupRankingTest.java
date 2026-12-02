@@ -111,8 +111,9 @@ class MeetupRankingTest {
     private static void add(SqliteDataAccessBundle data, String id, String interest, String time, String photo) {
         assertTrue(data.signupDataAccess().saveUser(new CommonUserFactory().create(id, id, "hash")));
         final var profiles = new ProfileInteractor(new CardStore(data.socialTransactions()));
-        profiles.save(id, new ProfileForm(Set.of("Study together"), Set.of(interest), Set.of("Small group"),
-                ProfileForm.MATCH, "", List.of(photo), new Availability(time, "")));
+        final var answers = new ProfileForm(Set.of("Study together"), Set.of(interest), Set.of("Small group"),
+                ProfileForm.MATCH, "", List.of(photo), new Availability(time, ""));
+        profiles.save(id, profiles.edit(id), answers);
     }
 
     private static void answer(SqliteDataAccessBundle data, String owner, String peer, String again, String focus) {

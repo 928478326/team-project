@@ -14,9 +14,11 @@ public final class ProfileInteractor implements ProfileInputBoundary {
     }
 
     @Override
-    public void save(String owner, ProfileForm answers) {
+    public void save(String owner, ProfileForm original, ProfileForm answers) {
         answers.validate();
-        store.write(owner, answers);
+        if (!store.writeIfUnchanged(owner, original, answers)) {
+            throw new IllegalStateException("Your matching profile changed. Reload saved answers and try again.");
+        }
     }
 
     @Override

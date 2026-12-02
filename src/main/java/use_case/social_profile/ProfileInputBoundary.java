@@ -12,9 +12,10 @@ public interface ProfileInputBoundary {
     /**
      * Validates and saves the owner's answers.
      * @param owner profile owner ID
+     * @param original questionnaire loaded for this edit
      * @param answers completed questionnaire
      */
-    void save(String owner, ProfileForm answers);
+    void save(String owner, ProfileForm original, ProfileForm answers);
 
     /**
      * Returns the visible portion of a profile.

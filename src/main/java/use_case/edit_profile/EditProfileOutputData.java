@@ -93,6 +93,17 @@ public final class EditProfileOutputData {
                 this, selfUtorid, recordedUtorid, contactShared, verifiedStatus);
     }
 
+    /**
+     * Updates the two fields just committed through the matching questionnaire.
+     * @param savedBio saved public bio
+     * @param savedInterests saved community choices
+     * @return revised snapshot with all other original fields preserved
+     */
+    public EditProfileOutputData withMatchingAnswers(String savedBio, Set<String> savedInterests) {
+        return new EditProfileOutputData(userId, displayName, savedBio, contactInfo, weekendStyleCode,
+                savedInterests, statusMessage).withPrivateStatus(utorid, hasUtorid, shareContactInfo, uoftVerified);
+    }
+
     boolean hasSameFields(EditProfileOutputData other) {
         final boolean samePrivateSettings = utorid.equals(other.utorid) && shareContactInfo == other.shareContactInfo
                 && uoftVerified == other.uoftVerified;

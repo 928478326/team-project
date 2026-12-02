@@ -50,11 +50,11 @@ class SocialPersistenceTest {
         final String photo = samplePhoto();
         for (String id : List.of(OWNER, PEER, "nopicture", "hidden", "public")) {
             first.signupDataAccess().saveUser(new CommonUserFactory().create(id, id, "demo hash"));
-            profiles.save(id, form(ProfileForm.MATCH, List.of(photo)));
+            profiles.save(id, profiles.edit(id), form(ProfileForm.MATCH, List.of(photo)));
         }
-        profiles.save("nopicture", form(ProfileForm.MATCH, List.of()));
-        profiles.save("hidden", form(ProfileForm.PRIVATE, List.of(photo)));
-        profiles.save("public", form(ProfileForm.PUBLIC, List.of(photo)));
+        profiles.save("nopicture", profiles.edit("nopicture"), form(ProfileForm.MATCH, List.of()));
+        profiles.save("hidden", profiles.edit("hidden"), form(ProfileForm.PRIVATE, List.of(photo)));
+        profiles.save("public", profiles.edit("public"), form(ProfileForm.PUBLIC, List.of(photo)));
         verifyVisibility(profiles, photo);
         assertEquals(List.of(PEER), rounds.enter(OWNER));
         final int before = discovery.eventScorer(OWNER).applyAsInt(INTEREST, NOW);
@@ -92,7 +92,7 @@ class SocialPersistenceTest {
         assertEquals(List.of(photo), newProfiles.edit(PEER).getPhotos());
         assertTrue(new DiscoveryInteractor(new DiscoveryStore(reopened.socialTransactions()), CLOCK).enter(OWNER)
                 .isEmpty());
-        newProfiles.save(PEER, form(ProfileForm.PRIVATE, List.of(photo)));
+        newProfiles.save(PEER, newProfiles.edit(PEER), form(ProfileForm.PRIVATE, List.of(photo)));
         assertThrows(IllegalArgumentException.class, () -> newInbox.send(OWNER, PEER, "later"));
     }
 
@@ -103,7 +103,7 @@ class SocialPersistenceTest {
         final var profiles = new ProfileInteractor(new CardStore(first.socialTransactions()));
         for (String id : List.of(OWNER, "alpha", "bravo", "charlie", "delta", "echo")) {
             first.signupDataAccess().saveUser(new CommonUserFactory().create(id, id, "demo hash"));
-            profiles.save(id, form(ProfileForm.MATCH, List.of(samplePhoto())));
+            profiles.save(id, profiles.edit(id), form(ProfileForm.MATCH, List.of(samplePhoto())));
         }
         final var second = new SqliteDataAccessBundle(file);
         final var store = new DiscoveryStore(first.socialTransactions());

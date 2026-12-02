@@ -32,16 +32,33 @@ public final class CardStore implements ProfileDataAccessInterface {
 
     @Override
     public ProfileForm read(String id) {
-        return transactions.transact(false, rows -> {
-            final JSONObject meta = metadata(rows, id);
-            final List<String> photos = list(new JSONArray(rows.entries(GALLERY, id).getOrDefault("photos", "[]")));
-            return new ProfileForm(Set.copyOf(list(meta.optJSONArray(GOALS))), rows.interests(id),
-                    Set.copyOf(list(meta.optJSONArray(FORMATS))), meta.optString(VISIBILITY), rows.bio(id),
-                    photos, new Availability(meta.optString(TIMES), meta.optString(PLACE)));
-        });
+        return transactions.transact(false, rows -> read(rows, id));
+    }
+
+    private static ProfileForm read(SocialRows rows, String id) {
+        final JSONObject meta = metadata(rows, id);
+        final List<String> photos = list(new JSONArray(rows.entries(GALLERY, id).getOrDefault("photos", "[]")));
+        return new ProfileForm(Set.copyOf(list(meta.optJSONArray(GOALS))), rows.interests(id),
+                Set.copyOf(list(meta.optJSONArray(FORMATS))), meta.optString(VISIBILITY), rows.bio(id),
+                photos, new Availability(meta.optString(TIMES), meta.optString(PLACE)));
     }
 
     @Override
+    public boolean writeIfUnchanged(String id, ProfileForm original, ProfileForm form) {
+        return transactions.transact(true, rows -> {
+            final boolean unchanged = read(rows, id).hasSameAnswers(original);
+            if (unchanged) {
+                write(rows, id, form);
+            }
+            return unchanged;
+        });
+    }
+
+    /**
+     * Populates a profile during demo seeding.
+     * @param id seeded account ID
+     * @param form profile for the account
+     */
     public void write(String id, ProfileForm form) {
         transactions.transact(true, rows -> write(rows, id, form));
     }

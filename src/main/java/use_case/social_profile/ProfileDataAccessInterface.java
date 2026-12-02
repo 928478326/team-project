@@ -10,11 +10,13 @@ public interface ProfileDataAccessInterface {
     ProfileForm read(String id);
 
     /**
-     * Stores the complete questionnaire and gallery.
+     * Compares the original answers and writes the replacement in the same transaction.
      * @param id student ID
+     * @param original questionnaire loaded for editing
      * @param form validated profile answers
+     * @return whether the replacement was stored
      */
-    void write(String id, ProfileForm form);
+    boolean writeIfUnchanged(String id, ProfileForm original, ProfileForm form);
 
     /**
      * Returns the student's display name.

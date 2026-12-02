@@ -34,17 +34,22 @@ public final class SocialController {
      * @return owner questionnaire
      */
     public QuestionnaireState mine() {
-        return new QuestionnaireState(profiles.edit(actor()));
+        final String owner = actor();
+        return new QuestionnaireState(owner, profiles.edit(owner));
     }
 
     /**
      * Validates and saves the owner's answers.
+     * @param original answers displayed when this questionnaire opened
      * @param draft submitted form values
+     * @return the saved questionnaire
      */
-    public void save(Answers draft) {
+    public QuestionnaireState save(QuestionnaireState original, Answers draft) {
+        final String owner = actor();
         final var form = new ProfileForm(draft.goals, draft.interests, draft.formats, draft.visibility,
                 draft.bio, draft.photos, new Availability(draft.times, draft.place));
-        profiles.save(actor(), form);
+        profiles.save(owner, original.originalFor(owner), form);
+        return new QuestionnaireState(owner, form);
     }
 
     /**
