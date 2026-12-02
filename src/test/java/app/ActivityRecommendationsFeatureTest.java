@@ -66,6 +66,22 @@ class ActivityRecommendationsFeatureTest {
     }
 
     @Test
+    void losingTheLastSeatKeepsTheJoinErrorAfterTheRecommendedListRefreshes(@TempDir Path folder)
+            throws Exception {
+        final var campus = accounts(folder.resolve("last-seat.db").toString());
+        campus.createEventDataAccess().saveEvent(new Event("last", "study", OBSERVER, STUDY, "", 1,
+                NOW.plusSeconds(3600)));
+        SwingUtilities.invokeAndWait(() -> {
+            final var first = open(campus, ACTOR);
+            final var second = open(campus, OBSERVER);
+            tryLastSeat(first);
+            tryLastSeat(second);
+            find(first, JLabel.class, label -> label.getText().equals("You joined the event (1/1 spots filled)."));
+            find(second, JLabel.class, label -> label.getText().equals("This event is full (1/1 spots filled)."));
+        });
+    }
+
+    @Test
     void savedAvailabilitySurveyBreaksAnInterestTieAndExplainsOnlyVerifiedFacts(@TempDir Path folder) throws Exception {
         final var campus = accounts(folder.resolve("priority.db").toString());
         new CardStore(campus.socialTransactions()).write(ACTOR, new ProfileForm(Set.of(), Set.of("study"),
@@ -168,6 +184,14 @@ class ActivityRecommendationsFeatureTest {
         seed(campus, "open", "study", STUDY);
         campus.joinEventDataAccess().joinAtomically(OBSERVER, "open", NOW);
         SwingUtilities.invokeAndWait(() -> verifyAccountSwitch(campus));
+    }
+
+    private static void tryLastSeat(MainShellView shell) {
+        assertEquals(STUDY, firstEvent(shell));
+        final var table = find(shell, JTable.class, item -> true);
+        table.setRowSelectionInterval(0, 0);
+        find(shell, JButton.class, button -> "Join event".equals(button.getText())).doClick();
+        assertEquals(0, table.getRowCount());
     }
 
     private static void verifyAccountSwitch(DataAccessBundle campus) {

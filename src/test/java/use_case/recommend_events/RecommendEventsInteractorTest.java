@@ -26,6 +26,7 @@ import interface_adapter.community.RecommendEventsPresenter;
 class RecommendEventsInteractorTest {
     private static final Instant NOW = Instant.parse("2026-12-01T16:00:00Z");
     private static final String VIEWER = "viewer";
+    private static final String DESCRIPTION = "Bring your notes.";
     private final InMemoryCampusBuddyStore campus = new InMemoryCampusBuddyStore();
     private final CommunityEventsViewModel model = new CommunityEventsViewModel();
 
@@ -52,6 +53,9 @@ class RecommendEventsInteractorTest {
         assertEquals("recommended", state.getSelectedCommunityId());
         assertFalse(state.getCommunities().isEmpty());
         assertEquals("Unknown organizer", state.getEvents().get(0).getCreatorDisplayName());
+        assertEquals(DESCRIPTION, state.getEvents().get(0).getDescription());
+        assertEquals("Open event in Gaming with seats available.", state.getEvents().get(0).getExplanation());
+        assertEquals(VIEWER, state.getEvents().get(0).getRecommendationOwner());
         controller.execute("");
         assertTrue(state.getEvents().isEmpty());
         assertTrue(state.getErrorMessage().contains("Sign in"));
@@ -65,7 +69,7 @@ class RecommendEventsInteractorTest {
     }
 
     private void add(String id, String community, Instant start) {
-        campus.putEvent(new Event(id, community, "host", id, "", 1, start));
+        campus.putEvent(new Event(id, community, "host", id, DESCRIPTION, 1, start));
     }
 
     private RecommendEventsController controller(EventRanking ranking) {

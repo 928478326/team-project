@@ -25,20 +25,22 @@ public final class RecommendEventsPresenter implements RecommendEventsOutputBoun
         for (RankedActivity activity : data.getEvents()) {
             final RecommendEventsOutputData.EventItem item = activity.getEvent();
             final String starts = BrowseEventsPresenter.formatTime(item.getStartsAt(), zone);
-            rows.add(new RecommendedActivityRow(item, starts, data.getActor(),
+            rows.add(new CommunityEventsState.EventRow(item, starts, data.getActor(),
                     explain(activity.getMatch(), item.getCommunityName(), activity.isHistoryMatch())));
         }
         final List<CommunityEventsState.CommunityOption> options = new ArrayList<>();
         data.getCommunities().forEach((id, name) -> options.add(new CommunityEventsState.CommunityOption(id, name)));
         final CommunityEventsState state = model.getState();
-        final boolean dismissError = !state.getErrorMessage().isEmpty();
+        final boolean recovered = state.hasRecommendationLoadError();
+        if (recovered) {
+            state.setErrorMessage("");
+        }
         state.setSelectedCommunityId(CommunityFeedController.RECOMMENDED);
-        state.setErrorMessage("");
         state.setEvents(rows);
         state.setCommunities(options);
         state.setClearCreateForm(false);
         model.firePropertyChanged();
-        if (dismissError) {
+        if (recovered) {
             model.firePropertyChanged(CommunityEventsViewModel.FEEDBACK_PROPERTY);
         }
     }
@@ -66,7 +68,7 @@ public final class RecommendEventsPresenter implements RecommendEventsOutputBoun
         final CommunityEventsState state = model.getState();
         state.setEvents(List.of());
         state.setStatusMessage("");
-        state.setErrorMessage(message);
+        state.setRecommendationLoadError(message);
         state.setSelectedCommunityId(CommunityFeedController.RECOMMENDED);
         state.setClearCreateForm(false);
         model.firePropertyChanged();

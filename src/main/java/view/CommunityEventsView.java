@@ -371,6 +371,9 @@ public final class CommunityEventsView extends JPanel implements PropertyChangeL
             if (description.isBlank()) {
                 description = "(no description)";
             }
+            if (!row.getExplanation().isEmpty()) {
+                description += "\n\nWhy this event? " + row.getExplanation();
+            }
             detailsArea.setText(row.getTitle() + "  -  " + row.getCommunityName() + "\n"
                     + row.getStartsAtDisplay() + " (Toronto time), organized by " + row.getCreatorDisplayName()
                     + "\n" + row.getJoinedCount() + " of " + row.getCapacity() + " spots taken\n\n"

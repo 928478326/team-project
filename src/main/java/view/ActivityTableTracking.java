@@ -14,7 +14,6 @@ import interface_adapter.SessionViewModel;
 import interface_adapter.community.CommunityEventsState.EventRow;
 import interface_adapter.community.CommunityEventsViewModel;
 import interface_adapter.community.CommunityFeedController;
-import interface_adapter.community.RecommendedActivityRow;
 import interface_adapter.recommendation_history.ActiveDwellController;
 import interface_adapter.recommendation_history.VisibleImpressionController;
 
@@ -66,7 +65,7 @@ public final class ActivityTableTracking {
         else if (recommended && CommunityEventsViewModel.STATE_PROPERTY.equals(property)) {
             if (view.displayedRows().isEmpty()) {
                 String hint = EMPTY_HINT;
-                if (model.getState().getErrorMessage().isEmpty()) {
+                if (!model.getState().hasRecommendationLoadError()) {
                     hint = "No joinable activities right now.";
                 }
                 view.showEmptyRecommendations(hint);
@@ -95,8 +94,8 @@ public final class ActivityTableTracking {
 
     private static String ownerOf(List<EventRow> rows) {
         String owner = "";
-        if (!rows.isEmpty() && rows.get(0) instanceof RecommendedActivityRow) {
-            owner = ((RecommendedActivityRow) rows.get(0)).getOwner();
+        if (!rows.isEmpty()) {
+            owner = rows.get(0).getRecommendationOwner();
         }
         return owner;
     }
