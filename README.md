@@ -125,7 +125,7 @@ As a student, I want to find people who share my goals and message the ones who 
 | Edit a card | Open **Profile → Edit matching profile**. Add an optional bio and up to five JPEG/PNG photos. Click a thumbnail to remove it. People can open public cards from introductions, conversations and event organizer profiles. |
 | Add private availability | Enter weekly Toronto-time free blocks and an optional preferred meeting place. To preview free time from a UofT timetable, select a PDF, PNG or JPEG, confirm sending it to Gemini, then edit the proposed times before saving. Manual entry works offline. |
 | Meet people | On the first eligible sign-in, view up to three previously unseen profiles with photos. One popup cycles through the cards. Use the left/right arrow keys or click **Pass** or **Like**. After the last choice it closes automatically and returns you to the app. Fewer available people produce fewer cards. |
-| Find activities | Select **Recommended for you** in Community. The feed ranks upcoming events with space that you have yet to join. Your explicit interests, free time and past likes and passes influence the order. |
+| Find activities | Select **Recommended for you** in Community. The feed ranks upcoming events with space that you have yet to join. Your declared interests and free time influence the order. |
 | Send a message | After a mutual like, open **Messages** in the top navigation. Select a match, type a message and press Enter or **Send**. An open conversation refreshes as the other student replies. Pausing matching pauses new messages, and both participants retain their history. |
 
 ### Desktop walkthrough
@@ -138,7 +138,7 @@ For a temporary demo, run `app.Main --dev-user=henry`, like Gracie, then sign in
 
 ### Ranking and persistence
 
-A SQLite transaction claims a batch once per account on entry and starts a rolling 210-minute cooldown, including when there are zero eligible candidates. Tab refreshes and simultaneous app instances cannot issue a second batch. Each decision trains a small per-account online logistic regression model on the categories of the offered card. These weights influence community events. For people, the first deck and subsequent decks without a completed survey use the number of shared interests, then the account ID to break ties. After a survey, candidates matching the latest selected priority come first. Within each group the existing category, availability, location and swipe scores apply, with a bonus for a buddy you rated at least four stars and would meet again. Either student’s latest explicit **No** excludes that pair from new introductions. Private chats and photographs are stored separately.
+SQLite reserves at most three unseen profiles per eligible 210-minute round, including across simultaneous sessions. Shared interests determine the first order. In later rounds the student’s own survey priority comes first, followed by shared interests and positive meetup feedback. The account ID breaks ties. Either person’s explicit refusal excludes the pair. Likes and passes record decisions about that person. Mutual likes open messaging.
 
 ```mermaid
 sequenceDiagram
@@ -149,7 +149,7 @@ sequenceDiagram
     App->>DB: Save answers and claim introductions
     DB-->>App: Up to three eligible photo cards
     Student->>App: Like or pass
-    App->>DB: Record decision and update category weights
+    App->>DB: Record the decision and check for a mutual like
     DB-->>App: Mutual likes open a conversation
     Student->>App: Send a message
     App->>DB: Append to the shared thread
