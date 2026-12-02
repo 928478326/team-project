@@ -6,6 +6,9 @@ import java.util.Objects;
 
 /**
  * Domain entity representing a community event invitation with a participant capacity limit.
+ *
+ * <p>An event is immutable. Cancelling or editing it returns a new {@code Event} with the same ID,
+ * community and organizer, so every feature that reads events sees one consistent rule set.
  */
 public final class Event {
 
@@ -21,6 +24,7 @@ public final class Event {
     private final String description;
     private final int capacity;
     private final Instant startsAt;
+    private final boolean cancelled;
 
     /**
      * Constructs an immutable {@code Event} and enforces core invariants.
@@ -53,18 +57,84 @@ public final class Event {
         }
         this.capacity = capacity;
         this.startsAt = Objects.requireNonNull(startsAt, "startsAt must not be null");
+        this.cancelled = false;
+    }
+
+    /**
+     * Copies {@code source} with the given cancellation state.
+     *
+     * @param source event whose fields are copied
+     * @param cancelled whether the copy is cancelled
+     */
+    private Event(Event source, boolean cancelled) {
+        this.eventId = source.eventId;
+        this.communityId = source.communityId;
+        this.creatorId = source.creatorId;
+        this.title = source.title;
+        this.description = source.description;
+        this.capacity = source.capacity;
+        this.startsAt = source.startsAt;
+        this.cancelled = cancelled;
+    }
+
+    /**
+     * Returns a cancelled copy of this event. Every other field stays the same.
+     *
+     * @return this event marked as cancelled
+     */
+    public Event cancel() {
+        return new Event(this, true);
+    }
+
+    /**
+     * Returns a copy with new organizer-editable details. The ID, community, organizer and
+     * cancellation state stay the same, and the usual title and capacity rules apply.
+     *
+     * @param newTitle new title (non-blank)
+     * @param newDescription new optional description
+     * @param newCapacity new capacity ({@value #MIN_CAPACITY}..{@value #MAX_CAPACITY})
+     * @param newStartsAt new start instant (non-null)
+     * @return the edited event
+     * @throws IllegalArgumentException if the title or capacity is invalid
+     */
+    public Event withDetails(String newTitle, String newDescription, int newCapacity, Instant newStartsAt) {
+        return new Event(
+                new Event(eventId, communityId, creatorId, newTitle, newDescription, newCapacity, newStartsAt),
+                cancelled);
     }
 
     /**
      * Checks whether the event is still open for joining at {@code now}.
-     * Joining closes strictly at the event start instant.
+     * Joining closes strictly at the event start instant, and a cancelled event is never open.
      *
      * @param now current instant (non-null)
-     * @return {@code true} if {@code now} is strictly before {@code startsAt}
+     * @return {@code true} if the event is not cancelled and {@code now} is strictly before {@code startsAt}
      */
     public boolean isOpenAt(Instant now) {
         Objects.requireNonNull(now, "now must not be null");
-        return now.isBefore(startsAt);
+        return !cancelled && now.isBefore(startsAt);
+    }
+
+    /**
+     * Checks whether the event has started at {@code now}. Leaving, editing and cancelling all
+     * close at the start instant.
+     *
+     * @param now current instant (non-null)
+     * @return {@code true} if {@code now} is at or after {@code startsAt}
+     */
+    public boolean hasStartedAt(Instant now) {
+        Objects.requireNonNull(now, "now must not be null");
+        return !now.isBefore(startsAt);
+    }
+
+    /**
+     * Checks whether {@code userId} is the student who organized this event.
+     *
+     * @param userId user ID to check
+     * @return {@code true} if {@code userId} created the event
+     */
+    public boolean isOrganizer(String userId) {
+        return creatorId.equals(userId);
     }
 
     /**
@@ -103,6 +173,10 @@ public final class Event {
 
     public Instant getStartsAt() {
         return startsAt;
+    }
+
+    public boolean isCancelled() {
+        return cancelled;
     }
 
     private static String requireNonBlank(String value, String fieldName) {
