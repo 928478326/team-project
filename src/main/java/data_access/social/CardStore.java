@@ -2,9 +2,7 @@ package data_access.social;
 
 import java.time.Clock;
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.Set;
 import java.util.stream.Stream;
 
@@ -141,12 +139,6 @@ public final class CardStore implements ProfileDataAccessInterface {
         if (array != null) {
             array.forEach(value -> result.add(value.toString()));
         }
-        return result;
-    }
-
-    static Map<String, Integer> weights(SocialRows rows, String actor) {
-        final Map<String, Integer> result = new HashMap<>();
-        rows.entries("weights", actor).forEach((key, value) -> result.put(key, Integer.valueOf(value)));
         return result;
     }
 }

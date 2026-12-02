@@ -22,7 +22,6 @@ class MeetupRankingPolicyTest {
     private static final String FORMAT = "Small group";
     private static final String FREE = "MON 11:00-12:00";
     private static final Set<String> GAMING = Set.of("gaming");
-    private static final DiscoveryPreferences MODEL = new DiscoveryPreferences(Map.of());
     private static final DiscoverySignals OWN =
             new DiscoverySignals(GAMING, Set.of(), Set.of(FORMAT), Set.of(COURSE), FREE, "");
 
@@ -46,15 +45,15 @@ class MeetupRankingPolicyTest {
     void directionalCoverageAndOwnFeedbackUseDistinctEvidence() {
         final var mixed = new DiscoverySignals(Set.of("gaming", "food"), Set.of(), Set.of(FORMAT), Set.of(), "",
                 "Robarts");
-        assertEquals(1, OWN.interestCoverage(mixed, MODEL));
-        assertEquals(0.5, mixed.interestCoverage(OWN, MODEL));
+        assertEquals(1, OWN.interestCoverage(mixed));
+        assertEquals(0.5, mixed.interestCoverage(OWN));
         final var history = new MeetupRanking(ACTOR, List.of(signal(ACTOR, "p", 2, MeetAgain.YES, Focus.OTHER),
                 signal("q", ACTOR, 1, MeetAgain.YES, Focus.INTERESTS)), Instant.ofEpochSecond(2));
         assertEquals(1, history.positiveExperience("p"));
         assertEquals(0, history.positiveExperience("q"));
         final var samePlace = new DiscoverySignals(GAMING, "", "ROBARTS");
-        assertEquals(0.5, mixed.compatibility(samePlace, MODEL, history.positiveExperience("p")));
-        assertEquals(0.25, mixed.compatibility(samePlace, MODEL, history.positiveExperience("q")));
+        assertEquals(0.5, mixed.compatibility(samePlace, history.positiveExperience("p")));
+        assertEquals(0.25, mixed.compatibility(samePlace, history.positiveExperience("q")));
     }
 
     @Test

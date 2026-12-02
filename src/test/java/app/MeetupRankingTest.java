@@ -135,6 +135,28 @@ class MeetupRankingTest {
         assertTrue(deck.enter(VIEWER).isEmpty());
     }
 
+    @Test
+    void legacyCardWeightsDoNotBreakAnInterestTie(@TempDir Path folder) throws IOException {
+        final var data = new SqliteDataAccessBundle(folder.resolve("weights.db").toString());
+        final String photo = samplePhoto();
+        add(data, VIEWER, "gaming", TIME, photo);
+        final var cards = new CardStore(data.socialTransactions());
+        final var viewer = cards.read(VIEWER);
+        cards.write(VIEWER, new ProfileForm(viewer.getGoals(), Set.of("gaming", "sports"), viewer.getFormats(),
+                ProfileForm.MATCH, "", viewer.getPhotos(), viewer.getAvailability()));
+        assertTrue(deck(data, START).enter(VIEWER).isEmpty());
+        data.signupDataAccess().saveUser(new CommonUserFactory().create(PRIOR, PRIOR, "hash"));
+        meetup(data, PRIOR);
+        answer(data, VIEWER, PRIOR, "UNSURE", "NO_PREFERENCE");
+        add(data, "alpha", "gaming", TIME, photo);
+        add(data, "zoe", "sports", TIME, photo);
+        data.socialTransactions().transact(true, rows -> {
+            rows.put("weights", VIEWER, "sports", "800");
+            return null;
+        });
+        assertEquals(List.of("alpha", "zoe"), deck(data, START.plus(DiscoveryInteractor.INTERVAL)).enter(VIEWER));
+    }
+
     private static String samplePhoto() throws IOException {
         try (var stream = MeetupRankingTest.class.getResourceAsStream("/demo-profiles/coffee.jpg")) {
             return Base64.getEncoder().encodeToString(Objects.requireNonNull(stream).readAllBytes());

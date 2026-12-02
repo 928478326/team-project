@@ -7,10 +7,8 @@ import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
 
-import org.json.JSONArray;
 import org.json.JSONObject;
 
-import entity.DiscoveryPreferences;
 import entity.DiscoverySignals;
 import entity.MeetupFeedback.Focus;
 import entity.MeetupRanking;
@@ -18,7 +16,7 @@ import use_case.discover_people.DiscoveryDataAccessInterface;
 import use_case.recommendation_history.BehaviorHistoryGateway;
 import use_case.recommendation_history.CandidateInput;
 
-/** Atomically reserves previously unseen people and learns from the exact categories shown. */
+/** Reserves unseen introductions and records mutual decisions in one transaction. */
 public final class IntroductionStore implements DiscoveryDataAccessInterface {
     private static final String ROSTER = "roster";
     private static final String SEEN = "shown";
@@ -46,19 +44,17 @@ public final class IntroductionStore implements DiscoveryDataAccessInterface {
             final var history = new MeetupRanking(actor, signals, now);
             final Focus focus = MeetupRanking.latestFocus(actor, signals, now);
             final var own = CardStore.signals(rows, actor);
-            final var model = new DiscoveryPreferences(CardStore.weights(rows, actor));
             final Map<String, DiscoverySignals> available = candidates(rows, actor, history);
             final Map<String, CandidateInput> inputs = new HashMap<>();
             available.forEach((peer, other) -> {
-                final var factors = own.match(other, model, focus, history.positiveExperience(peer));
+                final var factors = own.match(other, focus, history.positiveExperience(peer));
                 inputs.put(peer, new CandidateInput(other.getInterests(), factors));
             });
             batch = ranker.order(actor, now, rows::activityHistory, inputs).stream()
                     .limit(limit).collect(Collectors.toUnmodifiableList());
             rows.put(ROUND, actor, START, now.toString());
             for (String peer : batch) {
-                final JSONObject snapshot = new JSONObject().put(START, now.toString())
-                        .put("categories", new JSONArray(available.get(peer).getCategories()));
+                final JSONObject snapshot = new JSONObject().put(START, now.toString());
                 rows.put(SEEN, actor, peer, snapshot.toString());
             }
         }
@@ -103,10 +99,7 @@ public final class IntroductionStore implements DiscoveryDataAccessInterface {
     }
 
     private static Void choose(SocialRows rows, String actor, String peer, boolean like, Instant now) {
-        final JSONObject card = activeCard(rows, actor, peer, now);
-        final Set<String> categories = Set.copyOf(CardStore.list(card.getJSONArray("categories")));
-        final DiscoveryPreferences model = new DiscoveryPreferences(CardStore.weights(rows, actor));
-        model.learn(categories, like).forEach((tag, score) -> rows.put("weights", actor, tag, score.toString()));
+        activeCard(rows, actor, peer, now);
         rows.put(LIKES, actor, peer, Boolean.toString(like));
         if (like && Boolean.parseBoolean(rows.entries(LIKES, peer).get(actor))) {
             rows.put("matches", actor, peer, now.toString());

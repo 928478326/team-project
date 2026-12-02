@@ -63,7 +63,7 @@ class SocialPersistenceTest {
         final var events = new DiscoveryStore(first.socialTransactions());
         final int before = events.eventScorer(OWNER).applyAsInt(INTEREST, NOW);
         rounds.decide(OWNER, PEER, true);
-        assertTrue(events.eventScorer(OWNER).applyAsInt(INTEREST, NOW) > before);
+        assertEquals(before, events.eventScorer(OWNER).applyAsInt(INTEREST, NOW));
         assertThrows(IllegalArgumentException.class, () -> rounds.decide(OWNER, PEER, false));
 
         final var inbox = new MessageInteractor(new MessageStore(first.socialTransactions()), CLOCK);
@@ -129,7 +129,8 @@ class SocialPersistenceTest {
         final String peer = seen.get(0);
         final int prior = new DiscoveryStore(first.socialTransactions()).eventScorer(OWNER).applyAsInt(INTEREST, NOW);
         new DiscoveryInteractor(store, CLOCK).decide(OWNER, peer, false);
-        assertTrue(new DiscoveryStore(first.socialTransactions()).eventScorer(OWNER).applyAsInt(INTEREST, NOW) < prior);
+        assertEquals(prior, new DiscoveryStore(first.socialTransactions()).eventScorer(OWNER)
+                .applyAsInt(INTEREST, NOW));
         final Instant boundary = NOW.plus(DiscoveryInteractor.INTERVAL);
         assertTrue(new DiscoveryInteractor(store, Clock.fixed(boundary.minusMillis(1), ZoneOffset.UTC))
                 .enter(OWNER).isEmpty());
