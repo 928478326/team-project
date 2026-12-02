@@ -10,11 +10,21 @@ public interface ProfileDataAccessInterface {
     ProfileForm read(String id);
 
     /**
-     * Stores the complete questionnaire and gallery.
+     * Compares the original answers and writes the replacement in the same transaction.
      * @param id student ID
+     * @param original questionnaire loaded for editing
      * @param form validated profile answers
+     * @return whether the replacement was stored
      */
-    void write(String id, ProfileForm form);
+    boolean writeIfUnchanged(String id, ProfileForm original, ProfileForm form);
+
+    /**
+     * Reads an active reservation and its visible card in one transaction.
+     * @param viewer signed-in student who reserved the card
+     * @param target offered student ID
+     * @return current card if both students still permit the introduction
+     */
+    ProfileCard introduction(String viewer, String target);
 
     /**
      * Returns the student's display name.

@@ -14,7 +14,6 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Set;
 
-import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -77,16 +76,22 @@ class MeetupRankingTest {
         }
     }
 
-    @Test
-    void aNewDeclineClosesAnAlreadyOfferedCard(@TempDir Path folder) throws IOException {
-        final var data = new SqliteDataAccessBundle(folder.resolve("campus.db").toString());
+    @ParameterizedTest
+    @CsvSource({"viewer, prior-buddy", "prior-buddy, viewer"})
+    void aNewDeclineClosesAnAlreadyOfferedCard(String author, String other, @TempDir Path folder) throws IOException {
+        final String file = folder.resolve("campus.db").toString();
+        final var data = new SqliteDataAccessBundle(file);
         final String photo = samplePhoto();
         add(data, VIEWER, "gaming", TIME, photo);
         add(data, PRIOR, "gaming", TIME, photo);
         final var discovery = deck(data, START);
         assertEquals(List.of(PRIOR), discovery.enter(VIEWER));
+        final var profiles = new ProfileInteractor(new CardStore(data.socialTransactions()));
+        assertEquals(List.of(photo), profiles.introduction(VIEWER, PRIOR).getPhotos());
+        assertEquals(PRIOR, profiles.introduction(VIEWER, PRIOR).getName());
         meetup(data, PRIOR);
-        answer(data, PRIOR, VIEWER, "NO", "INTERESTS");
+        answer(new SqliteDataAccessBundle(file), author, other, "NO", "INTERESTS");
+        assertThrows(IllegalArgumentException.class, () -> profiles.introduction(VIEWER, PRIOR));
         assertThrows(IllegalArgumentException.class, () -> discovery.decide(VIEWER, PRIOR, true));
     }
 
@@ -111,8 +116,9 @@ class MeetupRankingTest {
     private static void add(SqliteDataAccessBundle data, String id, String interest, String time, String photo) {
         assertTrue(data.signupDataAccess().saveUser(new CommonUserFactory().create(id, id, "hash")));
         final var profiles = new ProfileInteractor(new CardStore(data.socialTransactions()));
-        profiles.save(id, new ProfileForm(Set.of("Study together"), Set.of(interest), Set.of("Small group"),
-                ProfileForm.MATCH, "", List.of(photo), new Availability(time, "")));
+        final var answers = new ProfileForm(Set.of("Study together"), Set.of(interest), Set.of("Small group"),
+                ProfileForm.MATCH, "", List.of(photo), new Availability(time, ""));
+        profiles.save(id, profiles.edit(id), answers);
     }
 
     private static void answer(SqliteDataAccessBundle data, String owner, String peer, String again, String focus) {
