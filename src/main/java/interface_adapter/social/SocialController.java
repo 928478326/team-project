@@ -9,7 +9,6 @@ import use_case.direct_messages.MessageInputBoundary;
 import use_case.discover_people.DiscoveryInputBoundary;
 import use_case.import_timetable.TimetableInputBoundary;
 import use_case.social_profile.Availability;
-import use_case.social_profile.ProfileCard;
 import use_case.social_profile.ProfileForm;
 import use_case.social_profile.ProfileInputBoundary;
 
@@ -34,35 +33,32 @@ public final class SocialController {
      * Loads the current student's editable questionnaire.
      * @return owner questionnaire
      */
-    public ProfileForm mine() {
-        return profiles.edit(actor());
+    public QuestionnaireState mine() {
+        final String owner = actor();
+        return new QuestionnaireState(owner, profiles.edit(owner));
     }
 
     /**
      * Validates and saves the owner's answers.
+     * @param original answers displayed when this questionnaire opened
      * @param draft submitted form values
+     * @return the saved questionnaire
      */
-    public void save(Answers draft) {
+    public QuestionnaireState save(QuestionnaireState original, Answers draft) {
+        final String owner = actor();
         final var form = new ProfileForm(draft.goals, draft.interests, draft.formats, draft.visibility,
                 draft.bio, draft.photos, new Availability(draft.times, draft.place));
-        profiles.save(actor(), form);
+        profiles.save(owner, original.originalFor(owner), form);
+        return new QuestionnaireState(owner, form);
     }
 
     /**
      * Opens the selected student's public card.
      * @param peer other student ID
-     * @param reserved whether the request comes from the active introduction dialog
-     * @return permitted public card
+     * @return public card
      */
-    public ProfileCard card(String peer, boolean reserved) {
-        final ProfileCard card;
-        if (reserved) {
-            card = introduction(peer);
-        }
-        else {
-            card = profiles.open(actor(), peer);
-        }
-        return card;
+    public PublicCardState card(String peer) {
+        return new PublicCardState(profiles.open(actor(), peer));
     }
 
     /**
@@ -123,8 +119,8 @@ public final class SocialController {
      * @param peer offered student ID
      * @return current introduction
      */
-    public ProfileCard introduction(String peer) {
-        return profiles.introduction(actor(), peer);
+    public PublicCardState introduction(String peer) {
+        return new PublicCardState(profiles.introduction(actor(), peer));
     }
 
     private String actor() {

@@ -12,9 +12,10 @@ public interface ProfileInputBoundary {
     /**
      * Validates and saves the owner's answers.
      * @param owner profile owner ID
+     * @param original questionnaire loaded for this edit
      * @param answers completed questionnaire
      */
-    void save(String owner, ProfileForm answers);
+    void save(String owner, ProfileForm original, ProfileForm answers);
 
     /**
      * Returns the visible portion of a profile.
@@ -26,7 +27,7 @@ public interface ProfileInputBoundary {
 
     /**
      * Reloads a reserved card for display in the introduction deck.
-     * @param viewer signed-in student ID
+     * @param viewer signed-in student who reserved the card
      * @param target offered student ID
      * @return public details of the still-eligible student
      */

@@ -45,7 +45,7 @@ class ProfileDecisionsTest {
                 form(form.getGoals(), Set.of("unknown"), form.getFormats(), ProfileForm.PUBLIC),
                 form(form.getGoals(), form.getInterests(), Set.of(), ProfileForm.PRIVATE),
                 form(form.getGoals(), form.getInterests(), Set.of(SINGLE), null))) {
-            assertThrows(IllegalArgumentException.class, () -> profiles.save(HENRY, invalid));
+            assertThrows(IllegalArgumentException.class, () -> profiles.save(HENRY, profiles.edit(HENRY), invalid));
         }
         assertThrows(IllegalArgumentException.class, () -> new Availability("", "x".repeat(121)).validate());
         assertThrows(IllegalArgumentException.class, () -> WeeklyTimes.validate("x".repeat(2001)));

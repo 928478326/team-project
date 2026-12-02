@@ -72,6 +72,21 @@ public final class CardStore implements ProfileDataAccessInterface {
     }
 
     @Override
+    public boolean writeIfUnchanged(String id, ProfileForm original, ProfileForm form) {
+        return transactions.transact(true, rows -> {
+            final boolean unchanged = read(rows, id).hasSameAnswers(original);
+            if (unchanged) {
+                write(rows, id, form);
+            }
+            return unchanged;
+        });
+    }
+
+    /**
+     * Populates a profile during demo seeding.
+     * @param id seeded account ID
+     * @param form profile for the account
+     */
     public void write(String id, ProfileForm form) {
         transactions.transact(true, rows -> write(rows, id, form));
     }

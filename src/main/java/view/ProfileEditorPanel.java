@@ -130,12 +130,11 @@ final class ProfileEditorPanel extends JPanel {
     void applyMatchingChanges(RecommendationState state, String savedBio, Set<String> savedInterests) {
         if (!state.getBio().equals(savedBio)) {
             bio.setText(savedBio);
-            state.setBio(savedBio);
         }
         if (!state.getInterestedCommunityIds().equals(savedInterests)) {
             showCommunities(savedInterests);
-            state.setInterestedCommunityIds(savedInterests);
         }
+        state.applyMatchingAnswers(savedBio, savedInterests);
     }
 
     private void showCommunities(Set<String> interests) {

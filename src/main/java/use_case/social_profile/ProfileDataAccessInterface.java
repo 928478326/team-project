@@ -10,19 +10,21 @@ public interface ProfileDataAccessInterface {
     ProfileForm read(String id);
 
     /**
-     * Loads an active introduction and its public profile within one consent snapshot.
-     * @param viewer signed-in account
-     * @param target reserved peer
-     * @return public card while both students still permit the introduction
+     * Compares the original answers and writes the replacement in the same transaction.
+     * @param id student ID
+     * @param original questionnaire loaded for editing
+     * @param form validated profile answers
+     * @return whether the replacement was stored
      */
-    ProfileCard introduction(String viewer, String target);
+    boolean writeIfUnchanged(String id, ProfileForm original, ProfileForm form);
 
     /**
-     * Stores the complete questionnaire and gallery.
-     * @param id student ID
-     * @param form validated profile answers
+     * Reads an active reservation and its visible card in one transaction.
+     * @param viewer signed-in student who reserved the card
+     * @param target offered student ID
+     * @return current card if both students still permit the introduction
      */
-    void write(String id, ProfileForm form);
+    ProfileCard introduction(String viewer, String target);
 
     /**
      * Returns the student's display name.

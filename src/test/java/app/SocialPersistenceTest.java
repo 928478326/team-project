@@ -26,6 +26,9 @@ import data_access.social.CardStore;
 import data_access.social.DiscoveryStore;
 import data_access.social.MessageStore;
 import entity.CommonUserFactory;
+import interface_adapter.SessionState;
+import interface_adapter.SessionViewModel;
+import interface_adapter.social.SocialController;
 import use_case.direct_messages.MessageInteractor;
 import use_case.discover_people.DiscoveryInteractor;
 import use_case.social_profile.Availability;
@@ -50,11 +53,11 @@ class SocialPersistenceTest {
         final String photo = samplePhoto();
         for (String id : List.of(OWNER, PEER, "nopicture", "hidden", "public")) {
             first.signupDataAccess().saveUser(new CommonUserFactory().create(id, id, "demo hash"));
-            profiles.save(id, form(ProfileForm.MATCH, List.of(photo)));
+            profiles.save(id, profiles.edit(id), form(ProfileForm.MATCH, List.of(photo)));
         }
-        profiles.save("nopicture", form(ProfileForm.MATCH, List.of()));
-        profiles.save("hidden", form(ProfileForm.PRIVATE, List.of(photo)));
-        profiles.save("public", form(ProfileForm.PUBLIC, List.of(photo)));
+        profiles.save("nopicture", profiles.edit("nopicture"), form(ProfileForm.MATCH, List.of()));
+        profiles.save("hidden", profiles.edit("hidden"), form(ProfileForm.PRIVATE, List.of(photo)));
+        profiles.save("public", profiles.edit("public"), form(ProfileForm.PUBLIC, List.of(photo)));
         assertEquals(List.of(PEER), rounds.enter(OWNER));
         verifyVisibility(profiles, photo);
         final var events = new DiscoveryStore(first.socialTransactions());
@@ -93,7 +96,7 @@ class SocialPersistenceTest {
         assertEquals(List.of(photo), newProfiles.edit(PEER).getPhotos());
         assertTrue(new DiscoveryInteractor(BuddyDiscoveryFeature.store(reopened), CLOCK).enter(OWNER)
                 .isEmpty());
-        newProfiles.save(PEER, form(ProfileForm.PRIVATE, List.of(photo)));
+        newProfiles.save(PEER, newProfiles.edit(PEER), form(ProfileForm.PRIVATE, List.of(photo)));
         assertThrows(IllegalArgumentException.class, () -> newInbox.send(OWNER, PEER, "later"));
     }
 
@@ -104,7 +107,7 @@ class SocialPersistenceTest {
         final var profiles = new ProfileInteractor(new CardStore(first.socialTransactions()));
         for (String id : List.of(OWNER, "alpha", "bravo", "charlie", "delta", "echo")) {
             first.signupDataAccess().saveUser(new CommonUserFactory().create(id, id, "demo hash"));
-            profiles.save(id, form(ProfileForm.MATCH, List.of(samplePhoto())));
+            profiles.save(id, profiles.edit(id), form(ProfileForm.MATCH, List.of(samplePhoto())));
         }
         final var second = new SqliteDataAccessBundle(file);
         final var store = BuddyDiscoveryFeature.store(first);
@@ -134,6 +137,29 @@ class SocialPersistenceTest {
         assertEquals(2, next.size());
         assertFalse(next.stream().anyMatch(seen::contains));
         assertThrows(IllegalArgumentException.class, () -> store.choose(OWNER, seen.get(1), true, boundary));
+    }
+
+    @Test
+    void reservedCardReadsFollowTheCurrentSession(@TempDir Path folder) throws IOException {
+        final var campus = new SqliteDataAccessBundle(folder.resolve("sessions.db").toString());
+        final var profiles = new ProfileInteractor(new CardStore(campus.socialTransactions(), CLOCK));
+        final var answers = form(ProfileForm.MATCH, List.of(samplePhoto()));
+        for (String id : List.of(OWNER, PEER, "other")) {
+            campus.signupDataAccess().saveUser(new CommonUserFactory().create(id, id, "demo hash"));
+            profiles.save(id, profiles.edit(id), answers);
+        }
+        final var session = new SessionViewModel();
+        final var discovery = new DiscoveryInteractor(BuddyDiscoveryFeature.store(campus), CLOCK);
+        final var social = new SocialController(() -> session.getState().getUserId(), profiles, discovery, null, null);
+        session.setState(SessionState.loggedIn(OWNER, OWNER, OWNER));
+        assertTrue(social.enter().contains(PEER));
+        assertEquals(PEER, social.introduction(PEER).getId());
+        session.setState(SessionState.loggedOut());
+        assertThrows(IllegalStateException.class, () -> social.introduction(PEER));
+        session.setState(SessionState.loggedIn("other", "other", "other"));
+        assertThrows(IllegalArgumentException.class, () -> social.introduction(PEER));
+        assertTrue(social.enter().contains(PEER));
+        assertEquals(PEER, social.introduction(PEER).getId());
     }
 
     private static ProfileForm form(String visibility, List<String> photos) {
