@@ -41,12 +41,11 @@ public final class MeetupRanking {
      * Ranks by shared interests until a later round has a completed survey. The chosen focus then comes first.
      * @param own viewer's current profile signals
      * @param available previously unseen, eligible candidates
-     * @param model the viewer's own learned card preferences
      * @param firstRound whether this is the first round for the account
      * @param limit maximum number of introductions
      * @return ordered candidate IDs
      */
-    public List<String> rank(DiscoverySignals own, Map<String, DiscoverySignals> available, DiscoveryPreferences model,
+    public List<String> rank(DiscoverySignals own, Map<String, DiscoverySignals> available,
             boolean firstRound, int limit) {
         final Map<String, Integer> scores = new HashMap<>();
         final Set<String> preferred = new HashSet<>();
@@ -56,7 +55,7 @@ public final class MeetupRanking {
             if (allowsIntroduction(peer)) {
                 int score = own.sharedInterests(signals);
                 if (!firstRound && focus != null) {
-                    score = own.relevance(signals, model) + positiveBonus(given.get(peer));
+                    score += positiveBonus(given.get(peer));
                     if (own.matchesFocus(signals, focus)) {
                         preferred.add(peer);
                     }
@@ -94,7 +93,7 @@ public final class MeetupRanking {
     private static int positiveBonus(MeetupSignal signal) {
         int result = 0;
         if (signal != null && signal.getScore() >= HIGH_RATING && signal.getMeetAgain() == MeetAgain.YES) {
-            result = DiscoveryPreferences.SCALE;
+            result = 1;
         }
         return result;
     }

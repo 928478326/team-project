@@ -7,16 +7,15 @@ import java.util.Map;
 import java.util.Set;
 import java.util.function.ToIntBiFunction;
 
-import org.json.JSONArray;
 import org.json.JSONObject;
 
-import entity.DiscoveryPreferences;
 import entity.DiscoverySignals;
+import entity.MatchFactors;
 import entity.MeetupRanking;
 import entity.WeeklyTimes;
 import use_case.discover_people.DiscoveryDataAccessInterface;
 
-/** Atomically reserves previously unseen people and learns from the exact categories shown. */
+/** Reserves unseen introductions and records mutual decisions in one transaction. */
 public final class DiscoveryStore implements DiscoveryDataAccessInterface {
     private static final String TIMES = "times";
     private static final String SEEN = "shown";
@@ -42,12 +41,10 @@ public final class DiscoveryStore implements DiscoveryDataAccessInterface {
             final boolean firstRound = previous == null;
             final boolean useCourses = ranking.usesCourses(firstRound);
             final Map<String, DiscoverySignals> available = candidates(rows, actor, useCourses);
-            final var model = new DiscoveryPreferences(CardStore.weights(rows, actor));
-            batch = ranking.rank(CardStore.signals(rows, actor, useCourses), available, model, firstRound, limit);
+            batch = ranking.rank(CardStore.signals(rows, actor, useCourses), available, firstRound, limit);
             rows.put(ROUND, actor, START, now.toString());
             for (String peer : batch) {
-                final JSONObject snapshot = new JSONObject().put(START, now.toString())
-                        .put("categories", new JSONArray(available.get(peer).getCategories()));
+                final JSONObject snapshot = new JSONObject().put(START, now.toString());
                 rows.put(SEEN, actor, peer, snapshot.toString());
             }
         }
@@ -89,10 +86,7 @@ public final class DiscoveryStore implements DiscoveryDataAccessInterface {
     }
 
     private static Void choose(SocialRows rows, String actor, String peer, boolean like, Instant now) {
-        final JSONObject card = activeCard(rows, actor, peer);
-        final Set<String> categories = Set.copyOf(CardStore.list(card.getJSONArray("categories")));
-        final DiscoveryPreferences model = new DiscoveryPreferences(CardStore.weights(rows, actor));
-        model.learn(categories, like).forEach((tag, score) -> rows.put("weights", actor, tag, score.toString()));
+        activeCard(rows, actor, peer);
         rows.put(LIKES, actor, peer, Boolean.toString(like));
         if (like && Boolean.parseBoolean(rows.entries(LIKES, peer).get(actor))) {
             rows.put("matches", actor, peer, now.toString());
@@ -109,9 +103,12 @@ public final class DiscoveryStore implements DiscoveryDataAccessInterface {
     public ToIntBiFunction<String, Instant> eventScorer(String actor) {
         return transactions.transact(false, rows -> {
             final Set<String> interests = rows.interests(actor);
-            final DiscoveryPreferences model = new DiscoveryPreferences(CardStore.weights(rows, actor));
             final String times = CardStore.metadata(rows, actor).optString(TIMES);
-            return (category, starts) -> model.score(interests, Set.of(category)) + WeeklyTimes.bonus(times, starts);
+            return (category, starts) -> {
+                final int interest = Boolean.compare(interests.contains(category), false);
+                final int available = Boolean.compare(WeeklyTimes.includes(times, starts), false);
+                return (int) new MatchFactors(interest, 0, available, 0, false).withHistory(0);
+            };
         });
     }
 }
