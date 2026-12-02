@@ -14,6 +14,7 @@ import use_case.match_course_buddies.MatchCourseBuddiesDataAccessInterface;
 import use_case.rate_buddy.RateBuddyDataAccessInterface;
 import use_case.recommend_buddies.LlmRecommendationGateway;
 import use_case.recommend_buddies.RecommendBuddiesDataAccessInterface;
+import use_case.remind_events.ReminderNotificationStore;
 import use_case.signup.SignupDataAccessInterface;
 import use_case.view_calendar.CalendarExportGateway;
 import use_case.view_calendar.PublicHolidayGateway;
@@ -156,4 +157,10 @@ public interface DataAccessBundle {
      * @return notification update port
      */
     MarkNotificationReadDataAccessInterface markNotificationReadDataAccess();
+
+    /**
+     * Supplies idempotent reminder and notification delivery storage.
+     * @return the notification write port
+     */
+    ReminderNotificationStore reminderNotificationStore();
 }

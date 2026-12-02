@@ -4,6 +4,8 @@ import java.awt.BorderLayout;
 import java.awt.FlowLayout;
 import java.util.List;
 import java.util.Objects;
+import java.util.function.BiPredicate;
+import java.util.function.Consumer;
 
 import javax.swing.BorderFactory;
 import javax.swing.JButton;
@@ -12,6 +14,7 @@ import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.JTable;
 import javax.swing.ListSelectionModel;
+import javax.swing.Timer;
 import javax.swing.table.DefaultTableModel;
 
 import interface_adapter.notifications.MarkNotificationReadController;
@@ -25,13 +28,14 @@ public final class NotificationPanel extends JPanel {
     private static final int MESSAGE_WIDTH = 360;
     private static final int ROW_HEIGHT = 28;
     private static final int MESSAGE_COLUMN = 2;
+    private static final int REFRESH_INTERVAL_MS = 60_000;
     private final NotificationViewModel viewModel;
-    private final ViewNotificationsController viewController;
     private final MarkNotificationReadController readController;
     private final JLabel summary = new JLabel();
     private final JLabel status = new JLabel();
     private final JButton refreshButton = new JButton("Refresh");
     private final JButton readButton = new JButton("Mark as read");
+    private final JButton openButton = new JButton("Open related page");
     private final DefaultTableModel tableModel = new DefaultTableModel(
             new String[]{"Status", "Type", "Message", "Received"}, 0) {
         @Override
@@ -40,11 +44,18 @@ public final class NotificationPanel extends JPanel {
         }
     };
     private final JTable table = new JTable(tableModel);
+    private final Timer timer = new Timer(REFRESH_INTERVAL_MS, event -> {
+        refreshData();
+    });
+    private Consumer<String> refreshAction;
+    private BiPredicate<String, String> openAction;
+    private List<NotificationState.NotificationRow> displayedRows = List.of();
+    private String displayedOwner = "";
 
     public NotificationPanel(NotificationViewModel viewModel, ViewNotificationsController viewController,
             MarkNotificationReadController readController) {
         this.viewModel = Objects.requireNonNull(viewModel);
-        this.viewController = Objects.requireNonNull(viewController);
+        this.refreshAction = Objects.requireNonNull(viewController)::execute;
         this.readController = Objects.requireNonNull(readController);
         buildLayout();
         bindActions();
@@ -60,6 +71,8 @@ public final class NotificationPanel extends JPanel {
         readButton.setName("markNotificationRead");
         actions.add(refreshButton);
         actions.add(readButton);
+        openButton.setName("openNotificationTarget");
+        actions.add(openButton);
         header.add(summary, BorderLayout.CENTER);
         header.add(actions, BorderLayout.EAST);
         table.setName("notificationTable");
@@ -78,6 +91,9 @@ public final class NotificationPanel extends JPanel {
         readButton.addActionListener(event -> {
             markSelectedRead();
         });
+        openButton.addActionListener(event -> {
+            openSelected();
+        });
         table.getSelectionModel().addListSelectionListener(event -> {
             updateActions();
         });
@@ -89,7 +105,52 @@ public final class NotificationPanel extends JPanel {
     /** Reloads notifications for the active account. */
     public void refreshData() {
         if (!viewModel.currentUserId().isEmpty()) {
-            viewController.execute(viewModel.currentUserId());
+            refreshAction.accept(viewModel.currentUserId());
+        }
+    }
+
+    /**
+     * Installs reminder synchronization before list refresh.
+     * @param action refresh action accepting the current user ID
+     */
+    public void setRefreshAction(Consumer<String> action) {
+        refreshAction = Objects.requireNonNull(action);
+    }
+
+    /**
+     * Installs navigation using the notification type and target identifier.
+     * @param action returns true if a destination was opened
+     */
+    public void setOpenAction(BiPredicate<String, String> action) {
+        openAction = Objects.requireNonNull(action);
+        updateActions();
+    }
+
+    @Override
+    public void addNotify() {
+        super.addNotify();
+        timer.start();
+    }
+
+    @Override
+    public void removeNotify() {
+        timer.stop();
+        super.removeNotify();
+    }
+
+    private void openSelected() {
+        final int selected = table.getSelectedRow();
+        final NotificationState state = viewModel.getState();
+        if (openButton.isEnabled() && hasActiveOwner() && selected >= 0 && selected < state.getRows().size()) {
+            final NotificationState.NotificationRow row = state.getRows().get(selected);
+            if (openAction.test(row.getType(), row.getTargetId())) {
+                if (!row.isRead()) {
+                    readController.execute(viewModel.currentUserId(), row.getNotificationId());
+                }
+            }
+            else {
+                status.setText("The related page is not available in this version.");
+            }
         }
     }
 
@@ -111,8 +172,13 @@ public final class NotificationPanel extends JPanel {
 
     private void render() {
         final NotificationState state = viewModel.getState();
+        final String previousId = selectedNotificationId(state.getOwnerUserId());
         tableModel.setRowCount(0);
+        displayedRows = List.of();
+        displayedOwner = "";
         if (hasActiveOwner()) {
+            displayedRows = state.getRows();
+            displayedOwner = state.getOwnerUserId();
             for (NotificationState.NotificationRow row : state.getRows()) {
                 String readStatus = "Unread";
                 if (row.isRead()) {
@@ -127,6 +193,7 @@ public final class NotificationPanel extends JPanel {
                 message = "No notifications yet.";
             }
             status.setText(message);
+            restoreSelection(previousId);
         }
         else {
             summary.setText("Notifications");
@@ -135,11 +202,29 @@ public final class NotificationPanel extends JPanel {
         updateActions();
     }
 
+    private String selectedNotificationId(String owner) {
+        final int selected = table.getSelectedRow();
+        String selectedId = "";
+        if (owner.equals(displayedOwner) && selected >= 0 && selected < displayedRows.size()) {
+            selectedId = displayedRows.get(selected).getNotificationId();
+        }
+        return selectedId;
+    }
+
+    private void restoreSelection(String notificationId) {
+        for (int index = 0; index < displayedRows.size(); index++) {
+            if (displayedRows.get(index).getNotificationId().equals(notificationId)) {
+                table.setRowSelectionInterval(index, index);
+            }
+        }
+    }
+
     private void updateActions() {
         final List<NotificationState.NotificationRow> rows = viewModel.getState().getRows();
         final int selected = table.getSelectedRow();
         refreshButton.setEnabled(!viewModel.currentUserId().isEmpty());
-        readButton.setEnabled(hasActiveOwner() && selected >= 0 && selected < rows.size()
-                && !rows.get(selected).isRead());
+        final boolean hasSelection = hasActiveOwner() && selected >= 0 && selected < rows.size();
+        readButton.setEnabled(hasSelection && !rows.get(selected).isRead());
+        openButton.setEnabled(openAction != null && hasSelection);
     }
 }

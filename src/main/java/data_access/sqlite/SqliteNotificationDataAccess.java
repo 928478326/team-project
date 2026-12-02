@@ -12,11 +12,12 @@ import java.util.Objects;
 import entity.Notification;
 import entity.NotificationType;
 import use_case.mark_notification_read.MarkNotificationReadDataAccessInterface;
+import use_case.remind_events.ReminderNotificationStore;
 import use_case.view_notifications.ViewNotificationsDataAccessInterface;
 
 /** Persistent notification storage, scoped to the recipient on every read and update. */
 public final class SqliteNotificationDataAccess implements ViewNotificationsDataAccessInterface,
-        MarkNotificationReadDataAccessInterface {
+        MarkNotificationReadDataAccessInterface, ReminderNotificationStore {
     private static final int TYPE_PARAMETER = 3;
     private static final int MESSAGE_PARAMETER = 4;
     private static final int TARGET_PARAMETER = 5;
@@ -96,5 +97,34 @@ public final class SqliteNotificationDataAccess implements ViewNotificationsData
                 NotificationType.valueOf(rows.getString("type")), rows.getString("message"),
                 rows.getString("target_id"), Instant.parse(rows.getString("created_at")),
                 rows.getBoolean("is_read"));
+    }
+
+    @Override
+    public boolean saveIfAbsent(Notification notification) {
+        final String sql = "INSERT INTO notifications (notification_id, user_id, type, message, "
+                + "target_id, created_at, is_read) VALUES (?, ?, ?, ?, ?, ?, ?) "
+                + "ON CONFLICT(notification_id) DO NOTHING";
+        try (Connection connection = database.openConnection();
+                PreparedStatement statement = connection.prepareStatement(sql)) {
+            bindNotification(statement, notification);
+            return statement.executeUpdate() == 1;
+        }
+        catch (SQLException exception) {
+            throw new IllegalStateException("Could not deliver notification.", exception);
+        }
+    }
+
+    @Override
+    public void deleteOwned(String userId, String notificationId) {
+        final String sql = "DELETE FROM notifications WHERE user_id = ? AND notification_id = ?";
+        try (Connection connection = database.openConnection();
+                PreparedStatement statement = connection.prepareStatement(sql)) {
+            statement.setString(1, userId);
+            statement.setString(2, notificationId);
+            statement.executeUpdate();
+        }
+        catch (SQLException exception) {
+            throw new IllegalStateException("Could not remove notification.", exception);
+        }
     }
 }

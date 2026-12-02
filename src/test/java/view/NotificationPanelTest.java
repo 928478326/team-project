@@ -73,6 +73,48 @@ class NotificationPanelTest {
         assertFalse(fixture.bell.isEnabled());
     }
 
+    @Test
+    void refreshPreservesSelectionAndOpeningMarksRead() throws InterruptedException, InvocationTargetException {
+        SwingUtilities.invokeAndWait(NotificationPanelTest::verifyOpenAndRefresh);
+    }
+
+    private static void verifyOpenAndRefresh() {
+        final Fixture fixture = new Fixture();
+        fixture.signIn(OWNER);
+        fixture.panel.refreshData();
+        final JTable table = (JTable) find(fixture.panel, "notificationTable");
+        fixture.panel.setOpenAction((type, target) -> {
+            assertEquals("EVENT_REMINDER", type);
+            assertEquals("event-one", target);
+            return true;
+        });
+        table.setRowSelectionInterval(0, 0);
+        fixture.panel.refreshData();
+        assertEquals(0, table.getSelectedRow());
+        final JButton open = (JButton) find(fixture.panel, "openNotificationTarget");
+        open.doClick();
+        assertTrue(fixture.dao.findNotificationsByUser(OWNER).get(0).isRead());
+    }
+
+    @Test
+    void unavailableTargetDoesNotMarkRead() throws InterruptedException, InvocationTargetException {
+        SwingUtilities.invokeAndWait(NotificationPanelTest::verifyUnavailableTarget);
+    }
+
+    private static void verifyUnavailableTarget() {
+        final Fixture fixture = new Fixture();
+        fixture.signIn(OWNER);
+        fixture.panel.refreshData();
+        fixture.panel.setOpenAction((type, target) -> {
+            return false;
+        });
+        final JTable table = (JTable) find(fixture.panel, "notificationTable");
+        table.setRowSelectionInterval(0, 0);
+        final JButton open = (JButton) find(fixture.panel, "openNotificationTarget");
+        open.doClick();
+        assertFalse(fixture.dao.findNotificationsByUser(OWNER).get(0).isRead());
+    }
+
     private static Component find(Component component, String name) {
         Component found = null;
         if (name.equals(component.getName())) {

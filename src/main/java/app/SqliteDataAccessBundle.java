@@ -19,6 +19,7 @@ import use_case.mark_notification_read.MarkNotificationReadDataAccessInterface;
 import use_case.match_course_buddies.MatchCourseBuddiesDataAccessInterface;
 import use_case.rate_buddy.RateBuddyDataAccessInterface;
 import use_case.recommend_buddies.RecommendBuddiesDataAccessInterface;
+import use_case.remind_events.ReminderNotificationStore;
 import use_case.signup.SignupDataAccessInterface;
 import use_case.view_calendar.ViewCalendarDataAccessInterface;
 import use_case.view_notifications.ViewNotificationsDataAccessInterface;
@@ -121,6 +122,11 @@ public final class SqliteDataAccessBundle extends AbstractGatewayBundle {
 
     @Override
     public MarkNotificationReadDataAccessInterface markNotificationReadDataAccess() {
+        return notificationDao;
+    }
+
+    @Override
+    public ReminderNotificationStore reminderNotificationStore() {
         return notificationDao;
     }
 }
