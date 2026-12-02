@@ -11,6 +11,7 @@ import org.json.JSONObject;
 
 import entity.DiscoverySignals;
 import use_case.social_profile.Availability;
+import use_case.social_profile.ProfileCard;
 import use_case.social_profile.ProfileDataAccessInterface;
 import use_case.social_profile.ProfileForm;
 
@@ -41,6 +42,14 @@ public final class CardStore implements ProfileDataAccessInterface {
         return new ProfileForm(Set.copyOf(list(meta.optJSONArray(GOALS))), rows.interests(id),
                 Set.copyOf(list(meta.optJSONArray(FORMATS))), meta.optString(VISIBILITY), rows.bio(id),
                 photos, new Availability(meta.optString(TIMES), meta.optString(PLACE)));
+    }
+
+    @Override
+    public ProfileCard introduction(String viewer, String target) {
+        return transactions.transact(false, rows -> {
+            DiscoveryStore.activeCard(rows, viewer, target);
+            return new ProfileCard(target, rows.name(target), read(rows, target));
+        });
     }
 
     @Override

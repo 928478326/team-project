@@ -55,8 +55,8 @@ class SocialPersistenceTest {
         profiles.save("nopicture", profiles.edit("nopicture"), form(ProfileForm.MATCH, List.of()));
         profiles.save("hidden", profiles.edit("hidden"), form(ProfileForm.PRIVATE, List.of(photo)));
         profiles.save("public", profiles.edit("public"), form(ProfileForm.PUBLIC, List.of(photo)));
-        verifyVisibility(profiles, photo);
         assertEquals(List.of(PEER), rounds.enter(OWNER));
+        verifyVisibility(profiles, photo);
         final int before = discovery.eventScorer(OWNER).applyAsInt(INTEREST, NOW);
         rounds.decide(OWNER, PEER, true);
         assertTrue(discovery.eventScorer(OWNER).applyAsInt(INTEREST, NOW) > before);
@@ -74,9 +74,9 @@ class SocialPersistenceTest {
 
     private static void verifyVisibility(ProfileInteractor profiles, String photo) {
         assertEquals("About me", profiles.open(OWNER, "public").getBio());
-        assertEquals(PEER, profiles.introduction(PEER).getId());
-        assertThrows(IllegalArgumentException.class, () -> profiles.introduction("public"));
-        assertThrows(IllegalArgumentException.class, () -> profiles.introduction("nopicture"));
+        assertEquals(PEER, profiles.introduction(OWNER, PEER).getId());
+        assertThrows(IllegalArgumentException.class, () -> profiles.introduction(OWNER, "public"));
+        assertThrows(IllegalArgumentException.class, () -> profiles.introduction(OWNER, "nopicture"));
         assertThrows(IllegalArgumentException.class, () -> profiles.open(OWNER, "hidden"));
         assertEquals(List.of(photo), profiles.open("hidden", "hidden").getPhotos());
     }

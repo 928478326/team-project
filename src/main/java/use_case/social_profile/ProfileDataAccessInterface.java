@@ -19,6 +19,14 @@ public interface ProfileDataAccessInterface {
     boolean writeIfUnchanged(String id, ProfileForm original, ProfileForm form);
 
     /**
+     * Reads an active reservation and its visible card in one transaction.
+     * @param viewer signed-in student who reserved the card
+     * @param target offered student ID
+     * @return current card if both students still permit the introduction
+     */
+    ProfileCard introduction(String viewer, String target);
+
+    /**
      * Returns the student's display name.
      * @param id student ID
      * @return current display name

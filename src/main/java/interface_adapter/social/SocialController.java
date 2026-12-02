@@ -120,8 +120,7 @@ public final class SocialController {
      * @return current introduction
      */
     public PublicCardState introduction(String peer) {
-        actor();
-        return new PublicCardState(profiles.introduction(peer));
+        return new PublicCardState(profiles.introduction(actor(), peer));
     }
 
     private String actor() {
