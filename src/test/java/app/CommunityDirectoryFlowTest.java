@@ -5,11 +5,13 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.awt.Component;
 import java.awt.Container;
+import java.awt.event.MouseEvent;
 import java.nio.file.Path;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.ArrayDeque;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Set;
@@ -77,6 +79,45 @@ class CommunityDirectoryFlowTest {
         assertEquals("study", visits.get(0).getSubjectId());
     }
 
+    @Test
+    void dropdownRefreshAndDirectoryReturnKeepCommunityVisitsDistinct(@TempDir Path directory) throws Exception {
+        final var campus = new SqliteDataAccessBundle(directory.resolve("dropdown.db").toString());
+        assertTrue(campus.signupDataAccess().saveUser(new CommonUserFactory().create(ACTOR, ACTOR, "hash")));
+        SwingUtilities.invokeAndWait(() -> checkDropdown(campus));
+        final var visits = campus.socialTransactions().transact(false, rows -> rows.activityHistory(ACTOR, NOW));
+        assertEquals(1, visits.size());
+        assertEquals("study", visits.get(0).getSubjectId());
+    }
+
+    private static void checkDropdown(SqliteDataAccessBundle campus) {
+        final var screen = new Screen(campus, NOW);
+        final var feed = find(screen.shell, CommunityEventsView.class, Component::isVisible);
+        final var combo = find(feed, JComboBox.class,
+                item -> "All communities".equals(String.valueOf(item.getSelectedItem())));
+        final List<Object> shown = new ArrayList<>();
+        feed.addPropertyChangeListener(CommunityEventsView.COMMUNITY_SHOWN, event -> shown.add(event.getNewValue()));
+        choose(combo, FOOD);
+        screen.directory();
+        button(screen.shell, "Back to events").doClick();
+        screen.reading.read();
+        choose(combo, STUDY);
+        screen.reading.read();
+        assertEquals(List.of("food", "food", "study"), shown);
+        choose(combo, "Recommended for you");
+        screen.reading.read();
+        choose(combo, "All communities");
+        screen.reading.read();
+    }
+
+    private static void choose(JComboBox<?> combo, String name) {
+        int index = 0;
+        while (index < combo.getItemCount() && !name.equals(combo.getItemAt(index).toString())) {
+            index++;
+        }
+        assertTrue(index < combo.getItemCount(), "Missing filter: " + name);
+        combo.setSelectedIndex(index);
+    }
+
     private static void checkNavigation(SqliteDataAccessBundle campus) {
         final var screen = new Screen(campus, NOW);
         final JTable table = screen.directory();
@@ -89,6 +130,8 @@ class CommunityDirectoryFlowTest {
         assertEquals(1, events.getRowCount());
         assertEquals("Exam review", events.getValueAt(0, 2));
         events.setRowSelectionInterval(0, 0);
+        events.dispatchEvent(new MouseEvent(events, MouseEvent.MOUSE_RELEASED, 0, 0, 1, 1,
+                1, false, MouseEvent.BUTTON1));
         screen.reading.read();
         final var visits = campus.socialTransactions().transact(false, rows -> rows.activityHistory(ACTOR, NOW));
         assertTrue(visits.isEmpty(), "Opening an event ends time spent browsing its community.");
@@ -171,7 +214,7 @@ class CommunityDirectoryFlowTest {
             final var feed = find(shell, CommunityEventsView.class, item -> true);
             final var history = new RecommendationHistoryFeature(campus, clock);
             reading = new CommunityReadingTime(feed, session, history.views());
-            CommunityDirectoryFeature.bindTracking(feed, reading.getTracking());
+            new CommunityFeedVisits(feed, session, reading.getTracking());
             session.setState(SessionState.loggedIn(ACTOR, ACTOR, "Student"));
             session.firePropertyChanged();
         }

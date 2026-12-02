@@ -68,18 +68,7 @@ final class CommunityDirectoryFeature {
         directory.setController(new CommunityDirectoryController(new CommunitySuggestionsInteractor(catalog, clock),
                 history::ranker, new CommunityDirectoryPresenter(results)));
         directory.enableImpressions(new VisibleImpressionController(history.impressions(), Surface.COMMUNITY));
-        bindTracking(feed, new RecommendationTracking(feed, session, new ActiveDwellController(history.views())));
-    }
-
-    static void bindTracking(CommunityEventsView feed, RecommendationTracking tracking) {
-        feed.addPropertyChangeListener(CommunityEventsView.COMMUNITY_SELECTION, event -> {
-            if (event.getNewValue() == null) {
-                tracking.clear();
-            }
-            else {
-                tracking.openCommunity((String) event.getNewValue());
-            }
-        });
-        feed.addPropertyChangeListener("eventOpened", event -> tracking.clear());
+        new CommunityFeedVisits(feed, session,
+                new RecommendationTracking(feed, session, new ActiveDwellController(history.views())));
     }
 }
