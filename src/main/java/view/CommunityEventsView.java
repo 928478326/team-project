@@ -47,6 +47,7 @@ import interface_adapter.social.SocialController;
  */
 public final class CommunityEventsView extends JPanel implements PropertyChangeListener {
 
+    public static final String EVENT_OPENED = "eventOpened";
     private static final String ALL_COMMUNITIES_ID = "ALL";
     /** A single space keeps an empty label at its normal height. */
     private static final String BLANK_LABEL = " ";
@@ -208,6 +209,8 @@ public final class CommunityEventsView extends JPanel implements PropertyChangeL
                 showSelectedEvent();
             }
         });
+
+        EventTableActions.install(eventTable, () -> firePropertyChange(EVENT_OPENED, null, selectedRow()));
 
         detailsArea.setEditable(false);
         detailsArea.setLineWrap(true);
