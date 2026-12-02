@@ -14,18 +14,16 @@ public final class ProfileInteractor implements ProfileInputBoundary {
     }
 
     @Override
-    public void save(String owner, ProfileForm answers) {
+    public void save(String owner, ProfileForm original, ProfileForm answers) {
         answers.validate();
-        store.write(owner, answers);
+        if (!store.writeIfUnchanged(owner, original, answers)) {
+            throw new IllegalStateException("Your matching profile changed. Reload saved answers and try again.");
+        }
     }
 
     @Override
-    public ProfileCard introduction(String target) {
-        final ProfileForm form = store.read(target);
-        if (!form.isMatching() || form.getPhotos().isEmpty()) {
-            throw new IllegalArgumentException("This introduction is no longer available.");
-        }
-        return new ProfileCard(target, store.displayName(target), form);
+    public ProfileCard introduction(String viewer, String target) {
+        return store.introduction(viewer, target);
     }
 
     @Override

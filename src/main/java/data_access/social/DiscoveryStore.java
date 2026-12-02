@@ -69,12 +69,7 @@ public final class DiscoveryStore implements DiscoveryDataAccessInterface {
         return result;
     }
 
-    @Override
-    public void choose(String actor, String peer, boolean like, Instant now) {
-        transactions.transact(true, rows -> choose(rows, actor, peer, like, now));
-    }
-
-    private static Void choose(SocialRows rows, String actor, String peer, boolean like, Instant now) {
+    static JSONObject activeCard(SocialRows rows, String actor, String peer) {
         final String shown = rows.entries(SEEN, actor).get(peer);
         final String start = rows.entries(ROUND, actor).get(START);
         if (shown == null || !ranking(rows, actor).allowsIntroduction(peer) || !CardStore.matching(rows, actor)
@@ -85,6 +80,16 @@ public final class DiscoveryStore implements DiscoveryDataAccessInterface {
         if (!card.getString(START).equals(start) || rows.entries(LIKES, actor).containsKey(peer)) {
             throw new IllegalArgumentException("This card has already closed.");
         }
+        return card;
+    }
+
+    @Override
+    public void choose(String actor, String peer, boolean like, Instant now) {
+        transactions.transact(true, rows -> choose(rows, actor, peer, like, now));
+    }
+
+    private static Void choose(SocialRows rows, String actor, String peer, boolean like, Instant now) {
+        final JSONObject card = activeCard(rows, actor, peer);
         final Set<String> categories = Set.copyOf(CardStore.list(card.getJSONArray("categories")));
         final DiscoveryPreferences model = new DiscoveryPreferences(CardStore.weights(rows, actor));
         model.learn(categories, like).forEach((tag, score) -> rows.put("weights", actor, tag, score.toString()));

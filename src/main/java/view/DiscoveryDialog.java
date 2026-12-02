@@ -58,7 +58,10 @@ final class DiscoveryDialog extends JDialog {
         footer.add(actions);
         content.add(footer, BorderLayout.SOUTH);
         setContentPane(content);
-        full.addActionListener(event -> PublicCardDialog.show(this, controller, remaining.getFirst()));
+        full.addActionListener(event -> {
+            PublicCardDialog.show(this, () -> controller.introduction(remaining.getFirst()));
+            render();
+        });
         bind("LEFT", pass, false);
         bind("RIGHT", like, true);
         retry.addActionListener(event -> render());
