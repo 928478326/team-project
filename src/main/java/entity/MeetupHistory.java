@@ -15,9 +15,10 @@ import entity.MeetupFeedback.MeetAgain;
 
 /** A private, directional view of one student's actual meetups for the current round. */
 public final class MeetupHistory {
-    public static final int DEFAULT_FOCUS_BONUS = 2 * DiscoveryPreferences.SCALE;
-    private static final int MAX_FOCUS_BONUS = 3 * DiscoveryPreferences.SCALE;
-    private static final int POSITIVE_BONUS = 2 * DiscoveryPreferences.SCALE;
+    static final int INTEREST_POINTS = 100;
+    public static final int DEFAULT_FOCUS_BONUS = 2 * INTEREST_POINTS;
+    private static final int MAX_FOCUS_BONUS = 3 * INTEREST_POINTS;
+    private static final int POSITIVE_BONUS = 2 * INTEREST_POINTS;
     private static final int HIGH_STARS = 4;
     private static final BinaryOperator<MeetupSignal> LATEST = BinaryOperator.maxBy(
             Comparator.nullsFirst(Comparator.comparing(MeetupSignal::getRatedAt).thenComparing(MeetupSignal::getEventId)

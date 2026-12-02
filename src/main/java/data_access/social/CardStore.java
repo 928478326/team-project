@@ -1,9 +1,7 @@
 package data_access.social;
 
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.Set;
 
 import org.json.JSONArray;
@@ -82,9 +80,8 @@ public final class CardStore implements ProfileDataAccessInterface {
 
     static DiscoverySignals signals(SocialRows rows, String id) {
         final JSONObject meta = metadata(rows, id);
-        return new DiscoverySignals(rows.interests(id), Set.copyOf(list(meta.optJSONArray(GOALS))),
-                Set.copyOf(list(meta.optJSONArray(FORMATS))), rows.courses(id), meta.optString(TIMES),
-                meta.optString(PLACE));
+        return new DiscoverySignals(rows.interests(id), Set.copyOf(list(meta.optJSONArray(FORMATS))),
+                rows.courses(id), meta.optString(TIMES));
     }
 
     static List<String> list(JSONArray array) {
@@ -92,12 +89,6 @@ public final class CardStore implements ProfileDataAccessInterface {
         if (array != null) {
             array.forEach(value -> result.add(value.toString()));
         }
-        return result;
-    }
-
-    static Map<String, Integer> weights(SocialRows rows, String actor) {
-        final Map<String, Integer> result = new HashMap<>();
-        rows.entries("weights", actor).forEach((key, value) -> result.put(key, Integer.valueOf(value)));
         return result;
     }
 }

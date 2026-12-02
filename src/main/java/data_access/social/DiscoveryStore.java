@@ -13,20 +13,19 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 
 import entity.DiscoveryMatch;
-import entity.DiscoveryPreferences;
 import entity.DiscoverySignals;
+import entity.MatchFactors;
 import entity.MeetupHistory;
 import entity.WeeklyTimes;
 import use_case.discover_people.DiscoveryDataAccessInterface;
 
-/** Atomically reserves previously unseen people and learns from the exact categories shown. */
+/** Reserves unseen introductions and records mutual decisions in one transaction. */
 public final class DiscoveryStore implements DiscoveryDataAccessInterface {
     private static final String TIMES = "times";
     private static final String SEEN = "shown";
     private static final String ROUND = "round";
     private static final String START = "start";
     private static final String LIKES = "likes";
-    private static final String CATEGORIES = "categories";
     private static final String REASONS = "reasons";
     private static final String ROSTER = "roster";
     private final SocialTransactions transactions;
@@ -55,7 +54,6 @@ public final class DiscoveryStore implements DiscoveryDataAccessInterface {
             rows.put(ROUND, actor, START, now.toString());
             for (String peer : batch) {
                 final JSONObject snapshot = new JSONObject().put(START, now.toString())
-                        .put(CATEGORIES, new JSONArray(available.get(peer).getCategories()))
                         .put(REASONS, new JSONArray(available.get(peer).getReasons()));
                 rows.put(SEEN, actor, peer, snapshot.toString());
             }
@@ -68,11 +66,10 @@ public final class DiscoveryStore implements DiscoveryDataAccessInterface {
         final Set<String> shown = rows.entries(SEEN, actor).keySet();
         final MeetupHistory history = history(rows, actor);
         final DiscoverySignals own = CardStore.signals(rows, actor);
-        final DiscoveryPreferences model = new DiscoveryPreferences(CardStore.weights(rows, actor));
         rows.entries(ROSTER, "").forEach((peer, eligible) -> {
             if (Boolean.parseBoolean(eligible) && !actor.equals(peer) && !shown.contains(peer)
                     && !history.excludes(peer)) {
-                result.put(peer, own.assess(peer, CardStore.signals(rows, peer), model, history));
+                result.put(peer, own.assess(peer, CardStore.signals(rows, peer), history));
             }
         });
         return result;
@@ -136,9 +133,6 @@ public final class DiscoveryStore implements DiscoveryDataAccessInterface {
         if (card == null) {
             throw new IllegalArgumentException("This card is no longer available.");
         }
-        final Set<String> categories = Set.copyOf(CardStore.list(card.getJSONArray(CATEGORIES)));
-        final DiscoveryPreferences model = new DiscoveryPreferences(CardStore.weights(rows, actor));
-        model.learn(categories, like).forEach((tag, score) -> rows.put("weights", actor, tag, score.toString()));
         rows.put(LIKES, actor, peer, Boolean.toString(like));
         if (like && Boolean.parseBoolean(rows.entries(LIKES, peer).get(actor))) {
             rows.put("matches", actor, peer, now.toString());
@@ -155,9 +149,12 @@ public final class DiscoveryStore implements DiscoveryDataAccessInterface {
     public ToIntBiFunction<String, Instant> eventScorer(String actor) {
         return transactions.transact(false, rows -> {
             final Set<String> interests = rows.interests(actor);
-            final DiscoveryPreferences model = new DiscoveryPreferences(CardStore.weights(rows, actor));
             final String times = CardStore.metadata(rows, actor).optString(TIMES);
-            return (category, starts) -> model.score(interests, Set.of(category)) + WeeklyTimes.bonus(times, starts);
+            return (category, starts) -> {
+                final int interest = Boolean.compare(interests.contains(category), false);
+                final int available = Boolean.compare(WeeklyTimes.includes(times, starts), false);
+                return (int) new MatchFactors(interest, 0, available, 0, false).withHistory(0);
+            };
         });
     }
 }

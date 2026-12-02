@@ -117,6 +117,24 @@ class DiscoveryFeedbackRankingTest {
         assertFalse(discovery.canIntroduce(OWNER, FIRST));
     }
 
+    @Test
+    void legacyCardWeightsDoNotBreakAnInterestTie() {
+        for (String id : List.of(OWNER, FIRST, LAST)) {
+            profile(id);
+        }
+        setInterests(OWNER, Set.of("gaming", "sports"));
+        setInterests(LAST, Set.of("sports"));
+        rating(OWNER, "past-buddy", "latest", NOW, MeetAgain.UNSURE, Focus.NO_PREFERENCE);
+        rows.put("weights", OWNER, "sports", "800");
+        assertEquals(List.of(FIRST, LAST), claim());
+    }
+
+    private void setInterests(String id, Set<String> interests) {
+        final var form = cards.read(id);
+        cards.write(id, new ProfileForm(form.getGoals(), interests, form.getFormats(), form.getVisibility(),
+                form.getBio(), form.getPhotos(), form.getAvailability()));
+    }
+
     private void profile(String id) {
         accounts.putUser(new CommonUserFactory().create(id, id, "hash"));
         cards.write(id, new ProfileForm(Set.of("Meet new friends"), Set.of("gaming"), Set.of("Small group"),
