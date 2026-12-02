@@ -82,12 +82,21 @@ public final class SqliteDatabase {
         try {
             initializeUsers(sql);
             createMeetupTables(sql);
+            createNotificationTable(sql);
             sql.execute("COMMIT");
         }
         catch (SQLException ex) {
             sql.execute("ROLLBACK");
             throw ex;
         }
+    }
+
+    private static void createNotificationTable(Statement sql) throws SQLException {
+        sql.execute("CREATE TABLE IF NOT EXISTS notifications (notification_id TEXT PRIMARY KEY NOT NULL, "
+                + "user_id TEXT NOT NULL REFERENCES users(user_id), type TEXT NOT NULL, "
+                + "message TEXT NOT NULL, target_id TEXT NOT NULL, created_at TEXT NOT NULL, "
+                + "is_read INTEGER NOT NULL CHECK (is_read IN (0, 1)))");
+        sql.execute("CREATE INDEX IF NOT EXISTS notifications_by_user ON notifications (user_id)");
     }
 
     private static void initializeUsers(Statement sql) throws SQLException {

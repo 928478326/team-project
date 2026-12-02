@@ -39,6 +39,7 @@ public final class MainShellView extends JPanel implements PropertyChangeListene
     private final JPanel contentPanel = new JPanel(contentLayout);
     private final JLabel userLabel = new JLabel("Not signed in");
     private final JButton logoutButton = new JButton("Logout");
+    private final JPanel rightHeader = new JPanel(new FlowLayout(FlowLayout.RIGHT, GAP, 0));
     private final Map<String, Runnable> tabRefreshCallbacks = new LinkedHashMap<>();
 
     private LogoutController logoutController;
@@ -60,7 +61,6 @@ public final class MainShellView extends JPanel implements PropertyChangeListene
         final JPanel leftHeader = new JPanel(new FlowLayout(FlowLayout.LEFT, PADDING, 0));
         leftHeader.add(titleLabel);
 
-        final JPanel rightHeader = new JPanel(new FlowLayout(FlowLayout.RIGHT, GAP, 0));
         rightHeader.add(userLabel);
         rightHeader.add(logoutButton);
 
@@ -89,6 +89,16 @@ public final class MainShellView extends JPanel implements PropertyChangeListene
 
     public void setLogoutController(LogoutController logoutController) {
         this.logoutController = logoutController;
+    }
+
+    /**
+     * Registers a feature-owned action in the shared header.
+     * @param button action to display
+     */
+    public void addHeaderAction(JButton button) {
+        rightHeader.add(Objects.requireNonNull(button), 1);
+        rightHeader.revalidate();
+        rightHeader.repaint();
     }
 
     /**

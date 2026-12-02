@@ -9,6 +9,7 @@ import use_case.edit_schedule.CourseCatalogGateway;
 import use_case.edit_schedule.EditScheduleDataAccessInterface;
 import use_case.join_event.JoinEventDataAccessInterface;
 import use_case.login.LoginDataAccessInterface;
+import use_case.mark_notification_read.MarkNotificationReadDataAccessInterface;
 import use_case.match_course_buddies.MatchCourseBuddiesDataAccessInterface;
 import use_case.rate_buddy.RateBuddyDataAccessInterface;
 import use_case.recommend_buddies.LlmRecommendationGateway;
@@ -17,6 +18,7 @@ import use_case.signup.SignupDataAccessInterface;
 import use_case.view_calendar.CalendarExportGateway;
 import use_case.view_calendar.PublicHolidayGateway;
 import use_case.view_calendar.ViewCalendarDataAccessInterface;
+import use_case.view_notifications.ViewNotificationsDataAccessInterface;
 import use_case.view_rateable_buddies.ViewRateableBuddiesDataAccessInterface;
 
 /**
@@ -142,4 +144,16 @@ public interface DataAccessBundle {
      * @return the offline recommendation explanation service
      */
     LlmRecommendationGateway fallbackLlmGateway();
+
+    /**
+     * Provides the current user's notification query.
+     * @return notification query port
+     */
+    ViewNotificationsDataAccessInterface viewNotificationsDataAccess();
+
+    /**
+     * Provides the notification read-state update.
+     * @return notification update port
+     */
+    MarkNotificationReadDataAccessInterface markNotificationReadDataAccess();
 }

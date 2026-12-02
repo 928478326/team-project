@@ -131,6 +131,15 @@ public final class AppBuilder {
     }
 
     /**
+     * Registers the notification center and its use cases.
+     * @return this builder
+     */
+    public AppBuilder addNotificationUseCases() {
+        new NotificationFeature(mainShellView, sessionViewModel, dataAccessBundle, zoneId);
+        return this;
+    }
+
+    /**
      * Optional developer helper allowing Tracks B/C/D to launch directly into {@link MainShellView}
      * signed in as a seeded demo user (e.g., {@code --dev-user=henry}) while Track A is still
      * implementing Login/Signup.

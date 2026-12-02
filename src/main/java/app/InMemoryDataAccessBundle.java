@@ -2,6 +2,7 @@ package app;
 
 import data_access.in_memory.InMemoryCampusBuddyStore;
 import data_access.in_memory.InMemoryEventDataAccess;
+import data_access.in_memory.InMemoryNotificationDataAccess;
 import data_access.in_memory.InMemoryRatingDataAccess;
 import data_access.in_memory.InMemoryRecommendationDataAccess;
 import data_access.in_memory.InMemoryScheduleDataAccess;
@@ -14,11 +15,13 @@ import use_case.edit_profile.EditProfileDataAccessInterface;
 import use_case.edit_schedule.EditScheduleDataAccessInterface;
 import use_case.join_event.JoinEventDataAccessInterface;
 import use_case.login.LoginDataAccessInterface;
+import use_case.mark_notification_read.MarkNotificationReadDataAccessInterface;
 import use_case.match_course_buddies.MatchCourseBuddiesDataAccessInterface;
 import use_case.rate_buddy.RateBuddyDataAccessInterface;
 import use_case.recommend_buddies.RecommendBuddiesDataAccessInterface;
 import use_case.signup.SignupDataAccessInterface;
 import use_case.view_calendar.ViewCalendarDataAccessInterface;
+import use_case.view_notifications.ViewNotificationsDataAccessInterface;
 import use_case.view_rateable_buddies.ViewRateableBuddiesDataAccessInterface;
 
 /**
@@ -34,6 +37,7 @@ public final class InMemoryDataAccessBundle extends AbstractGatewayBundle {
     private final InMemoryScheduleDataAccess scheduleDao;
     private final InMemoryRatingDataAccess ratingDao;
     private final InMemoryRecommendationDataAccess recommendationDao;
+    private final InMemoryNotificationDataAccess notificationDao = new InMemoryNotificationDataAccess();
 
     public InMemoryDataAccessBundle() {
         this.store = InMemoryCampusBuddyStore.createSeeded(passwordHasher);
@@ -42,6 +46,7 @@ public final class InMemoryDataAccessBundle extends AbstractGatewayBundle {
         this.scheduleDao = new InMemoryScheduleDataAccess(store);
         this.ratingDao = new InMemoryRatingDataAccess(store);
         this.recommendationDao = new InMemoryRecommendationDataAccess(store);
+        seedNotifications();
     }
 
     @Override
@@ -107,5 +112,19 @@ public final class InMemoryDataAccessBundle extends AbstractGatewayBundle {
     @Override
     public RecommendBuddiesDataAccessInterface recommendBuddiesDataAccess() {
         return recommendationDao;
+    }
+
+    @Override
+    public ViewNotificationsDataAccessInterface viewNotificationsDataAccess() {
+        return notificationDao;
+    }
+
+    @Override
+    public MarkNotificationReadDataAccessInterface markNotificationReadDataAccess() {
+        return notificationDao;
+    }
+
+    private void seedNotifications() {
+        NotificationDemoData.seed(userDao, notificationDao);
     }
 }
