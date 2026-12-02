@@ -8,7 +8,6 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.List;
-import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -40,7 +39,7 @@ class RecommendEventsInteractorTest {
         campus.putParticipation(new Participation("other", "full", NOW));
         campus.putParticipation(new Participation(VIEWER, "joined", NOW));
         final var controller = controller(new PreferenceEventRanking(
-                (actor, now) -> new ActivityPreferences(Set.of(), "", null, Map.of("gaming", 1)),
+                (actor, now) -> new ActivityPreferences(Set.of(), "", null),
                 (actor, eligible) -> {
                     return eligible.entrySet().stream()
                             .map(entry -> new RankedActivity(entry.getKey(), entry.getValue(), false, 0))
@@ -48,13 +47,13 @@ class RecommendEventsInteractorTest {
                 }));
         controller.execute(VIEWER);
         final var state = model.getState();
-        assertEquals(List.of("later", "early"),
+        assertEquals(List.of("early", "later"),
                 state.getEvents().stream().map(EventRow::getEventId).collect(Collectors.toList()));
         assertEquals("recommended", state.getSelectedCommunityId());
         assertFalse(state.getCommunities().isEmpty());
         assertEquals("Unknown organizer", state.getEvents().get(0).getCreatorDisplayName());
         assertEquals(DESCRIPTION, state.getEvents().get(0).getDescription());
-        assertEquals("Open event in Gaming with seats available.", state.getEvents().get(0).getExplanation());
+        assertEquals("Open event in Study with seats available.", state.getEvents().get(0).getExplanation());
         assertEquals(VIEWER, state.getEvents().get(0).getRecommendationOwner());
         controller.execute("");
         assertTrue(state.getEvents().isEmpty());

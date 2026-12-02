@@ -10,12 +10,10 @@ import java.util.Map;
 import use_case.recommend_events.ActivityPreferences.Match;
 import use_case.recommend_events.RecommendEventsOutputData.EventItem;
 
-/** Orders by shared recommendation score, learned category preference and stable event ID. */
+/** Orders by shared recommendation score and stable event ID. */
 public final class PreferenceEventRanking implements EventRanking {
     private static final Comparator<RankedActivity> ORDER = Comparator.comparingDouble(RankedActivity::getPoints)
-            .reversed().thenComparing(Comparator.comparingInt((RankedActivity row) -> {
-                return row.getMatch().getLearnedPreference();
-            }).reversed())
+            .reversed()
             .thenComparing(row -> row.getEvent().getEventId());
     private final ActivityPreferencesGateway preferences;
     private final ActivityRanking scoring;

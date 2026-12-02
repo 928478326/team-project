@@ -14,6 +14,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Set;
 
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -93,6 +94,28 @@ class MeetupRankingTest {
         answer(new SqliteDataAccessBundle(file), author, other, "NO", "INTERESTS");
         assertThrows(IllegalArgumentException.class, () -> profiles.introduction(VIEWER, PRIOR));
         assertThrows(IllegalArgumentException.class, () -> discovery.decide(VIEWER, PRIOR, true));
+    }
+
+    @Test
+    void legacyCardWeightsDoNotBreakAnInterestTie(@TempDir Path folder) throws IOException {
+        final var data = new SqliteDataAccessBundle(folder.resolve("weights.db").toString());
+        final String photo = samplePhoto();
+        add(data, VIEWER, "gaming", TIME, photo);
+        final var cards = new CardStore(data.socialTransactions());
+        final var viewer = cards.read(VIEWER);
+        cards.write(VIEWER, new ProfileForm(viewer.getGoals(), Set.of("gaming", "sports"), viewer.getFormats(),
+                ProfileForm.MATCH, "", viewer.getPhotos(), viewer.getAvailability()));
+        assertTrue(deck(data, START).enter(VIEWER).isEmpty());
+        data.signupDataAccess().saveUser(new CommonUserFactory().create(PRIOR, PRIOR, "hash"));
+        meetup(data, PRIOR);
+        answer(data, VIEWER, PRIOR, "UNSURE", "NO_PREFERENCE");
+        add(data, "alpha", "gaming", TIME, photo);
+        add(data, "zoe", "sports", TIME, photo);
+        data.socialTransactions().transact(true, rows -> {
+            rows.put("weights", VIEWER, "sports", "800");
+            return null;
+        });
+        assertEquals(List.of("alpha", "zoe"), deck(data, START.plus(DiscoveryInteractor.INTERVAL)).enter(VIEWER));
     }
 
     private static String samplePhoto() throws IOException {

@@ -48,7 +48,7 @@ class PersonalActivityRankingTest {
         final ActivityPreferencesGateway preferences = (actor, time) -> {
             assertEquals("student", actor);
             assertEquals(NOW, time);
-            return new ActivityPreferences(Set.of("study"), "", null, Map.of());
+            return new ActivityPreferences(Set.of("study"), "", null);
         };
 
         interactor(preferences, ranker).execute("student");

@@ -138,7 +138,7 @@ For a temporary demo, run `app.Main --dev-user=henry`, like Gracie, then sign in
 
 ### Ranking and persistence
 
-A SQLite transaction claims a batch once per account on entry and starts a rolling 210-minute cooldown, including when there are zero eligible candidates. Tab refreshes and simultaneous app instances cannot issue a second batch. Each decision trains a small per-account online logistic regression model on the categories of the offered card. These weights influence community events. For people, the first deck and subsequent decks without a completed survey use the number of shared interests, then the account ID to break ties. After a survey, candidates matching the latest selected priority come first. Within each group the existing category, availability, location and swipe scores apply, with a bonus for a buddy you rated at least four stars and would meet again. Either student’s latest explicit **No** excludes that pair from new introductions. Private chats and photographs are stored separately.
+SQLite reserves at most three unseen profiles per eligible 210-minute round, including across simultaneous sessions. Shared interests determine the first order. In later rounds the student’s own survey priority comes first, followed by shared interests and positive meetup feedback. The account ID breaks ties. Either person’s explicit refusal excludes the pair. Likes and passes record decisions about that person. Mutual likes open messaging.
 
 ```mermaid
 sequenceDiagram
@@ -149,7 +149,7 @@ sequenceDiagram
     App->>DB: Save answers and claim introductions
     DB-->>App: Up to three eligible photo cards
     Student->>App: Like or pass
-    App->>DB: Record decision and update category weights
+    App->>DB: Record the decision and check for a mutual like
     DB-->>App: Mutual likes open a conversation
     Student->>App: Send a message
     App->>DB: Append to the shared thread

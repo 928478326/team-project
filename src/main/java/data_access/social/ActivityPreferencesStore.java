@@ -19,7 +19,7 @@ public final class ActivityPreferencesStore implements ActivityPreferencesGatewa
         return transactions.transact(false, rows -> {
             return new ActivityPreferences(rows.interests(actor),
                     CardStore.metadata(rows, actor).optString("times"),
-                    MeetupRanking.latestFocus(actor, rows.meetupSignals(actor), asOf), CardStore.weights(rows, actor));
+                    MeetupRanking.latestFocus(actor, rows.meetupSignals(actor), asOf));
         });
     }
 }

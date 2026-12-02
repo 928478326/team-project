@@ -31,7 +31,7 @@ class IntroductionActivityFeedTest {
     private static final Clock CLOCK = Clock.fixed(Instant.parse("2026-12-01T15:00:00Z"), AppBuilder.TORONTO_ZONE);
 
     @Test
-    void likingAnIntroductionBreaksAnActivityTieAfterRestart(@TempDir Path folder) throws Exception {
+    void likesAndLegacyWeightsCannotBreakAnActivityTieAfterRestart(@TempDir Path folder) throws Exception {
         final String file = folder.resolve("introductions.db").toString();
         final var campus = ActivityRecommendationsFeatureTest.accounts(file);
         final var cards = new CardStore(campus.socialTransactions());
@@ -55,8 +55,12 @@ class IntroductionActivityFeedTest {
             introductions.choose(OBSERVER, true);
         });
 
+        campus.socialTransactions().transact(true, rows -> {
+            rows.put("weights", ACTOR, "study", "800");
+            return null;
+        });
         final var reopened = new SqliteDataAccessBundle(file);
-        SwingUtilities.invokeAndWait(() -> assertFirstEvent(reopened, STUDY));
+        SwingUtilities.invokeAndWait(() -> assertFirstEvent(reopened, GAMES));
     }
 
     private static void assertFirstEvent(DataAccessBundle campus, String expected) {
