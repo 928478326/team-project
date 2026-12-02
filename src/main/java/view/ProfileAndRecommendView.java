@@ -114,8 +114,7 @@ public final class ProfileAndRecommendView extends JPanel implements PropertyCha
     public void enableMatchingProfile(SocialController social) {
         matching.setVisible(true);
         matching.addActionListener(event -> {
-            QuestionnairePanel.edit(this, social, () -> {
-                final var form = social.mine();
+            QuestionnairePanel.edit(this, social, form -> {
                 final RecommendationState state = viewModel.getState();
                 editor.applyMatchingChanges(state, form.getBio(), form.getInterests());
                 preview.populate(state);

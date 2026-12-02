@@ -12,6 +12,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.function.Consumer;
 
 import javax.swing.BorderFactory;
 import javax.swing.BoxLayout;
@@ -26,11 +27,13 @@ import javax.swing.JTextArea;
 import javax.swing.JTextField;
 import javax.swing.SwingUtilities;
 
+import interface_adapter.social.QuestionnaireState;
 import interface_adapter.social.SocialController;
 import interface_adapter.social.SocialController.Answers;
 
 /** Required registration choices followed by optional gallery and private availability. */
 final class QuestionnairePanel extends JPanel {
+    private static final String EMPTY_STATUS = " ";
     private static final int MAX_PHOTOS = 5;
     private final Map<String, JCheckBox> goals = new LinkedHashMap<>();
     private final Map<String, JCheckBox> interests = new LinkedHashMap<>();
@@ -41,10 +44,12 @@ final class QuestionnairePanel extends JPanel {
     private final JTextField place = new JTextField(40);
     private final List<String> photos = new ArrayList<>();
     private final JPanel gallery = new JPanel(new FlowLayout(FlowLayout.LEFT));
-    private final JLabel status = new JLabel(" ");
+    private final JLabel status = new JLabel(EMPTY_STATUS);
+    private final JButton reload = new JButton("Reload saved answers");
     private final SocialController controller;
+    private QuestionnaireState original;
 
-    QuestionnairePanel(SocialController controller, Runnable saved) {
+    QuestionnairePanel(SocialController controller, Consumer<QuestionnaireState> saved) {
         super(new BorderLayout());
         this.controller = controller;
         final JPanel fields = new JPanel();
@@ -65,23 +70,39 @@ final class QuestionnairePanel extends JPanel {
         fields.add(timetable);
         fields.add(field("Private preferred campus or meeting place (optional)", place));
         add(new JScrollPane(fields), BorderLayout.CENTER);
+        add(footer(saved), BorderLayout.SOUTH);
+        load();
+    }
+
+    private JPanel footer(Consumer<QuestionnaireState> saved) {
         final JButton save = new JButton("Save matching profile");
         save.addActionListener(event -> save(saved));
         final JPanel footer = new JPanel(new BorderLayout());
         footer.add(status, BorderLayout.CENTER);
-        footer.add(save, BorderLayout.EAST);
-        add(footer, BorderLayout.SOUTH);
-        load();
+        final JPanel actions = new JPanel();
+        reload.setVisible(false);
+        reload.addActionListener(event -> {
+            try {
+                load();
+            }
+            catch (IllegalStateException ex) {
+                status.setText(ex.getMessage());
+            }
+        });
+        actions.add(reload);
+        actions.add(save);
+        footer.add(actions, BorderLayout.EAST);
+        return footer;
     }
 
-    static void edit(Component parent, SocialController controller, Runnable saved) {
+    static void edit(Component parent, SocialController controller, Consumer<QuestionnaireState> saved) {
         final var owner = SwingUtilities.getWindowAncestor(parent);
         final var dialog = new JDialog(owner, "Edit matching profile",
                 Dialog.ModalityType.DOCUMENT_MODAL);
         try {
-            dialog.setContentPane(new QuestionnairePanel(controller, () -> {
+            dialog.setContentPane(new QuestionnairePanel(controller, form -> {
                 dialog.dispose();
-                saved.run();
+                saved.accept(form);
             }));
             dialog.setSize(owner.getSize());
             dialog.setLocationRelativeTo(owner);
@@ -104,11 +125,15 @@ final class QuestionnairePanel extends JPanel {
         bio.setText(form.getBio());
         times.setText(form.getTimes());
         place.setText(form.getPlace());
+        photos.clear();
         photos.addAll(form.getPhotos());
+        original = form;
+        reload.setVisible(false);
+        status.setText(EMPTY_STATUS);
         renderPhotos();
     }
 
-    private void save(Runnable saved) {
+    private void save(Consumer<QuestionnaireState> saved) {
         final Answers answers = new Answers();
         answers.setGoals(selected(goals));
         answers.setInterests(selected(interests));
@@ -119,10 +144,13 @@ final class QuestionnairePanel extends JPanel {
         answers.setPlace(place.getText());
         answers.setPhotos(List.copyOf(photos));
         try {
-            controller.save(answers);
-            saved.run();
+            saved.accept(controller.save(original, answers));
         }
-        catch (IllegalArgumentException | IllegalStateException ex) {
+        catch (IllegalStateException ex) {
+            reload.setVisible(true);
+            status.setText(ex.getMessage());
+        }
+        catch (IllegalArgumentException ex) {
             status.setText(ex.getMessage());
         }
     }
@@ -131,7 +159,7 @@ final class QuestionnairePanel extends JPanel {
         try {
             photos.addAll(ProfilePhotos.choose(this, MAX_PHOTOS - photos.size()));
             renderPhotos();
-            status.setText(" ");
+            status.setText(EMPTY_STATUS);
         }
         catch (IOException ex) {
             status.setText(ex.getMessage());

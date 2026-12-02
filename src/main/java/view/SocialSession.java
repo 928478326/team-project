@@ -70,7 +70,7 @@ public final class SocialSession {
     private void enterOrRegister() {
         try {
             if (controller.mine().getVisibility().isEmpty()) {
-                shell.setRegistration(new QuestionnairePanel(controller, this::finishRegistration));
+                shell.setRegistration(new QuestionnairePanel(controller, form -> finishRegistration()));
             }
             else {
                 finishRegistration();
