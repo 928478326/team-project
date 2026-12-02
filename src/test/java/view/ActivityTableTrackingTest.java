@@ -32,6 +32,7 @@ import entity.Event;
 import interface_adapter.SessionState;
 import interface_adapter.SessionViewModel;
 import interface_adapter.community.CommunityEventsState.EventRow;
+import interface_adapter.community.CommunityEventsViewModel;
 import interface_adapter.recommendation_history.ActiveDwellController;
 import interface_adapter.recommendation_history.VisibleImpressionController;
 import use_case.browse_events.BrowseEventsOutputData.EventItem;
@@ -62,7 +63,7 @@ class ActivityTableTrackingTest {
         assertEquals(3, new ImpressionStore(reopened.socialTransactions()).count(actor, Surface.EVENT));
     }
 
-    private static void tick(RecommendationTracking tracking, AtomicLong ticks) {
+    private static void tick(ActiveDwellController tracking, AtomicLong ticks) {
         for (int i = 0; i < 10; i++) {
             ticks.addAndGet(TimeUnit.SECONDS.toNanos(1));
             tracking.heartbeat();
@@ -92,7 +93,7 @@ class ActivityTableTrackingTest {
             final var tracker = new ActivityTableTracking(new ActiveDwellController(feature.views()),
                     new VisibleImpressionController(feature.impressions(), Surface.EVENT), component -> foreground[0]);
             final List<EventRow> rows = List.of(row("a"), row("b"), row("c"), row("d"));
-            tracker.attach(table, scroll, new JTextArea(), session, () -> rows, () -> { });
+            tracker.attach(table, scroll, new JTextArea(), session, () -> rows);
             tracker.delivered(actor);
             assertEquals(0, count.count(actor, Surface.EVENT));
             foreground[0] = true;
@@ -112,16 +113,16 @@ class ActivityTableTrackingTest {
     private static final class Gestures {
         private final AtomicLong ticks = new AtomicLong();
         private final List<String> visits = new ArrayList<>();
-        private final JTable table = new JTable(3, 1);
-        private final List<String> opened = new ArrayList<>();
+        private final JTable table;
+        private final List<Object> opened = new ArrayList<>();
+        private final List<EventRow> rows = List.of(row("a"), row("b"), row("c"));
         private boolean foreground = true;
-        private final RecommendationTracking detail;
-        private final ActivityTableGestures bindings;
+        private final ActiveDwellController dwell;
 
         private Gestures() {
             final var session = new SessionViewModel();
             session.setState(SessionState.loggedIn("viewer", "viewer", "Viewer"));
-            final var dwell = new ActiveDwellController(new QualifiedViewInputBoundary() {
+            dwell = new ActiveDwellController(new QualifiedViewInputBoundary() {
                 @Override
                 public Runnable eventVisit(String actor, String eventId, String communityId) {
                     return () -> visits.add(actor + "/" + eventId + "/" + communityId);
@@ -132,20 +133,29 @@ class ActivityTableTrackingTest {
                     throw new AssertionError();
                 }
             }, ticks::get);
-            detail = new RecommendationTracking(new JTextArea(), session, dwell, () -> foreground);
-            final List<EventRow> rows = List.of(row("a"), row("b"), row("c"));
-            bindings = new ActivityTableGestures(table, () -> rows, detail, () -> opened.add("opened"));
+            final var model = new CommunityEventsViewModel();
+            final var view = new CommunityEventsView(model, session);
+            final var impressions = new VisibleImpressionController((actor, surface, delivery, id) -> {
+                throw new AssertionError("Ordinary browse rows cannot generate impressions");
+            }, Surface.EVENT);
+            new ActivityTableTracking(dwell, impressions, component -> foreground).install(view, model);
+            view.addPropertyChangeListener(CommunityEventsView.EVENT_OPENED, event -> opened.add(event.getNewValue()));
+            model.getState().setEvents(rows);
+            model.firePropertyChanged();
+            table = view.eventTable();
         }
 
         void mouseSelection() {
             table.setRowSelectionInterval(1, 1);
-            tick(detail, ticks);
+            tick(dwell, ticks);
             assertTrue(visits.isEmpty());
+            assertTrue(opened.isEmpty());
             final var click = new MouseEvent(table, MouseEvent.MOUSE_RELEASED, 0, 0, 2, table.getRowHeight() + 1,
                     1, false, MouseEvent.BUTTON1);
             table.dispatchEvent(click);
-            tick(detail, ticks);
+            tick(dwell, ticks);
             assertEquals(List.of("viewer/b/study"), visits);
+            assertEquals(List.of(rows.get(1)), opened);
         }
 
         void keyboardAndBackground() {
@@ -155,23 +165,23 @@ class ActivityTableTrackingTest {
             for (var listener : table.getKeyListeners()) {
                 listener.keyReleased(key);
             }
-            tick(detail, ticks);
+            tick(dwell, ticks);
             assertEquals(1, visits.size());
             foreground = true;
             for (var listener : table.getKeyListeners()) {
                 listener.keyReleased(key);
             }
-            tick(detail, ticks);
+            tick(dwell, ticks);
             assertEquals(List.of("viewer/b/study", "viewer/c/study"), visits);
-            assertTrue(opened.size() >= 2);
+            assertEquals(List.of(rows.get(1), rows.get(2), rows.get(2)), opened);
         }
 
         void visibleRows() {
             table.setSize(80, 3 * table.getRowHeight());
-            assertEquals(List.of("b", "c"), bindings.idsIn(new Rectangle(0, table.getRowHeight() + 1, 80,
-                    table.getRowHeight())));
-            assertTrue(bindings.idsIn(new Rectangle()).isEmpty());
-            assertTrue(bindings.idsIn(new Rectangle(0, 200, 80, 20)).isEmpty());
+            final var visible = new Rectangle(0, table.getRowHeight() + 1, 80, table.getRowHeight());
+            assertEquals(List.of("b", "c"), ActivityTableTracking.visibleIds(table, rows, visible));
+            assertTrue(ActivityTableTracking.visibleIds(table, rows, new Rectangle()).isEmpty());
+            assertTrue(ActivityTableTracking.visibleIds(table, rows, new Rectangle(0, 200, 80, 20)).isEmpty());
         }
     }
 

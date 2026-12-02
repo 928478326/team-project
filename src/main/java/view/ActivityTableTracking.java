@@ -1,5 +1,7 @@
 package view;
 
+import java.awt.Rectangle;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
@@ -45,8 +47,11 @@ public final class ActivityTableTracking {
     public void install(CommunityEventsView view, CommunityEventsViewModel model) {
         final JTable table = view.eventTable();
         final var scroll = (JScrollPane) SwingUtilities.getAncestorOfClass(JScrollPane.class, table);
-        attach(table, scroll, view.eventDetails(), view.session(), view::displayedRows,
-                () -> view.firePropertyChange("eventOpened", false, true));
+        attach(table, scroll, view.eventDetails(), view.session(), view::displayedRows);
+        view.addPropertyChangeListener(CommunityEventsView.EVENT_OPENED, event -> {
+            final EventRow row = (EventRow) event.getNewValue();
+            detail.openEvent(row.getEventId(), row.getCommunityId());
+        });
         table.getModel().addTableModelListener(event -> {
             if (table.getRowCount() == 0) {
                 clear();
@@ -84,12 +89,24 @@ public final class ActivityTableTracking {
     }
 
     void attach(JTable table, JScrollPane scroll, JTextArea details, SessionViewModel session,
-            Supplier<List<EventRow>> rows, Runnable opened) {
+            Supplier<List<EventRow>> rows) {
         detail = new RecommendationTracking(details, session, dwell, () -> inForeground.test(details));
-        final var gestures = new ActivityTableGestures(table, rows, detail, opened);
+        table.getSelectionModel().addListSelectionListener(event -> detail.clear());
         exposure = new RecommendationExposure(table, session, impressions,
-                () -> gestures.idsIn(table.getVisibleRect()), () -> inForeground.test(table));
+                () -> visibleIds(table, rows.get(), table.getVisibleRect()), () -> inForeground.test(table));
         scroll.getViewport().addChangeListener(event -> exposure.refresh());
+    }
+
+    static List<String> visibleIds(JTable table, List<EventRow> items, Rectangle visible) {
+        final List<String> ids = new ArrayList<>();
+        if (!visible.isEmpty()) {
+            final int first = table.rowAtPoint(visible.getLocation());
+            for (int i = first; i >= 0 && i < table.getRowCount() && i < items.size()
+                    && table.getCellRect(i, 0, true).y < visible.getMaxY(); i++) {
+                ids.add(items.get(table.convertRowIndexToModel(i)).getEventId());
+            }
+        }
+        return ids;
     }
 
     private static String ownerOf(List<EventRow> rows) {
