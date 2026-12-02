@@ -15,11 +15,12 @@ import org.junit.jupiter.api.Test;
 
 import data_access.in_memory.InMemoryCampusBuddyStore;
 import data_access.in_memory.InMemoryScheduleDataAccess;
-import data_access.in_memory.Sha256PasswordHasher;
 import entity.CourseEnrollment;
 import entity.DefaultCourseMatchStrategy;
 import entity.PrivateProfile;
+import entity.PublicProfile;
 import entity.User;
+import entity.WeekendStyle;
 
 class MatchCourseBuddiesInteractorTest {
 
@@ -29,19 +30,52 @@ class MatchCourseBuddiesInteractorTest {
 
     @BeforeEach
     void setUp() {
-        store =
-                InMemoryCampusBuddyStore.createSeeded(
-                        new Sha256PasswordHasher());
+        store = new InMemoryCampusBuddyStore();
+
+        store.putUser(createTestUser("u-henry", "Henry"));
+        store.putUser(createTestUser("u-gracie", "Gracie"));
+        store.putUser(createTestUser("u-james", "James"));
+        store.putUser(createTestUser("u-alex", "Alex"));
+        store.putUser(createTestUser("u-herry", "Herry"));
+
+        store.putEnrollment(new CourseEnrollment(
+            "u-henry", "CSC207H1F", "LEC0101", "TUT0201"));
+
+        store.putEnrollment(new CourseEnrollment(
+            "u-gracie", "CSC207H1F", "LEC0101", "TUT0201"));
+
+        store.putEnrollment(new CourseEnrollment(
+            "u-james", "CSC207H1F", "LEC0101", "TUT0301"));
+
+        store.putEnrollment(new CourseEnrollment(
+            "u-alex", "CSC207H1F", "LEC5101", ""));
+
+        store.putEnrollment(new CourseEnrollment(
+            "u-gracie", "STA247H1F", "LEC0101", "TUT0101"));
 
         final InMemoryScheduleDataAccess dataAccess =
-                new InMemoryScheduleDataAccess(store);
+            new InMemoryScheduleDataAccess(store);
 
         presenter = new TestPresenter();
 
         interactor = new MatchCourseBuddiesInteractor(
-                dataAccess,
-                new DefaultCourseMatchStrategy(),
-                presenter);
+            dataAccess,
+            new DefaultCourseMatchStrategy(),
+            presenter);
+    }
+
+    private static User createTestUser(
+        String userId, String displayName) {
+        return new User(
+            userId,
+            userId,
+            "test-password-hash",
+            new PublicProfile(
+                displayName,
+                "",
+                "contact-" + userId,
+                WeekendStyle.STUDY_FOCUS,
+                Set.of()));
     }
 
     @Test
