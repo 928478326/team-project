@@ -10,7 +10,7 @@ Open **Community → Recommended for you**, select an event to read its explanat
 | 2. Study hall | 2. Game night |
 | 3. Register for review | The registration is saved and the remaining study event rises. |
 
-These three events have equal start times and seats. A fresh account has no declared match and initially sees the stable event-ID order. An independent account retains that original order.
+The automated example uses three events with equal start times and seats. Its account has no matching interest or availability, so the first order follows the event IDs. A second account with the same starting preferences retains that order.
 
 ## What determines the order
 
@@ -52,6 +52,13 @@ classDiagram
 **Dependency inversion.** The use case declares its event, preference and scoring ports. The composition root selects the persistence adapter and the adapter to the shared ranking algorithm. A failed recommendation request leaves ordinary browsing available.
 
 ## Demo and verification
+
+To show the change using only the app, start with an empty SQLite campus and create a student account. Select **chill** as the required interest and leave weekly free time blank.
+
+1. Open **Community → Recommended for you**. The empty feed says “No joinable activities right now.”
+2. Use **Publish event** to create two Food and two Study events with distinct titles. Give all four the same future Toronto start time and leave their capacity at four.
+3. Note the first recommended event’s community. Select an event from the other community and choose **Join event**. The reservation confirmation appears, the joined row disappears, and the remaining event from that community moves to the top. Select it to read “This activity fits topics you have explored.”
+4. Sign out and sign in again to see the saved order. A second fresh account with the same preferences sees all four events in their original order.
 
 Run `mvn -Dtest=ActivityRecommendationsFeatureTest test` to reproduce the before/after table. Run `mvn -Dtest=IntroductionActivityFeedTest test` to verify that tied events keep their order after a profile like and a restart with legacy weights. The activity walkthrough opens the normal Swing Community screen, selects the recommendation filter, joins the third event, and reopens the same SQLite file in a new session. It checks the new order, the on-screen explanation and a second account's results.
 
