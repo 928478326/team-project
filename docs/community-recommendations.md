@@ -6,7 +6,7 @@ Open **Community → Find communities**, pick a row and choose **Browse events**
 
 ## What changes after browsing
 
-A student starts with no selected interests and no history. These are the first two rows of their directory during the SQLite demonstration.
+The automated SQLite example starts with an account that has no stored interests or history. These are its first two rows. A new student using the app selects at least one interest during sign-up, so their first directory already reflects that choice.
 
 | When the student opens the directory | First | Second |
 | --- | --- | --- |

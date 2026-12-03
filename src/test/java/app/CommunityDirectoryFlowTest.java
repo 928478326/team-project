@@ -19,6 +19,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.function.Predicate;
 
 import javax.swing.JButton;
+import javax.swing.JCheckBox;
 import javax.swing.JComboBox;
 import javax.swing.JTable;
 import javax.swing.SwingUtilities;
@@ -56,6 +57,41 @@ class CommunityDirectoryFlowTest {
         campus.createEventDataAccess().saveEvent(new Event("review", "study", ACTOR, "Exam review", "", 2,
                 NOW.plusSeconds(3600)));
         SwingUtilities.invokeAndWait(() -> checkNavigation(campus));
+    }
+
+    @Test
+    void signingUpAfterAnotherStudentLeavesTheDirectoryUsesNewlySavedInterests(@TempDir Path directory)
+            throws Exception {
+        final var campus = new SqliteDataAccessBundle(directory.resolve("registration.db").toString());
+        final String second = "second";
+        for (String id : List.of(ACTOR, second)) {
+            assertTrue(campus.signupDataAccess().saveUser(new CommonUserFactory().create(id, id, "hash")));
+        }
+        SwingUtilities.invokeAndWait(() -> checkNewRegistration(campus, second));
+    }
+
+    private static void checkNewRegistration(SqliteDataAccessBundle campus, String second) {
+        final var screen = new Screen(campus, NOW);
+        SocialFeature.install(screen.shell, screen.session, campus, Clock.fixed(NOW, ZoneOffset.UTC));
+        screen.directory();
+        screen.session.setState(SessionState.loggedOut());
+        screen.session.firePropertyChanged();
+        screen.session.setState(SessionState.loggedIn(second, second, second));
+        screen.session.firePropertyChanged();
+        for (String answer : List.of("Meet new friends", "sports", "Small group")) {
+            find(screen.shell, JCheckBox.class, box -> answer.equals(box.getText())).doClick();
+        }
+        final var visibility = find(screen.shell, JComboBox.class, box -> {
+            return box.getItemCount() > 0 && "Public card + buddy matching".equals(box.getItemAt(0));
+        });
+        choose(visibility, "Private card");
+        button(screen.shell, "Save matching profile").doClick();
+
+        final var feed = find(screen.shell, CommunityEventsView.class, item -> true);
+        assertTrue(feed.isVisible(), "Signing out must close the previous student's directory.");
+        final var suggestions = screen.directory();
+        assertEquals("Sports", suggestions.getValueAt(0, 0));
+        assertEquals("Matches one of your selected interests.", suggestions.getValueAt(0, 1));
     }
 
     @Test
