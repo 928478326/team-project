@@ -1,8 +1,11 @@
 package data_access.in_memory;
 
+import java.time.Clock;
+import java.time.DayOfWeek;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.ZoneId;
-import java.time.ZonedDateTime;
+import java.time.temporal.TemporalAdjusters;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Set;
@@ -37,13 +40,7 @@ public final class InMemoryCampusBuddyStore {
     private static final String COURSE_CSC207 = "CSC207H1F";
     private static final String LEC_0101 = "LEC0101";
 
-    private static final int DEMO_YEAR = 2026;
-    private static final int NOVEMBER = 11;
-    private static final int DECEMBER = 12;
-    private static final int DAY_THREE = 3;
-    private static final int DAY_SIX = 6;
-    private static final int DAY_TEN = 10;
-    private static final int DAY_FIFTEEN = 15;
+    private static final ZoneId TORONTO = ZoneId.of("America/Toronto");
     private static final int HOUR_NOON = 12;
     private static final int HOUR_TWO_PM = 14;
     private static final int HOUR_FOUR_PM = 16;
@@ -76,10 +73,20 @@ public final class InMemoryCampusBuddyStore {
      * @return seeded in-memory store
      */
     public static InMemoryCampusBuddyStore createSeeded(PasswordHasher passwordHasher) {
+        return createSeeded(passwordHasher, Clock.systemUTC());
+    }
+
+    /**
+     * Places upcoming and completed demo meetups relative to the Toronto launch date.
+     * @param passwordHasher hasher used for seeded accounts
+     * @param clock application clock
+     * @return a new temporary campus
+     */
+    public static InMemoryCampusBuddyStore createSeeded(PasswordHasher passwordHasher, Clock clock) {
         final InMemoryCampusBuddyStore store = new InMemoryCampusBuddyStore();
         final String demoHash = passwordHasher.hash(DEMO_PASSWORD);
         seedUsers(store, demoHash);
-        seedEventsAndSocialGraph(store);
+        seedEventsAndSocialGraph(store, LocalDate.now(clock.withZone(TORONTO)));
         return store;
     }
 
@@ -136,20 +143,14 @@ public final class InMemoryCampusBuddyStore {
                         Set.of(Community.SPORTS_ID, Community.FOOD_ID))));
     }
 
-    private static void seedEventsAndSocialGraph(InMemoryCampusBuddyStore store) {
-        final ZoneId toronto = ZoneId.of("America/Toronto");
-        final Instant dec03 =
-                ZonedDateTime.of(DEMO_YEAR, DECEMBER, DAY_THREE, HOUR_TWO_PM, 0, 0, 0, toronto)
-                        .toInstant();
-        final Instant dec06 =
-                ZonedDateTime.of(DEMO_YEAR, DECEMBER, DAY_SIX, HOUR_SIX_PM, 0, 0, 0, toronto)
-                        .toInstant();
-        final Instant nov15 =
-                ZonedDateTime.of(DEMO_YEAR, NOVEMBER, DAY_FIFTEEN, HOUR_FOUR_PM, 0, 0, 0, toronto)
-                        .toInstant();
-        final Instant joinedTime =
-                ZonedDateTime.of(DEMO_YEAR, NOVEMBER, DAY_TEN, HOUR_NOON, 0, 0, 0, toronto)
-                        .toInstant();
+    private static void seedEventsAndSocialGraph(InMemoryCampusBuddyStore store, LocalDate today) {
+        final LocalDate yesterday = today.minusDays(1);
+        final LocalDate nextSaturday = today.with(TemporalAdjusters.next(DayOfWeek.SATURDAY));
+        final Instant review = today.plusDays(1).atTime(HOUR_TWO_PM, 0).atZone(TORONTO).toInstant();
+        final Instant boardgames = nextSaturday.atTime(HOUR_SIX_PM, 0).atZone(TORONTO).toInstant();
+        final Instant hotpot = yesterday.atTime(HOUR_FOUR_PM, 0).atZone(TORONTO).toInstant();
+        final Instant joinedTime = yesterday.minusDays(1).atTime(HOUR_NOON, 0).atZone(TORONTO).toInstant();
+        final Instant ratedTime = yesterday.atTime(HOUR_SIX_PM, 0).atZone(TORONTO).toInstant();
 
         final Event reviewEvent = new Event(
                 "e-csc207-review",
@@ -158,7 +159,7 @@ public final class InMemoryCampusBuddyStore {
                 "CSC207 Final Review @ Bahen",
                 "Reviewing Clean Architecture, SOLID, and Design Patterns.",
                 CAPACITY_FOUR,
-                dec03);
+                review);
         final Event boardgameEvent = new Event(
                 "e-boardgame-night",
                 Community.GAMING_ID,
@@ -166,7 +167,7 @@ public final class InMemoryCampusBuddyStore {
                 "Weekend Boardgame Night",
                 "Catan & Codenames near St. George campus.",
                 CAPACITY_THREE,
-                dec06);
+                boardgames);
         final Event pastHotpotEvent = new Event(
                 "e-midterm-hotpot",
                 Community.FOOD_ID,
@@ -174,7 +175,7 @@ public final class InMemoryCampusBuddyStore {
                 "Post-Midterm Hotpot Hangout",
                 "Celebrating finishing CSC207 Midterm 2!",
                 CAPACITY_FIVE,
-                nov15);
+                hotpot);
 
         store.putEvent(reviewEvent);
         store.putEvent(boardgameEvent);
@@ -199,7 +200,7 @@ public final class InMemoryCampusBuddyStore {
                 FIVE_STAR_RATING,
                 true,
                 "Super friendly and organized!",
-                joinedTime));
+                ratedTime));
     }
 
     private static User createDemoUser(

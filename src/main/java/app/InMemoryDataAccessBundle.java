@@ -1,5 +1,7 @@
 package app;
 
+import java.time.Clock;
+
 import data_access.in_memory.DemoDiscoveryProfiles;
 import data_access.in_memory.InMemoryCampusBuddyStore;
 import data_access.in_memory.InMemoryEventDataAccess;
@@ -42,7 +44,15 @@ public final class InMemoryDataAccessBundle extends AbstractGatewayBundle {
     private final InMemoryRecommendationDataAccess recommendationDao;
 
     public InMemoryDataAccessBundle() {
-        this.store = InMemoryCampusBuddyStore.createSeeded(passwordHasher);
+        this(Clock.systemUTC());
+    }
+
+    /**
+     * Creates the temporary campus for the launch date.
+     * @param clock application clock
+     */
+    public InMemoryDataAccessBundle(Clock clock) {
+        this.store = InMemoryCampusBuddyStore.createSeeded(passwordHasher, clock);
         social = new MemorySocialTables(store);
         DemoDiscoveryProfiles.seed(new CardStore(social), store.usersById());
         this.userDao = new InMemoryUserDataAccess(store);
