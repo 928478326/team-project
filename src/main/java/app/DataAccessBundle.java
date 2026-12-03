@@ -3,6 +3,7 @@ package app;
 import entity.PasswordHasher;
 import use_case.browse_events.BrowseEventsDataAccessInterface;
 import use_case.create_event.CreateEventDataAccessInterface;
+import use_case.edit_class_times.ClassTimesDataAccessInterface;
 import use_case.edit_profile.EditProfileDataAccessInterface;
 import use_case.edit_profile.LlmProfileEnrichmentGateway;
 import use_case.edit_schedule.CourseCatalogGateway;
@@ -163,4 +164,10 @@ public interface DataAccessBundle {
      * @return the notification write port
      */
     ReminderNotificationStore reminderNotificationStore();
+
+    /**
+     * Provides the student's confirmed course timetable store.
+     * @return class times persistence port
+     */
+    ClassTimesDataAccessInterface classTimesDataAccess();
 }
