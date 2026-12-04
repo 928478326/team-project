@@ -1,5 +1,6 @@
 package interface_adapter.calendar;
 
+import java.time.DateTimeException;
 import java.time.YearMonth;
 import java.time.ZoneId;
 import java.util.ArrayList;
@@ -54,6 +55,21 @@ public final class CalendarState {
 
     public String getZoneLabel() {
         return zoneLabel;
+    }
+
+    /**
+     * Resolves the displayed zone, using the campus zone if unavailable.
+     * @return the zone for calendar dates and times
+     */
+    public ZoneId getDisplayZone() {
+        ZoneId zone;
+        try {
+            zone = ZoneId.of(zoneLabel);
+        }
+        catch (DateTimeException ex) {
+            zone = ZoneId.of(DEFAULT_ZONE);
+        }
+        return zone;
     }
 
     public void setZoneLabel(String zoneLabel) {

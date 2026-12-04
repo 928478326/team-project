@@ -1,16 +1,24 @@
 package app;
 
+import data_access.EventDataAccess;
 import data_access.gateway.HttpLlmProfileEnrichmentGateway;
 import data_access.gateway.HttpLlmRecommendationGateway;
 import data_access.gateway.IcsCalendarExporter;
 import data_access.gateway.LocalUoftCourseCatalogGateway;
 import data_access.gateway.NagerPublicHolidayGateway;
 import data_access.gateway.RuleBasedExplanationFallback;
+import use_case.browse_events.BrowseEventsDataAccessInterface;
+import use_case.create_event.CreateEventDataAccessInterface;
 import use_case.edit_profile.LlmProfileEnrichmentGateway;
 import use_case.edit_schedule.CourseCatalogGateway;
+import use_case.join_event.JoinEventDataAccessInterface;
 import use_case.recommend_buddies.LlmRecommendationGateway;
+import use_case.recommend_events.RecommendEventsDataAccessInterface;
+import use_case.view_agenda.AgendaEventsDataAccessInterface;
 import use_case.view_calendar.CalendarExportGateway;
+import use_case.view_calendar.CalendarPeopleDataAccessInterface;
 import use_case.view_calendar.PublicHolidayGateway;
+import use_case.view_calendar.ViewCalendarDataAccessInterface;
 
 /** Supplies the external services shared by the SQLite and in-memory configurations. */
 abstract class AbstractGatewayBundle implements DataAccessBundle {
@@ -49,5 +57,42 @@ abstract class AbstractGatewayBundle implements DataAccessBundle {
     @Override
     public LlmRecommendationGateway fallbackLlmGateway() {
         return fallbackLlmGateway;
+    }
+
+    protected abstract EventDataAccess eventDataAccess();
+
+    @Override
+    public CalendarPeopleDataAccessInterface calendarPeopleDataAccess() {
+        return eventDataAccess();
+    }
+
+    @Override
+    public AgendaEventsDataAccessInterface agendaEventsDataAccess() {
+        return eventDataAccess();
+    }
+
+    @Override
+    public ViewCalendarDataAccessInterface viewCalendarDataAccess() {
+        return eventDataAccess();
+    }
+
+    @Override
+    public JoinEventDataAccessInterface joinEventDataAccess() {
+        return eventDataAccess();
+    }
+
+    @Override
+    public CreateEventDataAccessInterface createEventDataAccess() {
+        return eventDataAccess();
+    }
+
+    @Override
+    public RecommendEventsDataAccessInterface recommendEventsDataAccess() {
+        return eventDataAccess();
+    }
+
+    @Override
+    public BrowseEventsDataAccessInterface browseEventsDataAccess() {
+        return eventDataAccess();
     }
 }

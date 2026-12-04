@@ -50,7 +50,10 @@ public final class BuddyRatingView extends JPanel implements PropertyChangeListe
         setBorder(BorderFactory.createEmptyBorder(MARGIN, MARGIN, MARGIN, MARGIN));
         final JLabel buddies = new JLabel("After meeting, select the buddy and event, then choose Finish meetup.");
         buddies.setLabelFor(table);
-        add(buddies, BorderLayout.NORTH);
+        final JPanel heading = CampusStyle.panel(CampusStyle.PAPER, 0);
+        heading.add(CampusStyle.label("Meetup feedback", CampusStyle.LARGE, true), BorderLayout.NORTH);
+        heading.add(buddies, BorderLayout.SOUTH);
+        add(heading, BorderLayout.NORTH);
         add(new JScrollPane(table), BorderLayout.CENTER);
 
         final JPanel editor = new JPanel(new BorderLayout(GAP, GAP));

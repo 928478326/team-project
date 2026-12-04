@@ -17,10 +17,9 @@ import view.MainShellView;
 
 /** Assembles the Community screen and its use cases. */
 final class CommunityFeature {
+    private final CommunityDirectoryFeature directory;
     private final CommunityEventsViewModel communityEventsViewModel;
     private final CommunityEventsView communityEventsView;
-
-    private final CommunityDirectoryFeature directory;
 
     CommunityFeature(MainShellView mainShellView, SessionViewModel sessionViewModel) {
         communityEventsViewModel = new CommunityEventsViewModel();
@@ -31,6 +30,15 @@ final class CommunityFeature {
                 "Community",
                 directory.panel(),
                 directory::refresh);
+        mainShellView.addFeatureTab("create_event", "Publish an activity", communityEventsView.createPage(),
+                communityEventsView::refreshData);
+    }
+
+    void installAgenda(MainShellView shell, SessionViewModel session, AgendaFeature agenda) {
+        agenda.install(shell, session, id -> {
+            shell.showTab(communityEventsView.getViewName());
+            directory.openEvent(id);
+        });
     }
 
     void enablePublicCards(SocialController social) {
@@ -38,6 +46,7 @@ final class CommunityFeature {
     }
 
     void wire(DataAccessBundle dataAccessBundle, Clock clock, ZoneId zoneId) {
+        directory.wire(dataAccessBundle, clock);
         ActivityFeedFeature.install(communityEventsView, communityEventsViewModel, dataAccessBundle, clock, zoneId);
         final var createPresenter = new CreateEventPresenter(communityEventsViewModel);
         final var createInteractor = new CreateEventInteractor(
@@ -47,6 +56,5 @@ final class CommunityFeature {
         final var joinInteractor = new JoinEventInteractor(
                 dataAccessBundle.joinEventDataAccess(), joinPresenter, clock);
         communityEventsView.setJoinEventController(new JoinEventController(joinInteractor));
-        directory.wire(dataAccessBundle, clock);
     }
 }

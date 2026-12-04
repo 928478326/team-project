@@ -8,7 +8,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 import javax.swing.JButton;
-import javax.swing.JTable;
+import javax.swing.JLabel;
 import javax.swing.JTextField;
 import javax.swing.SwingUtilities;
 
@@ -96,7 +96,7 @@ class CourseMatchViewTest {
         viewModel.getState().setMatches(List.of(match));
         viewModel.firePropertyChanged();
 
-        assertEquals(1, findMatchTable().getRowCount());
+        assertEquals(1, buddyNames());
     }
 
     private void submitEdit(
@@ -105,7 +105,7 @@ class CourseMatchViewTest {
         String tutSection) {
 
         final List<JTextField> fields =
-            findComponents(view, JTextField.class);
+            findComponents(view.getSchedulePage(), JTextField.class);
 
         assertEquals(3, fields.size());
 
@@ -122,7 +122,6 @@ class CourseMatchViewTest {
         boolean expectedError) {
 
         final CourseMatchState state = viewModel.getState();
-        final JTable matchTable = findMatchTable();
 
         assertEquals(expectedError,
             !state.getErrorMessage().isBlank());
@@ -137,16 +136,14 @@ class CourseMatchViewTest {
         }
         else {
             assertEquals(List.of(match), state.getMatches());
-            assertEquals("Test Buddy",
-                matchTable.getValueAt(0, 0));
         }
 
         assertEquals(expectedMatchCount,
-            matchTable.getRowCount());
+            buddyNames());
     }
 
     private JButton findAddButton() {
-        return findComponents(view, JButton.class).stream()
+        return findComponents(view.getSchedulePage(), JButton.class).stream()
             .filter(button -> {
                 return "Add / Update".equals(button.getText());
             })
@@ -154,13 +151,9 @@ class CourseMatchViewTest {
             .orElseThrow();
     }
 
-    private JTable findMatchTable() {
-        return findComponents(view, JTable.class).stream()
-            .filter(table -> {
-                return "Buddy".equals(table.getColumnName(0));
-            })
-            .findFirst()
-            .orElseThrow();
+    private long buddyNames() {
+        return findComponents(view, JLabel.class).stream()
+                .filter(label -> "Test Buddy".equals(label.getText())).count();
     }
 
     private static <T extends Component> List<T> findComponents(

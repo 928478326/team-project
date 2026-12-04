@@ -56,7 +56,13 @@ public final class BrowseEventsPresenter implements BrowseEventsOutputBoundary {
         viewModel.firePropertyChanged();
     }
 
-    static String formatTime(Instant start, ZoneId zone) {
+    /**
+     * Formats an activity start in the display time zone.
+     * @param start event time
+     * @param zone display time zone
+     * @return local display text
+     */
+    public static String formatTime(Instant start, ZoneId zone) {
         return start.atZone(zone).format(DISPLAY_FORMATTER);
     }
 

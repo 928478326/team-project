@@ -11,7 +11,6 @@ import java.nio.file.Path;
 import java.time.Clock;
 
 import javax.swing.JButton;
-import javax.swing.JComboBox;
 import javax.swing.JFrame;
 import javax.swing.JPasswordField;
 import javax.swing.JTabbedPane;
@@ -28,7 +27,7 @@ import entity.Community;
 /** Exercises the account-to-shell transition with the persistent event adapter wired in. */
 class SqliteCommunitySignupTest {
     @Test
-    void signupAutomaticallyLoadsCommunityChoices(@TempDir Path directory) throws Exception {
+    void signupOpensTodayAndActivitiesLoadsCommunityChoices(@TempDir Path directory) throws Exception {
         Assumptions.assumeFalse(GraphicsEnvironment.isHeadless(), "Needs a display for JFrame assembly.");
         final SqliteDataAccessBundle data = new SqliteDataAccessBundle(directory.resolve("campus.db").toString());
         final JFrame frame = onEdt(() -> {
@@ -37,14 +36,27 @@ class SqliteCommunitySignupTest {
                     .addAuthUseCases().addCommunityAndCalendarUseCases().build();
         });
         try {
-            final JComboBox<?> filter = onEdt(() -> {
-                final CommunityEventsView community = find(frame, CommunityEventsView.class, item -> true);
-                final JComboBox<?> choices = find(community, JComboBox.class,
-                        item -> "All communities".equals(String.valueOf(item.getSelectedItem())));
+            onEdt(() -> {
                 register(frame);
-                return choices;
+                return null;
             });
-            awaitControl(() -> filter.getItemCount() == Community.defaultCommunities().size() + 2);
+            awaitControl(() -> {
+                return find(frame, CampusAgendaView.class, view -> "today".equals(view.getViewName())).isVisible()
+                        && data.loginDataAccess().findByUsername("maple").isPresent();
+            });
+            onEdt(() -> {
+                find(frame, JButton.class, item -> "Activities".equals(item.getText())).doClick();
+                return null;
+            });
+            onEdt(() -> {
+                final var filters = find(frame, ActivityFilters.class, panel -> true);
+                for (Community community : Community.defaultCommunities()) {
+                    final JButton topic = find(filters, JButton.class,
+                            button -> community.getName().equals(button.getText()));
+                    assertTrue(topic.isVisible());
+                }
+                return null;
+            });
             assertTrue(data.loginDataAccess().findByUsername("maple").isPresent());
         }
         finally {

@@ -9,23 +9,19 @@ import static view.SwingTestSupport.onEdt;
 
 import java.awt.Container;
 import java.awt.GraphicsEnvironment;
-import java.awt.Window;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
-import java.util.Arrays;
 import java.util.Base64;
 import java.util.List;
 import java.util.Objects;
 import java.util.Set;
 
 import javax.swing.JButton;
-import javax.swing.JDialog;
 import javax.swing.JFrame;
 import javax.swing.JLabel;
-import javax.swing.JOptionPane;
 import javax.swing.JPasswordField;
 import javax.swing.JTabbedPane;
 import javax.swing.JTextField;
@@ -72,7 +68,7 @@ class BuddyIntroductionFlowTest {
         final JFrame frame = signedIn(reopened, VIEWER);
         try {
             assertEquals(0, impressions.count(VIEWER, Surface.BUDDY));
-            final JDialog dialog = showFirst(frame, "zoe");
+            final DiscoveryDeck dialog = showFirst(frame, "zoe");
             assertTrue(onEdt(() -> {
                 return find(dialog, JLabel.class, label -> label.getText().contains("Small group")).isShowing();
             }));
@@ -168,7 +164,7 @@ class BuddyIntroductionFlowTest {
             assertEquals(Set.of("alice", "zoe"), other.socialTransactions().transact(false,
                     rows -> rows.entries("shown", VIEWER).keySet()));
             decline(other, "alice", viewerDeclines);
-            final JDialog deck = showFirst(frame, "zoe");
+            final DiscoveryDeck deck = showFirst(frame, "zoe");
             onEdt(() -> {
                 decline(other, "zoe", viewerDeclines);
                 SwingUtilities.invokeLater(() -> {
@@ -176,16 +172,16 @@ class BuddyIntroductionFlowTest {
                 });
                 return null;
             });
-            awaitControl(() -> Arrays.stream(deck.getOwnedWindows()).anyMatch(Window::isShowing));
+            awaitControl(() -> {
+                final var page = find(frame, PublicProfilePage.class, item -> item.isShowing());
+                return SwingTestSupport.search(page, JLabel.class,
+                        item -> "This introduction is no longer available.".equals(item.getText())) != null;
+            });
             onEdt(() -> {
-                final Window details = Arrays.stream(deck.getOwnedWindows()).filter(Window::isShowing)
-                        .findFirst().orElseThrow();
-                final var pane = find(details, JOptionPane.class, item -> true);
-                assertEquals("This introduction is no longer available.", pane.getMessage());
-                details.dispose();
+                find(frame, JButton.class, button -> "Back to introduction".equals(button.getText())).doClick();
+                assertFalse(deck.isShowing());
                 return null;
             });
-            awaitControl(() -> !deck.isShowing());
             assertEquals(1, new ImpressionStore(other.socialTransactions()).count(VIEWER, Surface.BUDDY));
         }
         finally {
@@ -233,23 +229,23 @@ class BuddyIntroductionFlowTest {
         find(login, JButton.class, button -> "Log In".equals(button.getText())).doClick();
     }
 
-    private static JDialog showFirst(JFrame frame, String expected) throws Exception {
+    private static DiscoveryDeck showFirst(JFrame frame, String expected) throws Exception {
         onEdt(() -> {
             frame.pack();
             frame.setVisible(true);
+            frame.toFront();
             return null;
         });
-        awaitControl(() -> introWindow(frame) != null);
-        final JDialog dialog = onEdt(() -> {
-            final JDialog deck = introWindow(frame);
-            deck.toFront();
-            deck.requestFocus();
-            return deck;
+        SwingTestSupport.awaitControl(frame::isFocused);
+        onEdt(() -> {
+            final var shell = find(frame, MainShellView.class, value -> true);
+            shell.showTab(CampusRoute.INTRO.key());
+            find(shell, JButton.class, value -> "Continue introductions".equals(value.getText())).doClick();
+            return null;
         });
-        awaitControl(dialog::isFocused);
-        final JLabel card = onEdt(() -> find(dialog, JLabel.class, label -> label.getIcon() != null));
-        assertTrue(onEdt(() -> card.isShowing() && card.getText().startsWith(expected + " / ")));
-        return dialog;
+        final var deck = onEdt(() -> find(frame, DiscoveryDeck.class, value -> value.isShowing()));
+        assertTrue(onEdt(() -> find(deck, JLabel.class, label -> expected.equals(label.getText())).isShowing()));
+        return deck;
     }
 
     private static void close(JFrame frame) throws Exception {
@@ -257,12 +253,6 @@ class BuddyIntroductionFlowTest {
             frame.dispose();
             return null;
         });
-    }
-
-    private static JDialog introWindow(JFrame frame) {
-        return Arrays.stream(frame.getOwnedWindows()).filter(JDialog.class::isInstance).map(JDialog.class::cast)
-                .filter(dialog -> dialog.isShowing() && "CampusBuddy introductions".equals(dialog.getTitle()))
-                .findFirst().orElse(null);
     }
 
     private static void add(SqliteDataAccessBundle bundle, String id, String topic, String photo) {

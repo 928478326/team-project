@@ -112,7 +112,7 @@ class MeetupSurveySqliteTest {
 
     private void openRatings() throws Exception {
         onEdt(() -> {
-            find(frame, JButton.class, item -> "Ratings".equals(item.getText())).doClick();
+            find(frame, MainShellView.class, shell -> true).showTab(CampusRoute.RATINGS.key());
             return null;
         });
     }

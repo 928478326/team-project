@@ -4,7 +4,6 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
-import static view.SwingTestSupport.awaitControl;
 import static view.SwingTestSupport.find;
 import static view.SwingTestSupport.onEdt;
 
@@ -34,19 +33,15 @@ import app.InMemoryDataAccessBundle;
 import data_access.social.CardStore;
 import entity.BuddyRating;
 import entity.MeetupFeedback;
-import interface_adapter.SessionState;
-import interface_adapter.SessionViewModel;
-import interface_adapter.recommendation_history.VisibleImpressionController;
 import interface_adapter.social.IcebreakerController;
 import interface_adapter.social.SocialController;
 import use_case.discover_people.DiscoveryInteractor;
 import use_case.discover_people.IcebreakerGateway;
 import use_case.discover_people.IcebreakerInteractor;
-import use_case.recommendation_history.ImpressionInputBoundary.Surface;
 import use_case.social_profile.ProfileForm;
 import use_case.social_profile.ProfileInteractor;
 
-/** Drives the modal introduction window with a controllable background opener request. */
+/** Drives the in-window introduction deck with a controllable background opener request. */
 class DiscoveryOpenerTest {
     @Test
     void suggestionsRequireInteractionAndDisappearWhenTheStudentMovesOn() throws Exception {
@@ -60,7 +55,7 @@ class DiscoveryOpenerTest {
             calls.incrementAndGet();
             return Optional.empty();
         });
-        final DiscoveryDialog dialog = open(controller, controller.enter(), jobs, opener);
+        final DiscoveryDeck dialog = OpenerTestWindow.open(controller, controller.enter(), jobs, opener);
         try {
             assertTrue(jobs.isEmpty());
             assertTrue(onEdt(() -> {
@@ -74,7 +69,7 @@ class DiscoveryOpenerTest {
             request(dialog);
             finishAfterNavigation(jobs, dialog, () -> passButton(dialog).doClick());
             request(dialog);
-            finishAfterNavigation(jobs, dialog, dialog::dispose);
+            finishAfterNavigation(jobs, dialog, () -> SwingUtilities.getWindowAncestor(dialog).setVisible(false));
             assertEquals(3, calls.get());
         }
         finally {
@@ -95,7 +90,7 @@ class DiscoveryOpenerTest {
             return Optional.empty();
         });
         final List<String> batch = controller.enter();
-        final DiscoveryDialog dialog = open(controller, batch, jobs, opener);
+        final DiscoveryDeck dialog = OpenerTestWindow.open(controller, batch, jobs, opener);
         try {
             request(dialog);
             onEdt(() -> {
@@ -175,29 +170,14 @@ class DiscoveryOpenerTest {
                 (viewer, peer) -> store.openerTopics(viewer, peer, Clock.systemUTC().instant())));
     }
 
-    private static DiscoveryDialog open(SocialController controller, List<String> batch, BlockingQueue<Runnable> jobs,
-            IcebreakerController opener) throws Exception {
-        final var session = new SessionViewModel();
-        session.setState(SessionState.loggedIn("u-henry", "henry", "Henry"));
-        final var impressions = new VisibleImpressionController((actor, surface, delivery, peer) -> {
-            return () -> { };
-        }, Surface.BUDDY);
-        final DiscoveryDialog dialog = onEdt(() -> {
-            return new DiscoveryDialog(null, controller, session, impressions, opener, jobs::add);
-        });
-        SwingUtilities.invokeLater(() -> dialog.showBatch(batch));
-        awaitControl(dialog::isShowing);
-        return dialog;
-    }
-
-    private static void close(DiscoveryDialog dialog) throws Exception {
+    private static void close(DiscoveryDeck dialog) throws Exception {
         onEdt(() -> {
-            dialog.dispose();
+            SwingUtilities.getWindowAncestor(dialog).dispose();
             return null;
         });
     }
 
-    private static void request(DiscoveryDialog dialog) throws Exception {
+    private static void request(DiscoveryDeck dialog) throws Exception {
         onEdt(() -> {
             final JButton button = find(dialog, JButton.class, item -> "Suggest an opener".equals(item.getText()));
             button.doClick();
@@ -206,18 +186,18 @@ class DiscoveryOpenerTest {
         });
     }
 
-    private static void pass(DiscoveryDialog dialog) throws Exception {
+    private static void pass(DiscoveryDeck dialog) throws Exception {
         onEdt(() -> {
             passButton(dialog).doClick();
             return null;
         });
     }
 
-    private static JButton passButton(DiscoveryDialog dialog) {
+    private static JButton passButton(DiscoveryDeck dialog) {
         return find(dialog, JButton.class, item -> "Left / Pass".equals(item.getText()));
     }
 
-    private static String displayed(DiscoveryDialog dialog) throws Exception {
+    private static String displayed(DiscoveryDeck dialog) throws Exception {
         return onEdt(() -> {
             final var field = find(dialog, JTextField.class, item -> "icebreaker".equals(item.getName()));
             final int width = field.getFontMetrics(field.getFont()).stringWidth(field.getText());
@@ -226,7 +206,7 @@ class DiscoveryOpenerTest {
         });
     }
 
-    private static void finishAfterNavigation(BlockingQueue<Runnable> jobs, DiscoveryDialog dialog, Runnable navigate)
+    private static void finishAfterNavigation(BlockingQueue<Runnable> jobs, DiscoveryDeck dialog, Runnable navigate)
             throws Exception {
         onEdt(() -> {
             // Hold the EDT until the provider has returned, then navigate before its queued UI callback runs.

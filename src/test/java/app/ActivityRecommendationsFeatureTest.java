@@ -18,9 +18,7 @@ import java.util.concurrent.FutureTask;
 import java.util.function.Predicate;
 
 import javax.swing.JButton;
-import javax.swing.JComboBox;
 import javax.swing.JLabel;
-import javax.swing.JTable;
 import javax.swing.JTextArea;
 import javax.swing.SwingUtilities;
 
@@ -45,7 +43,7 @@ class ActivityRecommendationsFeatureTest {
     private static final String GAMES = "Game night";
     private static final String STUDY = "Study hall";
     private static final String REGISTER = "Register for review";
-    private static final String RECOMMENDED = "Recommended for you";
+    private static final String RECOMMENDED = "For you";
     private static final Instant NOW = Instant.parse("2026-12-01T15:00:00Z");
     private static final Clock CLOCK = Clock.fixed(NOW, AppBuilder.TORONTO_ZONE);
 
@@ -94,13 +92,17 @@ class ActivityRecommendationsFeatureTest {
         SwingUtilities.invokeAndWait(() -> {
             final var shell = open(campus, ACTOR);
             assertEquals(GAMES, firstEvent(shell));
-            find(shell, JTable.class, item -> true).setRowSelectionInterval(0, 0);
-            final String text = find(shell, JTextArea.class, area -> area.getText().contains(GAMES)).getText();
+            tile(shell, GAMES).doClick();
+            final String text = eventExplanation(shell);
             assertTrue(text.contains("start fits your weekly free time"));
             assertTrue(text.contains("matches your survey priority"));
             assertFalse(text.contains("as an interest"));
             assertFalse(text.contains("private note"));
         });
+    }
+
+    private static String eventExplanation(MainShellView shell) {
+        return find(shell, JTextArea.class, area -> area.getText().contains("Open event in")).getText();
     }
 
     @Test
@@ -110,30 +112,22 @@ class ActivityRecommendationsFeatureTest {
         seed(campus, "open", "study", STUDY);
         campus.createEventDataAccess().saveEvent(new Event("past", "gaming", OBSERVER, GAMES, "", 4,
                 NOW.minusSeconds(3600)));
-        final var setup = new FutureTask<>(() -> {
-            final var shell = open(campus, ACTOR);
-            filter(shell).setSelectedIndex(0);
-            final var table = find(shell, JTable.class, item -> true);
-            assertEquals(2, table.getRowCount());
-            table.setRowSelectionInterval(0, 0);
-            return shell;
-        });
+        final var setup = new FutureTask<>(() -> open(campus, ACTOR));
         SwingUtilities.invokeAndWait(setup);
-        final var shell = setup.get();
+        final MainShellView shell = setup.get();
         executeSql(file, "ALTER TABLE activity_views RENAME TO unavailable_views");
         SwingUtilities.invokeAndWait(() -> {
-            assertFailedRefresh(shell);
-            filter(shell).setSelectedIndex(0);
-            assertEquals(2, find(shell, JTable.class, item -> true).getRowCount());
-            assertEquals(GAMES, firstEvent(shell));
-            assertFailedRefresh(shell);
+            button(shell, "Explore").doClick();
+            assertEquals(STUDY, firstEvent(shell));
+            button(shell, RECOMMENDED).doClick();
+            assertNull(search(shell, JButton.class, ActivityRecommendationsFeatureTest::isTile));
+            assertTrue(button(shell, RECOMMENDED).isSelected());
+            find(shell, JLabel.class, label -> label.getText().contains("Could not load"));
         });
         executeSql(file, "ALTER TABLE unavailable_views RENAME TO activity_views");
         SwingUtilities.invokeAndWait(() -> {
-            find(shell, JButton.class, item -> "Refresh".equals(item.getText())).doClick();
-            assertEquals(1, find(shell, JTable.class, item -> true).getRowCount());
+            button(shell, "Refresh").doClick();
             assertEquals(STUDY, firstEvent(shell));
-            assertEquals(RECOMMENDED, filter(shell).getSelectedItem().toString());
             assertNull(search(shell, JLabel.class, item -> item.getText().contains("Could not load")));
         });
     }
@@ -149,8 +143,8 @@ class ActivityRecommendationsFeatureTest {
         executeSql(file, "ALTER TABLE events RENAME TO unavailable_events");
 
         SwingUtilities.invokeAndWait(() -> {
-            filter(shell).setSelectedIndex(0);
-            assertEquals(0, find(shell, JTable.class, item -> true).getRowCount());
+            button(shell, "Explore").doClick();
+            assertNull(search(shell, JButton.class, ActivityRecommendationsFeatureTest::isTile));
             find(shell, JLabel.class, item -> item.getText().contains("Could not load events"));
         });
     }
@@ -162,7 +156,7 @@ class ActivityRecommendationsFeatureTest {
         seed(campus, "open", "study", STUDY);
         final var setup = new FutureTask<>(() -> {
             final var shell = open(campus, ACTOR);
-            filter(shell).setSelectedIndex(0);
+            button(shell, "Explore").doClick();
             assertEquals(STUDY, firstEvent(shell));
             return shell;
         });
@@ -172,7 +166,6 @@ class ActivityRecommendationsFeatureTest {
 
         SwingUtilities.invokeAndWait(() -> {
             find(shell, JButton.class, button -> "Refresh".equals(button.getText())).doClick();
-            assertEquals(1, find(shell, JTable.class, item -> true).getRowCount());
             assertEquals(STUDY, firstEvent(shell));
             find(shell, JLabel.class, label -> label.getText().contains("Could not load events"));
         });
@@ -188,24 +181,22 @@ class ActivityRecommendationsFeatureTest {
 
     private static void tryLastSeat(MainShellView shell) {
         assertEquals(STUDY, firstEvent(shell));
-        final var table = find(shell, JTable.class, item -> true);
-        table.setRowSelectionInterval(0, 0);
+        tile(shell, STUDY).doClick();
         find(shell, JButton.class, button -> "Join event".equals(button.getText())).doClick();
-        assertEquals(0, table.getRowCount());
+        assertNull(search(shell, JButton.class, ActivityRecommendationsFeatureTest::isTile));
     }
 
     private static void verifyAccountSwitch(DataAccessBundle campus) {
         final var session = new SessionViewModel();
         session.setState(SessionState.loggedIn(ACTOR, ACTOR, ACTOR));
         final var shell = open(campus, session);
-        final var table = find(shell, JTable.class, item -> true);
-        table.setRowSelectionInterval(0, 0);
-        find(shell, JTextArea.class, area -> area.getText().contains("Why this event?"));
+        tile(shell, STUDY).doClick();
+        find(shell, JTextArea.class, area -> area.getText().contains("Open event in"));
 
         session.setState(SessionState.loggedIn(OBSERVER, OBSERVER, OBSERVER));
         session.firePropertyChanged();
-        assertEquals(0, table.getRowCount());
-        assertNull(search(shell, JTextArea.class, area -> area.getText().contains("Why this event?")));
+        assertNull(search(shell, JButton.class, ActivityRecommendationsFeatureTest::isTile));
+        assertNull(search(shell, JTextArea.class, area -> area.getText().contains("Open event in")));
     }
 
     private static void executeSql(String file, String sql) throws SQLException {
@@ -213,16 +204,6 @@ class ActivityRecommendationsFeatureTest {
                 var statement = connection.createStatement()) {
             statement.executeUpdate(sql);
         }
-    }
-
-    private static void assertFailedRefresh(MainShellView shell) {
-        filter(shell).setSelectedIndex(1);
-        final var table = find(shell, JTable.class, item -> true);
-        assertEquals(0, table.getRowCount(), "Do not leave the ordinary feed under the Recommended filter");
-        assertEquals(-1, table.getSelectedRow());
-        assertFalse(find(shell, JButton.class, item -> "Join event".equals(item.getText())).isEnabled());
-        assertEquals(RECOMMENDED, filter(shell).getSelectedItem().toString());
-        find(shell, JLabel.class, item -> item.getText().contains("Could not load"));
     }
 
     private static void saveAvailabilitySurvey(DataAccessBundle campus) {
@@ -246,21 +227,35 @@ class ActivityRecommendationsFeatureTest {
 
     private static void joinThroughFeed(DataAccessBundle campus) {
         final var shell = open(campus, ACTOR);
-        final var table = find(shell, JTable.class, item -> true);
-        assertEquals(GAMES, table.getValueAt(0, 2));
-        table.setRowSelectionInterval(2, 2);
-        assertTrue(find(shell, JTextArea.class, area -> area.getText().contains(REGISTER)).getText()
-                .contains("Open event in Study"));
-        find(shell, JButton.class, button -> "Join event".equals(button.getText())).doClick();
-        assertEquals(2, table.getRowCount());
-        assertEquals(STUDY, table.getValueAt(0, 2));
-        table.setRowSelectionInterval(0, 0);
-        assertTrue(find(shell, JTextArea.class, area -> area.getText().contains(STUDY)).getText()
-                .contains("fits topics you have explored"));
+        assertEquals(GAMES, firstEvent(shell));
+        tile(shell, REGISTER).doClick();
+        find(shell, JTextArea.class, area -> area.getText().contains("Open event in Study"));
+        button(shell, "Join event").doClick();
+        assertNull(search(shell, JButton.class, value -> tileName(REGISTER).equals(accessibleName(value))));
+        assertEquals(STUDY, firstEvent(shell));
+        tile(shell, STUDY).doClick();
+        find(shell, JTextArea.class, area -> area.getText().contains("fits topics you have explored"));
     }
 
-    static Object firstEvent(MainShellView shell) {
-        return find(shell, JTable.class, item -> true).getValueAt(0, 2);
+    static String firstEvent(MainShellView shell) {
+        final var first = find(shell, JButton.class, ActivityRecommendationsFeatureTest::isTile);
+        return accessibleName(first).substring(tileName("").length());
+    }
+
+    private static String accessibleName(JButton button) {
+        return java.util.Objects.toString(button.getAccessibleContext().getAccessibleName(), "");
+    }
+
+    private static String tileName(String title) {
+        return "View activity: " + title;
+    }
+
+    private static boolean isTile(JButton button) {
+        return accessibleName(button).startsWith(tileName(""));
+    }
+
+    private static JButton tile(MainShellView shell, String title) {
+        return find(shell, JButton.class, value -> tileName(title).equals(accessibleName(value)));
     }
 
     static void seed(DataAccessBundle campus, String id, String topic, String title) {
@@ -277,15 +272,13 @@ class ActivityRecommendationsFeatureTest {
         final var shell = new MainShellView(session);
         final var feature = new CommunityFeature(shell, session);
         feature.wire(campus, CLOCK, AppBuilder.TORONTO_ZONE);
-        find(shell, JButton.class, button -> "Community".equals(button.getText())).doClick();
-        filter(shell).setSelectedIndex(1);
+        shell.showTab("community_events");
+        button(shell, RECOMMENDED).doClick();
         return shell;
     }
 
-    private static JComboBox<?> filter(MainShellView shell) {
-        return find(shell, JComboBox.class, box -> {
-            return box.getItemCount() > 1 && RECOMMENDED.equals(box.getItemAt(1).toString());
-        });
+    private static JButton button(MainShellView shell, String text) {
+        return find(shell, JButton.class, value -> text.equals(value.getText()));
     }
 
     private static <T extends Component> T find(Container root, Class<T> type, Predicate<T> wanted) {

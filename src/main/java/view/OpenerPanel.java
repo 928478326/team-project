@@ -1,6 +1,7 @@
 package view;
 
 import java.awt.BorderLayout;
+import java.awt.event.HierarchyEvent;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Executor;
 import java.util.function.Supplier;
@@ -38,6 +39,11 @@ final class OpenerPanel extends JPanel {
         text.setToolTipText("Select and copy this question to use in Messages.");
         suggest.setToolTipText("Suggest a question to use if you both match.");
         suggest.addActionListener(event -> request());
+        addHierarchyListener(event -> {
+            if ((event.getChangeFlags() & HierarchyEvent.SHOWING_CHANGED) != 0 && !isShowing()) {
+                showFor(null);
+            }
+        });
         add(text, BorderLayout.CENTER);
         final JPanel action = new JPanel();
         action.add(suggest);

@@ -13,6 +13,7 @@ import java.time.ZoneId;
 import java.time.ZonedDateTime;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
@@ -83,6 +84,8 @@ class SqliteEventDataAccessTest {
                 first.joinEventDataAccess().joinAtomically(student.getUserId(), "e-review", NOW).getOutcome());
 
         final SqliteDataAccessBundle reopened = new SqliteDataAccessBundle(dbPath());
+        assertEquals(Map.of(student.getUserId(), student.getDisplayName()),
+                reopened.calendarPeopleDataAccess().participantNames("e-review"));
         final RecordingBrowsePresenter presenter = new RecordingBrowsePresenter();
         new BrowseEventsInteractor(reopened.browseEventsDataAccess(), presenter, Clock.fixed(NOW, TORONTO))
                 .execute(new BrowseEventsInputData(student.getUserId(), Community.STUDY_ID));
