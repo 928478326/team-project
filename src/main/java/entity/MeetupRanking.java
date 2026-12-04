@@ -1,5 +1,6 @@
 package entity;
 
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -96,5 +97,18 @@ public final class MeetupRanking {
             result = 1;
         }
         return result;
+    }
+
+    /**
+     * Finds the student's most recent explicit survey focus known at the scoring instant.
+     * @param actor student whose suggestions are being ranked
+     * @param signals structured answers involving the student
+     * @param asOf inclusive cutoff
+     * @return their selected focus, or null until the student supplies one
+     */
+    public static Focus latestFocus(String actor, List<MeetupSignal> signals, Instant asOf) {
+        return signals.stream().filter(signal -> actor.equals(signal.getRaterId()) && signal.getFocus() != null)
+                .filter(signal -> !signal.getRatedAt().isAfter(asOf)).max(BY_TIME)
+                .map(MeetupSignal::getFocus).orElse(null);
     }
 }

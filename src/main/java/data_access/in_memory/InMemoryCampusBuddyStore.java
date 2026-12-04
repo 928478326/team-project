@@ -7,6 +7,7 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Set;
 
+import entity.ActivityEvidence;
 import entity.BuddyRating;
 import entity.Community;
 import entity.CourseEnrollment;
@@ -60,6 +61,7 @@ public final class InMemoryCampusBuddyStore {
     private final Map<String, Participation> participationsByKey = new LinkedHashMap<>();
     private final Map<String, CourseEnrollment> enrollmentsByKey = new LinkedHashMap<>();
     private final Map<String, BuddyRating> ratingsByKey = new LinkedHashMap<>();
+    private final Map<String, Map<String, ActivityEvidence>> visitsByActor = new LinkedHashMap<>();
 
     /** Constructs a store initialized with the default campus communities. */
     public InMemoryCampusBuddyStore() {
@@ -268,6 +270,14 @@ public final class InMemoryCampusBuddyStore {
      */
     public synchronized Map<String, BuddyRating> ratingsByKey() {
         return ratingsByKey;
+    }
+
+    /**
+     * Returns qualified visits indexed by account and daily subject key.
+     * @return view rows shared by adapters while synchronized on this store
+     */
+    public synchronized Map<String, Map<String, ActivityEvidence>> visitsByActor() {
+        return visitsByActor;
     }
 
     /**
