@@ -56,6 +56,6 @@ public final class ViewAgendaInteractor implements ViewAgendaInputBoundary {
 
     private boolean fits(AgendaEvent event, String times, LocalDate date) {
         return event.getStartsAt().atZone(clock.getZone()).toLocalDate().equals(date)
-                && WeeklyTimes.bonus(times, event.getStartsAt()) > 0;
+                && WeeklyTimes.includes(times, event.getStartsAt());
     }
 }

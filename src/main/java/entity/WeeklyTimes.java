@@ -15,8 +15,6 @@ public final class WeeklyTimes {
     private static final Pattern SLOT = Pattern.compile("(MON|TUE|WED|THU|FRI|SAT|SUN) "
             + "([01][0-9]|2[0-3]):[0-5][0-9]-([01][0-9]|2[0-3]):[0-5][0-9]");
 
-    private static final int AVAILABILITY_BONUS = 3 * DiscoveryPreferences.SCALE;
-
     private WeeklyTimes() {
     }
 
@@ -38,23 +36,19 @@ public final class WeeklyTimes {
     }
 
     /**
-     * Scores events starting inside a stated weekly free block.
+     * Checks whether an event starts inside a stated weekly free block.
      * @param times weekly free intervals
      * @param starts event start instant
-     * @return availability bonus for the event
+     * @return whether this time is available
      */
-    public static int bonus(String times, Instant starts) {
+    public static boolean includes(String times, Instant starts) {
         final var local = starts.atZone(ZoneId.of("America/Toronto"));
         final String day = local.getDayOfWeek().name().substring(0, DAY_LENGTH);
         final String time = local.format(DateTimeFormatter.ofPattern("HH:mm"));
-        int score = 0;
-        if (times.lines().anyMatch(line -> {
+        return times.lines().anyMatch(line -> {
             return line.startsWith(day) && line.substring(START_INDEX, DASH_INDEX).compareTo(time) <= 0
                     && line.substring(END_INDEX).compareTo(time) > 0;
-        })) {
-            score = AVAILABILITY_BONUS;
-        }
-        return score;
+        });
     }
 
     /**

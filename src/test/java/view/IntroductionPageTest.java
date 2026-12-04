@@ -2,6 +2,7 @@ package view;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static view.SwingTestSupport.awaitControl;
 import static view.SwingTestSupport.find;
@@ -13,6 +14,7 @@ import java.time.Clock;
 import java.util.Arrays;
 
 import javax.swing.JButton;
+import javax.swing.JComboBox;
 import javax.swing.JFrame;
 import javax.swing.JLabel;
 
@@ -21,6 +23,7 @@ import org.junit.jupiter.api.Test;
 
 import app.AppBuilder;
 import app.InMemoryDataAccessBundle;
+import use_case.social_profile.ProfileForm;
 
 /** Exercises profile navigation, the same three-card deck and the next sign-in cooldown. */
 class IntroductionPageTest {
@@ -77,6 +80,44 @@ class IntroductionPageTest {
         finally {
             dispose(again);
         }
+    }
+
+    @Test
+    void optingOutDiscardsTheReservedDeckAndTodayInvitation() throws Exception {
+        Assumptions.assumeFalse(GraphicsEnvironment.isHeadless());
+        final JFrame frame = onEdt(() -> launch(new InMemoryDataAccessBundle()));
+        try {
+            onEdt(() -> {
+                openProfileIntroductions(frame);
+                assertTrue(find(frame, JButton.class, item -> "Continue introductions".equals(item.getText()))
+                        .isEnabled());
+                click(frame, "My profile");
+                return null;
+            });
+            awaitControl(() -> {
+                return find(frame, JButton.class, item -> "Edit matching profile".equals(item.getText())).isEnabled();
+            });
+            onEdt(() -> {
+                verifyOptOut(frame);
+                return null;
+            });
+        }
+        finally {
+            dispose(frame);
+        }
+    }
+
+    private static void verifyOptOut(JFrame frame) {
+        click(frame, "Edit matching profile");
+        final var form = find(frame, QuestionnairePanel.class, item -> item.isShowing());
+        find(form, JComboBox.class, box -> true).setSelectedItem(ProfileForm.PRIVATE);
+        click(frame, "Save matching profile");
+        openProfileIntroductions(frame);
+        assertFalse(find(frame, JButton.class, item -> "Continue introductions".equals(item.getText()))
+                .isEnabled());
+        click(frame, "Today");
+        assertNull(SwingTestSupport.search(frame, JButton.class,
+                item -> item.isShowing() && "View introductions".equals(item.getText())));
     }
 
     private static void openProfileIntroductions(JFrame frame) {

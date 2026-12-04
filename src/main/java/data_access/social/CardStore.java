@@ -1,17 +1,18 @@
 package data_access.social;
 
+import java.time.Clock;
 import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.LinkedHashSet;
 import java.util.List;
-import java.util.Map;
 import java.util.Set;
+import java.util.stream.Stream;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
 
 import entity.DiscoverySignals;
+import entity.MeetupRanking;
 import use_case.social_profile.Availability;
+import use_case.social_profile.ProfileCard;
 import use_case.social_profile.ProfileDataAccessInterface;
 import use_case.social_profile.ProfileForm;
 
@@ -27,22 +28,63 @@ public final class CardStore implements ProfileDataAccessInterface {
     private static final String PLACE = "place";
     private final SocialTransactions transactions;
 
+    private final Clock clock;
+
     public CardStore(SocialTransactions transactions) {
+        this(transactions, Clock.systemUTC());
+    }
+
+    public CardStore(SocialTransactions transactions, Clock clock) {
+        this.clock = clock;
         this.transactions = transactions;
     }
 
     @Override
     public ProfileForm read(String id) {
-        return transactions.transact(false, rows -> {
-            final JSONObject meta = metadata(rows, id);
-            final List<String> photos = list(new JSONArray(rows.entries(GALLERY, id).getOrDefault("photos", "[]")));
-            return new ProfileForm(Set.copyOf(list(meta.optJSONArray(GOALS))), rows.interests(id),
-                    Set.copyOf(list(meta.optJSONArray(FORMATS))), meta.optString(VISIBILITY), rows.bio(id),
-                    photos, new Availability(meta.optString(TIMES), meta.optString(PLACE)));
-        });
+        return transactions.transact(false, rows -> read(rows, id));
+    }
+
+    private static ProfileForm read(SocialRows rows, String id) {
+        final JSONObject meta = metadata(rows, id);
+        final List<String> photos = list(new JSONArray(rows.entries(GALLERY, id).getOrDefault("photos", "[]")));
+        return new ProfileForm(Set.copyOf(list(meta.optJSONArray(GOALS))), rows.interests(id),
+                Set.copyOf(list(meta.optJSONArray(FORMATS))), meta.optString(VISIBILITY), rows.bio(id),
+                photos, new Availability(meta.optString(TIMES), meta.optString(PLACE)));
     }
 
     @Override
+    public ProfileCard introduction(String actor, String peer) {
+        return transactions.transact(false, rows -> {
+            IntroductionStore.activeCard(rows, actor, peer, clock.instant());
+            final ProfileForm form = read(rows, peer);
+            return new ProfileCard(peer, rows.name(peer), form, sharedPreference(rows, actor, form));
+        });
+    }
+
+    private static String sharedPreference(SocialRows rows, String actor, ProfileForm form) {
+        final JSONObject own = metadata(rows, actor);
+        final var common = Stream.of(list(own.optJSONArray(FORMATS)).stream().filter(form.getFormats()::contains),
+                rows.interests(actor).stream().filter(form.getInterests()::contains),
+                list(own.optJSONArray(GOALS)).stream().filter(form.getGoals()::contains));
+        return common.flatMap(values -> values.sorted()).findFirst().orElse("");
+    }
+
+    @Override
+    public boolean writeIfUnchanged(String id, ProfileForm original, ProfileForm form) {
+        return transactions.transact(true, rows -> {
+            final boolean unchanged = read(rows, id).hasSameAnswers(original);
+            if (unchanged) {
+                write(rows, id, form);
+            }
+            return unchanged;
+        });
+    }
+
+    /**
+     * Populates a profile during demo seeding.
+     * @param id seeded account ID
+     * @param form profile for the account
+     */
     public void write(String id, ProfileForm form) {
         transactions.transact(true, rows -> write(rows, id, form));
     }
@@ -70,11 +112,15 @@ public final class CardStore implements ProfileDataAccessInterface {
 
     /**
      * Checks the saved matching choice without loading private availability or gallery bytes into the UI.
+     * @param actor current viewer
      * @param id candidate account
      * @return whether this student participates in matching
      */
-    public boolean acceptsMatches(String id) {
-        return transactions.transact(false, rows -> matching(rows, id));
+    public boolean acceptsMatches(String actor, String id) {
+        return transactions.transact(false, rows -> {
+            final var history = new MeetupRanking(actor, rows.meetupSignals(actor), clock.instant());
+            return IntroductionStore.permitsPair(rows, actor, id, history);
+        });
     }
 
     static boolean matching(SocialRows rows, String id) {
@@ -83,10 +129,9 @@ public final class CardStore implements ProfileDataAccessInterface {
 
     static DiscoverySignals signals(SocialRows rows, String id) {
         final JSONObject meta = metadata(rows, id);
-        final Set<String> result = new LinkedHashSet<>(rows.interests(id));
-        result.addAll(list(meta.optJSONArray(GOALS)));
-        result.addAll(list(meta.optJSONArray(FORMATS)));
-        return new DiscoverySignals(result, meta.optString(TIMES), meta.optString(PLACE));
+        return new DiscoverySignals(rows.interests(id), Set.copyOf(list(meta.optJSONArray(GOALS))),
+                Set.copyOf(list(meta.optJSONArray(FORMATS))), rows.courses(id), meta.optString(TIMES),
+                meta.optString(PLACE));
     }
 
     static List<String> list(JSONArray array) {
@@ -94,12 +139,6 @@ public final class CardStore implements ProfileDataAccessInterface {
         if (array != null) {
             array.forEach(value -> result.add(value.toString()));
         }
-        return result;
-    }
-
-    static Map<String, Integer> weights(SocialRows rows, String actor) {
-        final Map<String, Integer> result = new HashMap<>();
-        rows.entries("weights", actor).forEach((key, value) -> result.put(key, Integer.valueOf(value)));
         return result;
     }
 }

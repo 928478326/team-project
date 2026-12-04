@@ -22,7 +22,7 @@ final class ActivityFilters extends JPanel {
     private final Runnable changed;
     private String selected = ALL;
 
-    ActivityFilters(Runnable changed, Runnable dateChanged) {
+    ActivityFilters(Runnable changed, Runnable dateChanged, Runnable refresh) {
         super(new BorderLayout());
         this.changed = changed;
         add(topics, BorderLayout.CENTER);
@@ -30,7 +30,7 @@ final class ActivityFilters extends JPanel {
         dates.addActionListener(event -> dateChanged.run());
         final JPanel tools = new JPanel(new FlowLayout(FlowLayout.RIGHT, CampusStyle.GAP, 0));
         tools.add(dates);
-        tools.add(CampusStyle.button("Refresh", changed, false));
+        tools.add(CampusStyle.button("Refresh", refresh, false));
         add(tools, BorderLayout.EAST);
         setTopics(List.of());
     }
@@ -62,6 +62,11 @@ final class ActivityFilters extends JPanel {
             CampusStyle.select(button, active);
             button.getModel().setSelected(active);
         });
+    }
+
+    void select(String id) {
+        selected = id;
+        highlight();
     }
 
     String selected() {

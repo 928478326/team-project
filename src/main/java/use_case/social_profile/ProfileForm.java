@@ -67,6 +67,18 @@ public final class ProfileForm {
         }
     }
 
+    /**
+     * Compares every editable answer, including the shared account fields and gallery order.
+     * @param other questionnaire loaded when editing began
+     * @return whether both snapshots contain the same answers
+     */
+    public boolean hasSameAnswers(ProfileForm other) {
+        return goals.equals(other.goals) && interests.equals(other.interests) && formats.equals(other.formats)
+                && visibility.equals(other.visibility) && bio.equals(other.bio) && photos.equals(other.photos)
+                && availability.getTimes().equals(other.availability.getTimes())
+                && availability.getPlace().equals(other.availability.getPlace());
+    }
+
     public Set<String> getGoals() {
         return goals;
     }

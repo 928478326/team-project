@@ -4,14 +4,15 @@ import java.time.Clock;
 
 import data_access.gateway.GeminiTimetableGateway;
 import data_access.social.CardStore;
-import data_access.social.DiscoveryStore;
 import data_access.social.MessageStore;
 import interface_adapter.SessionViewModel;
+import interface_adapter.recommendation_history.VisibleImpressionController;
 import interface_adapter.social.DiscoveryPresenter;
 import interface_adapter.social.SocialController;
 import use_case.direct_messages.MessageInteractor;
 import use_case.discover_people.DiscoveryInteractor;
 import use_case.import_timetable.TimetableInteractor;
+import use_case.recommendation_history.ImpressionInputBoundary.Surface;
 import use_case.social_profile.ProfileInteractor;
 import view.MainShellView;
 import view.SocialSession;
@@ -26,11 +27,13 @@ final class SocialFeature {
         final var transactions = bundle.socialTransactions();
         final var presenter = new DiscoveryPresenter();
         final SocialController social = new SocialController(() -> session.getState().getUserId(),
-                new ProfileInteractor(new CardStore(transactions)),
-                new DiscoveryInteractor(new DiscoveryStore(transactions), clock, presenter),
+                new ProfileInteractor(new CardStore(transactions, clock)),
+                new DiscoveryInteractor(BuddyDiscoveryFeature.store(bundle), clock, presenter),
                 new MessageInteractor(new MessageStore(transactions), clock),
                 new TimetableInteractor(new GeminiTimetableGateway()));
-        new SocialSession(shell, session, social, presenter);
+        final var impressions = new RecommendationHistoryFeature(bundle, clock).impressions();
+        final var recorder = new VisibleImpressionController(impressions, Surface.BUDDY);
+        new SocialSession(shell, session, social, presenter, recorder);
         return social;
     }
 }

@@ -7,6 +7,7 @@ import java.util.Collection;
 import java.util.List;
 import java.util.TreeSet;
 import java.util.concurrent.CompletableFuture;
+import java.util.function.Supplier;
 
 import javax.swing.BorderFactory;
 import javax.swing.Box;
@@ -15,6 +16,7 @@ import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.SwingUtilities;
 
+import interface_adapter.social.PublicCardState;
 import interface_adapter.social.SocialController;
 
 /** A student's public profile, shown within the feature from which the visitor arrived. */
@@ -30,20 +32,28 @@ final class PublicProfilePage extends JPanel {
     }
 
     static void open(Component source, SocialController controller, String id, String backLabel) {
-        final var page = new PublicProfilePage();
-        MainShellView.containing(source).showDetail(page, backLabel);
-        page.load(controller, id);
+        open(source, controller, id, backLabel, false);
     }
 
-    private void load(SocialController controller, String id) {
+    static void open(Component source, SocialController controller, String id, String backLabel, boolean reserved) {
+        final var page = new PublicProfilePage();
+        MainShellView.containing(source).showDetail(page, backLabel);
+        page.load(controller, id, reserved);
+    }
+
+    private void load(SocialController controller, String id, boolean reserved) {
         showMessage("Loading profile...", null);
-        CompletableFuture.supplyAsync(() -> controller.card(id)).whenCompleteAsync((card, failure) -> {
+        Supplier<PublicCardState> lookup = () -> controller.card(id);
+        if (reserved) {
+            lookup = () -> controller.introduction(id);
+        }
+        CompletableFuture.supplyAsync(lookup).whenCompleteAsync((card, failure) -> {
             if (MainShellView.containing(this) != null && failure == null) {
                 render(card.getName(), card.getBio(), card.getPhotos(), card.getInterests(), card.getGoals(),
                         card.getFormats());
             }
             else if (MainShellView.containing(this) != null) {
-                loadFailed(failure.getCause(), () -> load(controller, id));
+                loadFailed(failure.getCause(), () -> load(controller, id, reserved));
             }
         }, SwingUtilities::invokeLater);
     }

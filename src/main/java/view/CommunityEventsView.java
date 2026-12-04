@@ -39,6 +39,10 @@ import interface_adapter.social.SocialController;
  */
 public final class CommunityEventsView extends JPanel implements PropertyChangeListener {
 
+    public static final String FIND_COMMUNITIES = "findCommunities";
+    public static final String FILTER_SELECTED = "filterSelected";
+    public static final String COMMUNITY_SHOWN = "communityShown";
+    public static final String EVENT_OPENED = "eventOpened";
     private static final String FEED = "feed";
     private static final String DETAIL = "detail";
     /** A single space keeps an empty label at its normal height. */
@@ -47,6 +51,7 @@ public final class CommunityEventsView extends JPanel implements PropertyChangeL
     private static final int GAP = 8;
     private static final int OUTER_MARGIN = 12;
 
+    private final JButton findCommunities = new JButton("Find communities");
     private final CommunityEventsViewModel viewModel;
     private final SessionViewModel sessionViewModel;
 
@@ -54,11 +59,12 @@ public final class CommunityEventsView extends JPanel implements PropertyChangeL
     private final JPanel contents = new JPanel(pages);
     private final ActivityFeed feed = new ActivityFeed(this::openCard);
     private final JScrollPane scroll = new JScrollPane(feed);
-    private final ActivityFilters filters = new ActivityFilters(this::changeFilter, this::showRows);
+    private final ActivityFilters filters = new ActivityFilters(this::changeFilter, this::showRows, this::refreshData);
     private final JPanel empty = CampusStyle.panel(CampusStyle.PAPER, CampusStyle.PAD);
     private final JLabel count = CampusStyle.label("", CampusStyle.SMALL, false);
     private EventRow selectedRow;
     private String detailId = "";
+    private String owner;
     private final JLabel createFeedback = new JLabel(BLANK_LABEL);
     private final JButton organizer = new JButton("Organizer profile");
     private final JButton joinButton = new JButton(JOIN_TEXT);
@@ -70,6 +76,7 @@ public final class CommunityEventsView extends JPanel implements PropertyChangeL
     private List<EventRow> rows = Collections.emptyList();
     private List<CommunityOption> knownCommunities = Collections.emptyList();
 
+    private ActivityCardTracking tracking;
     private CommunityFeedController feedController;
     private CreateEventController createEventController;
     private JoinEventController joinEventController;
@@ -79,6 +86,7 @@ public final class CommunityEventsView extends JPanel implements PropertyChangeL
         this.viewModel = Objects.requireNonNull(viewModel, "viewModel must not be null");
         this.sessionViewModel =
                 Objects.requireNonNull(sessionViewModel, "sessionViewModel must not be null");
+        owner = sessionViewModel.getState().getUserId();
         this.viewModel.addPropertyChangeListener(this);
         this.sessionViewModel.addPropertyChangeListener(this);
 
@@ -113,6 +121,7 @@ public final class CommunityEventsView extends JPanel implements PropertyChangeL
      * @param id selected event ID
      */
     public void selectEvent(String id) {
+        clearCommunityVisit();
         detailId = id;
         selectedRow = null;
         showSelectedEvent();
@@ -122,6 +131,8 @@ public final class CommunityEventsView extends JPanel implements PropertyChangeL
 
     /** Opens the directory using the student's last selected filters. */
     public void openDirectory() {
+        clearCommunityVisit();
+        closeDetail();
         detailId = "";
         selectedRow = null;
         pages.show(contents, FEED);
@@ -130,11 +141,16 @@ public final class CommunityEventsView extends JPanel implements PropertyChangeL
     }
 
     private void openCard(EventRow row) {
+        clearCommunityVisit();
+        firePropertyChange(EVENT_OPENED, null, row);
         detailId = row.getEventId();
         selectedRow = row;
         showSelectedEvent();
         showFeedback("", false);
         pages.show(contents, DETAIL);
+        if (tracking != null) {
+            tracking.opened(row.getEventId(), row.getCommunityId());
+        }
         joinButton.requestFocusInWindow();
     }
 
@@ -153,6 +169,15 @@ public final class CommunityEventsView extends JPanel implements PropertyChangeL
                 PublicProfilePage.open(this, social, row.getCreatorId(), "Back to activity");
             }
         });
+    }
+
+    /**
+     * Tracks visible activity cards and deliberately opened details.
+     * @param binding account-scoped activity tracking
+     */
+    public void enableTracking(ActivityCardTracking binding) {
+        tracking = binding;
+        tracking.bind(feed, scroll, details, sessionViewModel);
     }
 
     public void setFeedController(CommunityFeedController controller) {
@@ -187,7 +212,10 @@ public final class CommunityEventsView extends JPanel implements PropertyChangeL
         final JPanel header = CampusStyle.panel(CampusStyle.PAPER, 0);
         final JPanel heading = CampusStyle.panel(CampusStyle.PAPER, 0);
         heading.add(CampusStyle.label("Campus activities", CampusStyle.LARGE, true));
-        heading.add(count, BorderLayout.EAST);
+        findCommunities.setVisible(false);
+        final JPanel shortcuts = AgendaCards.actions(findCommunities);
+        shortcuts.add(count);
+        heading.add(shortcuts, BorderLayout.EAST);
         header.add(heading, BorderLayout.NORTH);
         header.add(filters, BorderLayout.SOUTH);
         directory.add(header, BorderLayout.NORTH);
@@ -215,9 +243,43 @@ public final class CommunityEventsView extends JPanel implements PropertyChangeL
         return page;
     }
 
+    private void closeDetail() {
+        if (tracking != null) {
+            tracking.closeDetail();
+        }
+    }
+
+    /** Enables the entry point to the ranked community directory. */
+    public void enableDirectory() {
+        findCommunities.setVisible(true);
+        findCommunities.addActionListener(event -> {
+            clearCommunityVisit();
+            firePropertyChange(FIND_COMMUNITIES, false, true);
+        });
+    }
+
+    /**
+     * Opens a deliberately selected community in the chronological feed.
+     * @param id community ID selected in the directory
+     */
+    public void browseCommunity(String id) {
+        filters.select(id);
+        changeFilter();
+    }
+
+    private void clearCommunityVisit() {
+        firePropertyChange(FILTER_SELECTED, null, "");
+    }
+
     private void changeFilter() {
+        clearCommunityVisit();
+        closeDetail();
+        detailId = "";
+        selectedRow = null;
+        pages.show(contents, FEED);
         scroll.getViewport().setViewPosition(new Point());
         showFeedback("", false);
+        firePropertyChange(FILTER_SELECTED, null, filters.selected());
         refreshData();
     }
 
@@ -236,10 +298,8 @@ public final class CommunityEventsView extends JPanel implements PropertyChangeL
         final EventRow row = selectedRow;
         if (joinEventController != null && session.isLoggedIn() && row != null) {
             joinEventController.execute(session.getUserId(), row.getEventId());
-            if (CommunityFeedController.RECOMMENDED.equals(filters.selected())
-                    && viewModel.getState().getErrorMessage().isEmpty()) {
+            if (CommunityFeedController.RECOMMENDED.equals(filters.selected())) {
                 openDirectory();
-                renderFeedback(viewModel.getState());
             }
             else {
                 refreshData();
@@ -260,12 +320,20 @@ public final class CommunityEventsView extends JPanel implements PropertyChangeL
     private void handleChange(PropertyChangeEvent evt) {
         if (evt.getSource() == sessionViewModel) {
             final SessionState session = (SessionState) evt.getNewValue();
-            if (session != null && !session.isLoggedIn()) {
+            if (session != null && !owner.equals(session.getUserId())) {
+                owner = session.getUserId();
                 clearForLogout();
             }
         }
         else if (CommunityEventsViewModel.FEEDBACK_PROPERTY.equals(evt.getPropertyName())) {
-            renderFeedback((CommunityEventsState) evt.getNewValue());
+            final var state = (CommunityEventsState) evt.getNewValue();
+            if (!state.getErrorMessage().isEmpty() && !rows.isEmpty()
+                    && !rows.get(0).getRecommendationOwner().isEmpty()
+                    && !CommunityFeedController.RECOMMENDED.equals(filters.selected())) {
+                rows = List.of();
+                showRows();
+            }
+            renderFeedback(state);
         }
         else {
             renderList((CommunityEventsState) evt.getNewValue());
@@ -285,14 +353,17 @@ public final class CommunityEventsView extends JPanel implements PropertyChangeL
     }
 
     private void renderList(CommunityEventsState state) {
+        owner = sessionViewModel.getState().getUserId();
+        if (tracking != null) {
+            tracking.clearDelivery();
+        }
         if (!sameCommunities(state.getCommunities())) {
             knownCommunities = List.copyOf(state.getCommunities());
             createForm.setCommunities(knownCommunities);
             filters.setTopics(knownCommunities);
         }
         if (detailId.isEmpty()) {
-            rows = state.getEvents();
-            showRows();
+            renderFeed(state);
         }
         else {
             selectedRow = state.getEvents().stream().filter(row -> detailId.equals(row.getEventId()))
@@ -301,6 +372,24 @@ public final class CommunityEventsView extends JPanel implements PropertyChangeL
             if (selectedRow == null) {
                 showFeedback("This activity is no longer available.", true);
             }
+        }
+    }
+
+    private void renderFeed(CommunityEventsState state) {
+        rows = state.getEvents();
+        final String recipient = rows.stream().findFirst().map(EventRow::getRecommendationOwner).orElse("");
+        if (!recipient.isEmpty() && (!recipient.equals(sessionViewModel.getState().getUserId())
+                || !CommunityFeedController.RECOMMENDED.equals(filters.selected()))) {
+            rows = List.of();
+        }
+        showRows();
+        renderFeedback(state);
+        final String id = state.getSelectedCommunityId();
+        if (knownCommunities.stream().anyMatch(option -> id.equals(option.getCommunityId()))) {
+            firePropertyChange(COMMUNITY_SHOWN, null, id);
+        }
+        if (tracking != null && !rows.isEmpty()) {
+            tracking.delivered(recipient);
         }
     }
 
@@ -379,8 +468,13 @@ public final class CommunityEventsView extends JPanel implements PropertyChangeL
     }
 
     private void clearForLogout() {
+        if (tracking != null) {
+            tracking.clearDelivery();
+            tracking.closeDetail();
+        }
         rows = Collections.emptyList();
         createFeedback.setText(BLANK_LABEL);
+        closeDetail();
         detailId = "";
         selectedRow = null;
         filters.reset(0);

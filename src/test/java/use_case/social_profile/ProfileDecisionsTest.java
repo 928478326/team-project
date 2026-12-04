@@ -12,9 +12,9 @@ import java.util.Set;
 
 import org.junit.jupiter.api.Test;
 
+import app.BuddyDiscoveryFeature;
 import app.InMemoryDataAccessBundle;
 import data_access.social.CardStore;
-import data_access.social.DiscoveryStore;
 import data_access.social.MessageStore;
 import entity.WeeklyTimes;
 import use_case.direct_messages.MessageInteractor;
@@ -29,7 +29,8 @@ class ProfileDecisionsTest {
 
     @Test
     void questionnaireValidatesEachAnswerAndOptionalFields() {
-        final var storage = new InMemoryDataAccessBundle().socialTransactions();
+        final var campus = new InMemoryDataAccessBundle();
+        final var storage = campus.socialTransactions();
         final var profiles = new ProfileInteractor(new CardStore(storage));
         final var form = profiles.edit(HENRY);
         assertEquals(HENRY, profiles.open(HENRY, HENRY).getId());
@@ -44,7 +45,7 @@ class ProfileDecisionsTest {
                 form(form.getGoals(), Set.of("unknown"), form.getFormats(), ProfileForm.PUBLIC),
                 form(form.getGoals(), form.getInterests(), Set.of(), ProfileForm.PRIVATE),
                 form(form.getGoals(), form.getInterests(), Set.of(SINGLE), null))) {
-            assertThrows(IllegalArgumentException.class, () -> profiles.save(HENRY, invalid));
+            assertThrows(IllegalArgumentException.class, () -> profiles.save(HENRY, profiles.edit(HENRY), invalid));
         }
         assertThrows(IllegalArgumentException.class, () -> new Availability("", "x".repeat(121)).validate());
         assertThrows(IllegalArgumentException.class, () -> WeeklyTimes.validate("x".repeat(2001)));
@@ -58,7 +59,7 @@ class ProfileDecisionsTest {
             new ProfileForm(form.getGoals(), form.getInterests(),
                 form.getFormats(), ProfileForm.PUBLIC, "", List.of("invalid"), form.getAvailability()).validate();
         });
-        final var discovery = new DiscoveryInteractor(new DiscoveryStore(storage), Clock.systemUTC());
+        final var discovery = new DiscoveryInteractor(BuddyDiscoveryFeature.store(campus), Clock.systemUTC());
         final List<String> batch = discovery.enter(HENRY);
         assertEquals(3, batch.size());
         discovery.decide(HENRY, batch.get(0), false);

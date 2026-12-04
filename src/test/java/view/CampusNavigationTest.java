@@ -14,15 +14,45 @@ import java.time.ZoneOffset;
 import javax.swing.JButton;
 import javax.swing.JFrame;
 import javax.swing.JLabel;
+import javax.swing.JPanel;
 
 import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.Test;
 
 import app.AppBuilder;
 import app.InMemoryDataAccessBundle;
+import interface_adapter.SessionState;
+import interface_adapter.SessionViewModel;
 
 /** Goes from the first recommendation to the same activity and back to a confirmed plan. */
 class CampusNavigationTest {
+    @Test
+    void renameRefreshesHeaderWithoutLeavingProfileOrItsOpenDetail() throws Exception {
+        onEdt(() -> {
+            checkRename();
+            return null;
+        });
+    }
+
+    private static void checkRename() {
+        final var session = new SessionViewModel();
+        final var shell = new MainShellView(session);
+        final var profile = new JPanel();
+        shell.addFeatureTab(CampusRoute.TODAY.key(), "Today", new JPanel(), null);
+        shell.addFeatureTab(CampusRoute.PROFILE.key(), "Profile", profile, null);
+        session.setState(SessionState.loggedIn("id", "student", "Old name"));
+        session.firePropertyChanged();
+        shell.showTab(CampusRoute.PROFILE.key());
+        final var detail = new JPanel();
+        shell.showDetail(detail, "Back");
+        session.setState(session.getState().withDisplayName("New name"));
+        session.firePropertyChanged();
+        find(shell, JButton.class, button -> "New name / Profile and privacy".equals(button.getToolTipText()));
+        assertTrue(javax.swing.SwingUtilities.isDescendingFrom(detail, shell));
+        shell.back();
+        assertTrue(profile.isVisible());
+    }
+
     @Test
     void joiningFromTodayUpdatesUpcomingAndKeepsScheduleReachable() throws Exception {
         Assumptions.assumeFalse(GraphicsEnvironment.isHeadless());
@@ -100,7 +130,7 @@ class CampusNavigationTest {
     }
 
     private static JFrame build(Clock clock) {
-        final JFrame frame = new AppBuilder(new InMemoryDataAccessBundle(), clock, AppBuilder.TORONTO_ZONE)
+        final JFrame frame = new AppBuilder(new InMemoryDataAccessBundle(clock), clock, AppBuilder.TORONTO_ZONE)
                 .addAccountAndShellViews().addCommunityAndCalendarViews().addCourseMatchAndRatingViews()
                 .addAuthUseCases().addCommunityAndCalendarUseCases().addCourseMatchAndRatingUseCases()
                 .preAuthenticateDevUser("henry").build();

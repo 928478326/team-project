@@ -8,6 +8,7 @@ import javax.swing.JPanel;
 import javax.swing.SwingUtilities;
 
 import interface_adapter.SessionViewModel;
+import interface_adapter.recommendation_history.VisibleImpressionController;
 import interface_adapter.social.DiscoveryPresenter;
 import interface_adapter.social.SocialController;
 
@@ -23,7 +24,7 @@ public final class SocialSession {
     private DiscoveryDeck deck;
 
     public SocialSession(MainShellView shell, SessionViewModel session, SocialController controller,
-            DiscoveryPresenter presenter) {
+            DiscoveryPresenter presenter, VisibleImpressionController impressions) {
         this.shell = shell;
         this.session = session;
         this.controller = controller;
@@ -40,8 +41,15 @@ public final class SocialSession {
         introPage.add(body, BorderLayout.CENTER);
         shell.addFeatureTab(CampusRoute.INTRO.key(), "Introductions", introPage, this::updateIntroductions);
         presenter.addPropertyChangeListener(event -> {
-            deck = new DiscoveryDeck(controller, presenter.getState(), this::updateIntroductions);
+            deck = new DiscoveryDeck(controller, presenter.getState(), this::updateIntroductions,
+                    session, impressions);
             updateIntroductions();
+        });
+        controller.addMatchingListener(event -> {
+            if (Boolean.FALSE.equals(event.getNewValue())) {
+                deck = null;
+                updateIntroductions();
+            }
         });
         session.addPropertyChangeListener(event -> {
             if (SwingUtilities.isEventDispatchThread()) {
@@ -73,7 +81,7 @@ public final class SocialSession {
     private void enterOrRegister() {
         try {
             if (controller.mine().getVisibility().isEmpty()) {
-                shell.setRegistration(new QuestionnairePanel(controller, this::finishRegistration));
+                shell.setRegistration(new QuestionnairePanel(controller, form -> finishRegistration()));
             }
             else {
                 finishRegistration();

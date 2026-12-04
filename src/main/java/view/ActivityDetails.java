@@ -61,7 +61,11 @@ final class ActivityDetails extends JPanel {
             time.setText(row.getStartsAtDisplay() + " (Toronto)");
             host.setText("Hosted by " + row.getCreatorDisplayName() + "    /    " + row.getJoinedCount()
                     + " of " + row.getCapacity() + " going");
-            description.setText(row.getDescription());
+            String text = row.getDescription();
+            if (!row.getExplanation().isEmpty()) {
+                text = text + "\n\n" + row.getExplanation();
+            }
+            description.setText(text);
         }
         cover.revalidate();
         cover.repaint();

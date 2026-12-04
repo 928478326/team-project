@@ -38,4 +38,24 @@ public final class RateBuddyController {
         interactor.execute(
                 new RateBuddyInputData(raterId, rateeId, eventId, score, wouldMeetAgain, comment));
     }
+
+    /**
+     * Submits attendance and feedback for a single shared meetup.
+     * @param raterId signed-in student
+     * @param rateeId buddy from the event
+     * @param eventId shared event
+     * @param answers the student's form choices
+     */
+    public void execute(String raterId, String rateeId, String eventId, Answers answers) {
+        interactor.execute(new RateBuddyInputData(raterId, rateeId, eventId, answers.input));
+    }
+
+    /** Plain Swing-facing input to the survey controller. */
+    public static final class Answers {
+        private final RateBuddyInputData.Answers input;
+
+        public Answers(boolean met, int score, String meetAgain, String focus, String otherFocus, String comment) {
+            input = new RateBuddyInputData.Answers(met, score, meetAgain, focus, otherFocus, comment);
+        }
+    }
 }

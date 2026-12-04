@@ -17,17 +17,19 @@ import view.MainShellView;
 
 /** Assembles the Community screen and its use cases. */
 final class CommunityFeature {
+    private final CommunityDirectoryFeature directory;
     private final CommunityEventsViewModel communityEventsViewModel;
     private final CommunityEventsView communityEventsView;
 
     CommunityFeature(MainShellView mainShellView, SessionViewModel sessionViewModel) {
         communityEventsViewModel = new CommunityEventsViewModel();
         communityEventsView = new CommunityEventsView(communityEventsViewModel, sessionViewModel);
+        directory = new CommunityDirectoryFeature(communityEventsView, sessionViewModel);
         mainShellView.addFeatureTab(
                 communityEventsView.getViewName(),
                 "Community",
-                communityEventsView,
-                communityEventsView::openDirectory);
+                directory.panel(),
+                directory::refresh);
         mainShellView.addFeatureTab("create_event", "Publish an activity", communityEventsView.createPage(),
                 communityEventsView::refreshData);
     }
@@ -41,6 +43,7 @@ final class CommunityFeature {
     }
 
     void wire(DataAccessBundle dataAccessBundle, Clock clock, ZoneId zoneId) {
+        directory.wire(dataAccessBundle, clock);
         ActivityFeedFeature.install(communityEventsView, communityEventsViewModel, dataAccessBundle, clock, zoneId);
         final var createPresenter = new CreateEventPresenter(communityEventsViewModel);
         final var createInteractor = new CreateEventInteractor(

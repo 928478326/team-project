@@ -31,6 +31,7 @@ public final class MainShellView extends JPanel implements PropertyChangeListene
     private final Deque<JPanel> details = new ArrayDeque<>();
     private LogoutController logout;
     private String active;
+    private String owner = "";
     private JPanel registration;
 
     public MainShellView(SessionViewModel sessionViewModel) {
@@ -170,15 +171,29 @@ public final class MainShellView extends JPanel implements PropertyChangeListene
 
     @Override
     public void propertyChange(PropertyChangeEvent event) {
-        final Runnable refresh = () -> {
+        if (SwingUtilities.isEventDispatchThread()) {
+            refreshSession();
+        }
+        else {
+            SwingUtilities.invokeLater(this::refreshSession);
+        }
+    }
+
+    private void refreshSession() {
+        final String userId = session.getState().getUserId();
+        if (owner.equals(userId)) {
+            updateNavigation();
+        }
+        else {
+            owner = userId;
+            clearDetails();
             if (callbacks.containsKey(CampusRoute.TODAY.key())) {
                 active = CampusRoute.TODAY.key();
             }
             if (active != null) {
                 showTab(active);
             }
-        };
-        SwingUtilities.invokeLater(refresh);
+        }
     }
 
     void setTodayNotice(JPanel notice) {

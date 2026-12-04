@@ -40,8 +40,8 @@ class CalendarProfileNavigationTest {
     @Test
     void calendarRestoresTheSameRosterAndRechecksProfileVisibilityOnEveryVisit() throws Exception {
         Assumptions.assumeFalse(GraphicsEnvironment.isHeadless());
-        final var campus = new InMemoryDataAccessBundle();
         final var clock = Clock.fixed(Instant.parse("2026-11-30T17:00:00Z"), ZoneOffset.UTC);
+        final var campus = new InMemoryDataAccessBundle(clock);
         campus.joinEventDataAccess().joinAtomically("u-henry", "e-csc207-review", clock.instant());
         final var cards = new CardStore(campus.socialTransactions());
         final var current = cards.read(JAMES);

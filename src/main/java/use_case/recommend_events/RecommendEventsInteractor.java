@@ -41,7 +41,7 @@ public final class RecommendEventsInteractor implements RecommendEventsInputBoun
                     communities.put(community.getCommunityId(), community.getName());
                 }
                 final List<EventItem> eligible = candidates(actor, now, communities);
-                output.present(new RecommendEventsOutputData(ranking.rank(actor, now, eligible), communities));
+                output.present(new RecommendEventsOutputData(actor, ranking.rank(actor, now, eligible), communities));
             }
             catch (IllegalStateException unavailable) {
                 output.fail("Could not load recommended activities. Please try again.");

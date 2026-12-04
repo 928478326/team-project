@@ -13,7 +13,14 @@ public final class ProfileCard {
     private final Set<String> formats;
     private final List<String> photos;
 
+    private final String sharedPreference;
+
     public ProfileCard(String id, String name, ProfileForm form) {
+        this(id, name, form, "");
+    }
+
+    public ProfileCard(String id, String name, ProfileForm form, String sharedPreference) {
+        this.sharedPreference = sharedPreference;
         this.id = id;
         this.name = name;
         this.bio = form.getBio();
@@ -21,6 +28,10 @@ public final class ProfileCard {
         this.interests = form.getInterests();
         this.formats = form.getFormats();
         this.photos = form.getPhotos();
+    }
+
+    public String getSharedPreference() {
+        return sharedPreference;
     }
 
     public String getId() {

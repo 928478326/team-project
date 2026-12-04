@@ -1,5 +1,7 @@
 package interface_adapter.social;
 
+import java.beans.PropertyChangeListener;
+import java.beans.PropertyChangeSupport;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -14,6 +16,7 @@ import use_case.social_profile.ProfileInputBoundary;
 
 /** Maps Swing actions to use cases using the currently authenticated account. */
 public final class SocialController {
+    private final PropertyChangeSupport matching = new PropertyChangeSupport(this);
     private final Supplier<String> currentUser;
     private final ProfileInputBoundary profiles;
     private final DiscoveryInputBoundary discovery;
@@ -34,17 +37,31 @@ public final class SocialController {
      * @return owner questionnaire
      */
     public QuestionnaireState mine() {
-        return new QuestionnaireState(profiles.edit(actor()));
+        final String owner = actor();
+        return new QuestionnaireState(owner, profiles.edit(owner));
     }
 
     /**
      * Validates and saves the owner's answers.
+     * @param original answers displayed when this questionnaire opened
      * @param draft submitted form values
+     * @return the saved questionnaire
      */
-    public void save(Answers draft) {
+    public QuestionnaireState save(QuestionnaireState original, Answers draft) {
+        final String owner = actor();
         final var form = new ProfileForm(draft.goals, draft.interests, draft.formats, draft.visibility,
                 draft.bio, draft.photos, new Availability(draft.times, draft.place));
-        profiles.save(actor(), form);
+        profiles.save(owner, original.originalFor(owner), form);
+        matching.firePropertyChange("matching", original.originalFor(owner).isMatching(), form.isMatching());
+        return new QuestionnaireState(owner, form);
+    }
+
+    /**
+     * Observes matching opt-in changes after a successful profile save.
+     * @param listener matching preference listener
+     */
+    public void addMatchingListener(PropertyChangeListener listener) {
+        matching.addPropertyChangeListener(listener);
     }
 
     /**
@@ -115,8 +132,7 @@ public final class SocialController {
      * @return current introduction
      */
     public PublicCardState introduction(String peer) {
-        actor();
-        return new PublicCardState(profiles.introduction(peer));
+        return new PublicCardState(profiles.introduction(actor(), peer));
     }
 
     private String actor() {

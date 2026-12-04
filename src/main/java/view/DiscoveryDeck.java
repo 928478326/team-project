@@ -17,6 +17,9 @@ import javax.swing.JTextArea;
 import javax.swing.KeyStroke;
 import javax.swing.SwingConstants;
 
+import interface_adapter.SessionViewModel;
+import interface_adapter.recommendation_history.VisibleImpressionController;
+import interface_adapter.social.PublicCardState;
 import interface_adapter.social.SocialController;
 
 /** Keeps the current introduction and its decisions together inside the main window. */
@@ -36,13 +39,18 @@ final class DiscoveryDeck extends JPanel {
     private final JButton retry = new JButton("Retry");
     private final Runnable changed;
     private final int total;
+    private final RecommendationExposure exposure;
+    private String visibleId = "";
 
-    DiscoveryDeck(SocialController controller, List<String> batch, Runnable changed) {
+    DiscoveryDeck(SocialController controller, List<String> batch, Runnable changed, SessionViewModel session,
+            VisibleImpressionController impressions) {
         super(new BorderLayout());
         this.controller = controller;
         this.changed = changed;
         remaining.addAll(batch);
         total = batch.size();
+        exposure = new RecommendationExposure(photo, session, impressions, this::visibleCard);
+        exposure.delivered(session.getState().getUserId());
         setOpaque(false);
         final JPanel card = CampusStyle.panel(CampusStyle.WHITE, CampusStyle.PAD);
         photo.setPreferredSize(new Dimension(PHOTO_EDGE, PHOTO_EDGE));
@@ -59,11 +67,19 @@ final class DiscoveryDeck extends JPanel {
         card.add(information);
         add(card, BorderLayout.NORTH);
         full.addActionListener(event -> {
-            PublicProfilePage.open(this, controller, remaining.getFirst(), "Back to introduction");
+            PublicProfilePage.open(this, controller, remaining.getFirst(), "Back to introduction", true);
         });
         bind("LEFT", pass, false);
         bind("RIGHT", like, true);
         retry.addActionListener(event -> render());
+    }
+
+    private List<String> visibleCard() {
+        List<String> ids = List.of();
+        if (!visibleId.isEmpty()) {
+            ids = List.of(visibleId);
+        }
+        return ids;
     }
 
     private JPanel summary() {
@@ -113,6 +129,7 @@ final class DiscoveryDeck extends JPanel {
     }
 
     void render() {
+        visibleId = "";
         status.setText(" ");
         photo.setIcon(null);
         name.setText("");
@@ -123,11 +140,7 @@ final class DiscoveryDeck extends JPanel {
         while (!remaining.isEmpty() && !loaded && !retryable) {
             position.setText("Introduction " + (total - remaining.size() + 1) + " of " + total);
             try {
-                final var card = controller.introduction(remaining.getFirst());
-                name.setText(card.getName());
-                bio.setText(card.getBio());
-                interests.setText(String.join(", ", card.getInterests()));
-                photo.setIcon(ProfilePhotos.icon(card.getPhotos().get(0), PHOTO_EDGE));
+                showCard(controller.introduction(remaining.getFirst()));
                 loaded = true;
             }
             catch (IllegalArgumentException ex) {
@@ -149,5 +162,17 @@ final class DiscoveryDeck extends JPanel {
         else if (loaded) {
             pass.requestFocusInWindow();
         }
+    }
+
+    private void showCard(PublicCardState card) {
+        name.setText(card.getName());
+        bio.setText(card.getBio());
+        interests.setText(String.join(", ", card.getInterests()));
+        photo.setIcon(ProfilePhotos.icon(card.getPhotos().get(0), PHOTO_EDGE));
+        visibleId = card.getId();
+        if (!card.getSharedPreference().isEmpty()) {
+            status.setText("You both selected " + card.getSharedPreference() + ".");
+        }
+        exposure.refresh();
     }
 }

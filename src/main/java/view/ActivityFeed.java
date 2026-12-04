@@ -3,6 +3,7 @@ package view;
 import java.awt.Component;
 import java.awt.Dimension;
 import java.awt.Rectangle;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Consumer;
 
@@ -34,6 +35,17 @@ final class ActivityFeed extends JPanel implements Scrollable {
         }
         revalidate();
         repaint();
+    }
+
+    List<String> visibleIds() {
+        final List<String> ids = new ArrayList<>();
+        final Rectangle viewport = getVisibleRect();
+        for (int index = 0; index < rows.size(); index++) {
+            if (viewport.intersects(getComponent(index).getBounds())) {
+                ids.add(rows.get(index).getEventId());
+            }
+        }
+        return ids;
     }
 
     void focusActivity(String id) {

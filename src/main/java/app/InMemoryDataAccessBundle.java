@@ -1,5 +1,7 @@
 package app;
 
+import java.time.Clock;
+
 import data_access.in_memory.DemoDiscoveryProfiles;
 import data_access.in_memory.InMemoryCampusBuddyStore;
 import data_access.in_memory.InMemoryEventDataAccess;
@@ -8,7 +10,6 @@ import data_access.in_memory.InMemoryRecommendationDataAccess;
 import data_access.in_memory.InMemoryScheduleDataAccess;
 import data_access.in_memory.InMemoryUserDataAccess;
 import data_access.in_memory.Sha256PasswordHasher;
-import data_access.social.CardStore;
 import data_access.social.MemorySocialTables;
 import data_access.social.SocialTransactions;
 import entity.PasswordHasher;
@@ -37,9 +38,17 @@ public final class InMemoryDataAccessBundle extends AbstractGatewayBundle {
     private final InMemoryRecommendationDataAccess recommendationDao;
 
     public InMemoryDataAccessBundle() {
-        this.store = InMemoryCampusBuddyStore.createSeeded(passwordHasher);
+        this(Clock.systemUTC());
+    }
+
+    /**
+     * Creates the temporary campus for the launch date.
+     * @param clock application clock
+     */
+    public InMemoryDataAccessBundle(Clock clock) {
+        this.store = InMemoryCampusBuddyStore.createSeeded(passwordHasher, clock);
         social = new MemorySocialTables(store);
-        DemoDiscoveryProfiles.seed(new CardStore(social), store.usersById());
+        DemoDiscoveryProfiles.seed(social, store.usersById());
         this.userDao = new InMemoryUserDataAccess(store);
         this.eventDao = new InMemoryEventDataAccess(store);
         this.scheduleDao = new InMemoryScheduleDataAccess(store);

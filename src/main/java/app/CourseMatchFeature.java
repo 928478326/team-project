@@ -1,5 +1,7 @@
 package app;
 
+import java.time.Clock;
+
 import data_access.social.CardStore;
 import entity.DefaultCourseMatchStrategy;
 import interface_adapter.SessionViewModel;
@@ -35,7 +37,7 @@ final class CourseMatchFeature {
         courseMatchView.enableAvailability(social);
     }
 
-    void wire(DataAccessBundle dataAccessBundle) {
+    void wire(DataAccessBundle dataAccessBundle, Clock clock) {
         final var schedulePresenter = new EditSchedulePresenter(courseMatchViewModel);
         final var scheduleInteractor = new EditScheduleInteractor(
                 dataAccessBundle.editScheduleDataAccess(),
@@ -46,7 +48,7 @@ final class CourseMatchFeature {
         final var matchInteractor = new MatchCourseBuddiesInteractor(
                 dataAccessBundle.matchCourseBuddiesDataAccess(),
                 new DefaultCourseMatchStrategy(),
-                matchPresenter, new CardStore(dataAccessBundle.socialTransactions())::acceptsMatches);
+                matchPresenter, new CardStore(dataAccessBundle.socialTransactions(), clock)::acceptsMatches);
         courseMatchView.setMatchCourseBuddiesController(
                 new MatchCourseBuddiesController(matchInteractor));
     }

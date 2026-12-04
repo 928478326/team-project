@@ -33,7 +33,7 @@ public final class BuddyRatingView extends JPanel implements PropertyChangeListe
     private final SessionViewModel sessionViewModel;
     private final BuddyRatingTable table = new BuddyRatingTable();
     private final JLabel status = new JLabel();
-    private final JButton save = new JButton("Save rating");
+    private final JButton save = new JButton("Save feedback");
     private final BuddyRatingForm form = new BuddyRatingForm(this::draftChanged);
 
     private ViewRateableBuddiesController listController;
@@ -48,7 +48,7 @@ public final class BuddyRatingView extends JPanel implements PropertyChangeListe
         this.viewModel = Objects.requireNonNull(viewModel);
         this.sessionViewModel = Objects.requireNonNull(sessionViewModel);
         setBorder(BorderFactory.createEmptyBorder(MARGIN, MARGIN, MARGIN, MARGIN));
-        final JLabel buddies = new JLabel("Rate a buddy you met at a shared event.");
+        final JLabel buddies = new JLabel("After meeting, select the buddy and event, then choose Finish meetup.");
         buddies.setLabelFor(table);
         final JPanel heading = CampusStyle.panel(CampusStyle.PAPER, 0);
         heading.add(CampusStyle.label("Meetup feedback", CampusStyle.LARGE, true), BorderLayout.NORTH);
@@ -66,6 +66,8 @@ public final class BuddyRatingView extends JPanel implements PropertyChangeListe
 
         table.getSelectionModel().addListSelectionListener(event -> {
             if (!event.getValueIsAdjusting() && !busy) {
+                confirmation = "";
+                status.setText("");
                 showSelection();
             }
         });
@@ -124,7 +126,7 @@ public final class BuddyRatingView extends JPanel implements PropertyChangeListe
         final RateableBuddyRow selected = table.selectedBuddy();
         if (save.isEnabled() && selected != null) {
             confirmation = "";
-            status.setText("Saving rating...");
+            status.setText("Saving feedback...");
             startRequest(form.submission(rateController, userId, selected), true);
         }
     }
@@ -216,8 +218,8 @@ public final class BuddyRatingView extends JPanel implements PropertyChangeListe
 
     private void showSelection() {
         form.showRating(table.selectedBuddy());
-        draftChanged();
         draftEdited = false;
+        updateControls();
     }
 
     private void draftChanged() {
@@ -233,6 +235,7 @@ public final class BuddyRatingView extends JPanel implements PropertyChangeListe
         final boolean editable = !busy && !userId.isEmpty() && table.selectedBuddy() != null;
         table.setEnabled(!busy && table.getRowCount() > 0);
         form.enableInputs(editable);
-        save.setEnabled(editable && form.hasScore() && rateController != null);
+        save.setVisible(form.isOpen());
+        save.setEnabled(editable && draftEdited && form.isComplete() && rateController != null);
     }
 }
