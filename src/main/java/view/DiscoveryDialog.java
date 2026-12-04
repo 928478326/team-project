@@ -4,6 +4,8 @@ import java.awt.BorderLayout;
 import java.awt.Dimension;
 import java.awt.Window;
 import java.awt.event.ActionEvent;
+import java.awt.event.WindowAdapter;
+import java.awt.event.WindowEvent;
 import java.util.ArrayDeque;
 import java.util.Deque;
 import java.util.List;
@@ -19,6 +21,8 @@ import javax.swing.KeyStroke;
 import javax.swing.SwingConstants;
 import javax.swing.WindowConstants;
 
+import interface_adapter.SessionViewModel;
+import interface_adapter.recommendation_history.VisibleImpressionController;
 import interface_adapter.social.SocialController;
 
 /** Displays each reserved introduction in the same document-modal window. */
@@ -30,15 +34,20 @@ final class DiscoveryDialog extends JDialog {
     private final JLabel photo = new JLabel("", SwingConstants.CENTER);
     private final JLabel position = new JLabel();
     private final JLabel status = new JLabel(" ");
+    private final RecommendationExposure exposure;
+    private List<String> visibleIds = List.of();
     private final JButton full = new JButton("View profile");
     private final JButton pass = new JButton("Left / Pass");
     private final JButton like = new JButton("Right / Like");
     private final JButton retry = new JButton("Retry");
     private int total;
 
-    DiscoveryDialog(Window owner, SocialController controller) {
+    DiscoveryDialog(Window owner, SocialController controller, SessionViewModel session,
+            VisibleImpressionController impressions) {
         super(owner, "CampusBuddy introductions", ModalityType.DOCUMENT_MODAL);
         this.controller = controller;
+        exposure = new RecommendationExposure(photo, session, impressions, () -> visibleIds);
+        exposure.delivered(session.getState().getUserId());
         setDefaultCloseOperation(WindowConstants.DISPOSE_ON_CLOSE);
         final JPanel content = new JPanel(new BorderLayout(PADDING, PADDING));
         content.setBorder(BorderFactory.createEmptyBorder(PADDING, PADDING, PADDING, PADDING));
@@ -61,6 +70,12 @@ final class DiscoveryDialog extends JDialog {
         full.addActionListener(event -> {
             PublicCardDialog.show(this, () -> controller.introduction(remaining.getFirst()));
             render();
+        });
+        addWindowListener(new WindowAdapter() {
+            @Override
+            public void windowActivated(WindowEvent event) {
+                render();
+            }
         });
         bind("LEFT", pass, false);
         bind("RIGHT", like, true);
@@ -107,6 +122,7 @@ final class DiscoveryDialog extends JDialog {
     }
 
     private void render() {
+        visibleIds = List.of();
         status.setText(" ");
         photo.setIcon(null);
         photo.setText("");
@@ -118,6 +134,11 @@ final class DiscoveryDialog extends JDialog {
                 final var card = controller.introduction(remaining.getFirst());
                 photo.setText(card.getName() + " / " + String.join(", ", card.getInterests()));
                 photo.setIcon(ProfilePhotos.icon(card.getPhotos().get(0), PHOTO_EDGE));
+                if (!card.getSharedPreference().isEmpty()) {
+                    status.setText("You both selected " + card.getSharedPreference() + ".");
+                }
+                visibleIds = List.of(card.getId());
+                exposure.refresh();
                 loaded = true;
             }
             catch (IllegalArgumentException ex) {

@@ -18,12 +18,12 @@ import entity.ActivityEvidence.Kind;
 public final class TopicAffinity {
     /** History points for a candidate with no evidence in any matching topic. */
     public static final double NEUTRAL_POINTS = 10.0;
+    static final int STRONG_HALF_LIFE_DAYS = 30;
     private static final double MAX_POINTS = 20.0;
     private static final double JOIN_WEIGHT = 3.0;
     private static final double MET_WEIGHT = 5.0;
     private static final double VIEW_WEIGHT = 0.25;
     private static final double VIEW_CAP = 2.0;
-    private static final int STRONG_HALF_LIFE_DAYS = 30;
     private static final int VIEW_HALF_LIFE_DAYS = 7;
     private static final double NANOS_PER_SECOND = 1_000_000_000.0;
     private static final long SECONDS_PER_DAY = Duration.ofDays(1).toSeconds();
@@ -84,8 +84,12 @@ public final class TopicAffinity {
 
     private static void addWeight(Map<String, Double> weights, ActivityEvidence item, Instant asOf,
             double weight, int halfLifeDays) {
-        final Duration elapsed = Duration.between(item.getOccurredAt(), asOf);
+        weights.merge(item.getCommunityId(), weight * decay(item.getOccurredAt(), asOf, halfLifeDays), Double::sum);
+    }
+
+    static double decay(Instant occurredAt, Instant asOf, int halfLifeDays) {
+        final Duration elapsed = Duration.between(occurredAt, asOf);
         final double ageDays = (elapsed.getSeconds() + elapsed.getNano() / NANOS_PER_SECOND) / SECONDS_PER_DAY;
-        weights.merge(item.getCommunityId(), weight * Math.pow(2.0, -ageDays / halfLifeDays), Double::sum);
+        return Math.pow(2.0, -ageDays / halfLifeDays);
     }
 }

@@ -10,6 +10,7 @@ import javax.swing.JPanel;
 import javax.swing.SwingUtilities;
 
 import interface_adapter.SessionViewModel;
+import interface_adapter.recommendation_history.VisibleImpressionController;
 import interface_adapter.social.DiscoveryPresenter;
 import interface_adapter.social.SocialController;
 
@@ -18,13 +19,15 @@ public final class SocialSession {
     private final MainShellView shell;
     private final SessionViewModel session;
     private final SocialController controller;
+    private final VisibleImpressionController impressions;
     private final JPanel messages = new JPanel(new BorderLayout());
     private String owner = "";
     private List<String> pending = List.of();
     private DiscoveryDialog popup;
 
     public SocialSession(MainShellView shell, SessionViewModel session, SocialController controller,
-            DiscoveryPresenter presenter) {
+            DiscoveryPresenter presenter, VisibleImpressionController impressions) {
+        this.impressions = impressions;
         this.shell = shell;
         this.session = session;
         this.controller = controller;
@@ -95,7 +98,8 @@ public final class SocialSession {
         if (!pending.isEmpty() && shell.isShowing() && owner.equals(session.getState().getUserId())) {
             final List<String> batch = pending;
             pending = List.of();
-            final DiscoveryDialog dialog = new DiscoveryDialog(SwingUtilities.getWindowAncestor(shell), controller);
+            final DiscoveryDialog dialog = new DiscoveryDialog(SwingUtilities.getWindowAncestor(shell), controller,
+                    session, impressions);
             popup = dialog;
             try {
                 dialog.showBatch(batch);
