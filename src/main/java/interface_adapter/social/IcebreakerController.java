@@ -1,5 +1,6 @@
 package interface_adapter.social;
 
+import java.util.Optional;
 import java.util.function.Supplier;
 
 import use_case.discover_people.IcebreakerInputBoundary;
@@ -18,15 +19,24 @@ public final class IcebreakerController {
      * Invokes the provider from the worker and returns the final consent check for the view.
      * @param viewer account that opened the deck
      * @param peer student on the selected card
-     * @return the question reader for the display callback
+     * @return a display-time reader, empty while the current consent snapshot is busy
      */
-    public Supplier<String> prepare(String viewer, String peer) {
+    public Supplier<Optional<String>> prepare(String viewer, String peer) {
         requireViewer(viewer);
         final var question = openers.prepare(viewer, peer);
-        return () -> {
-            requireViewer(viewer);
-            return question.get();
-        };
+        return () -> readForDisplay(viewer, question);
+    }
+
+    private Optional<String> readForDisplay(String viewer, Supplier<String> question) {
+        requireViewer(viewer);
+        Optional<String> result;
+        try {
+            result = Optional.of(question.get());
+        }
+        catch (IcebreakerInputBoundary.OfferBusyException ex) {
+            result = Optional.empty();
+        }
+        return result;
     }
 
     private void requireViewer(String viewer) {

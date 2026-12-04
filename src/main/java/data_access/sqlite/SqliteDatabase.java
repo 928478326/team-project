@@ -10,6 +10,7 @@ import java.sql.SQLException;
 import java.sql.Statement;
 import java.util.LinkedHashSet;
 import java.util.Objects;
+import java.util.Properties;
 import java.util.Set;
 
 import entity.PasswordHasher;
@@ -19,7 +20,8 @@ import entity.PasswordHasher;
  *
  * <p><b>Owner: Track A (Data Platform &amp; Auth Lead)</b>
  *
- * <p>Every opened JDBC connection MUST enable:
+ * <p>Connections enable foreign keys. Ordinary operations use the following defaults.
+ * Display-time consent checks use a zero busy timeout so they can defer a locked read.
  * <pre>
  *   PRAGMA foreign_keys = ON;
  *   PRAGMA busy_timeout = 5000;
@@ -27,6 +29,7 @@ import entity.PasswordHasher;
  */
 public final class SqliteDatabase {
 
+    private static final int DEFAULT_BUSY_TIMEOUT_MS = 5000;
     private final Path file;
 
     /**
@@ -46,10 +49,15 @@ public final class SqliteDatabase {
      * @throws SQLException if connecting fails
      */
     public Connection openConnection() throws SQLException {
-        final Connection connection = DriverManager.getConnection("jdbc:sqlite:" + file);
+        return openConnection(DEFAULT_BUSY_TIMEOUT_MS);
+    }
+
+    Connection openConnection(int busyTimeoutMillis) throws SQLException {
+        final Properties config = new Properties();
+        config.setProperty("busy_timeout", Integer.toString(busyTimeoutMillis));
+        final Connection connection = DriverManager.getConnection("jdbc:sqlite:" + file, config);
         try (Statement stmt = connection.createStatement()) {
             stmt.execute("PRAGMA foreign_keys = ON;");
-            stmt.execute("PRAGMA busy_timeout = 5000;");
         }
         catch (SQLException ex) {
             connection.close();

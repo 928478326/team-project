@@ -11,10 +11,17 @@ import use_case.discover_people.IcebreakerGateway.Topic;
 public final class IcebreakerInteractor implements IcebreakerInputBoundary {
     private final IcebreakerGateway gateway;
     private final BiFunction<String, String, List<Topic>> topicsForOffer;
+    private final BiFunction<String, String, List<Topic>> topicsForDisplay;
 
     public IcebreakerInteractor(IcebreakerGateway gateway, BiFunction<String, String, List<Topic>> topicsForOffer) {
+        this(gateway, topicsForOffer, topicsForOffer);
+    }
+
+    public IcebreakerInteractor(IcebreakerGateway gateway, BiFunction<String, String, List<Topic>> topicsForOffer,
+            BiFunction<String, String, List<Topic>> topicsForDisplay) {
         this.gateway = gateway;
         this.topicsForOffer = topicsForOffer;
+        this.topicsForDisplay = topicsForDisplay;
     }
 
     @Override
@@ -28,7 +35,7 @@ public final class IcebreakerInteractor implements IcebreakerInputBoundary {
         }
         final String question = selected.question();
         return () -> {
-            if (!topics.equals(topicsForOffer.apply(viewer, peer))) {
+            if (!topics.equals(topicsForDisplay.apply(viewer, peer))) {
                 throw new IllegalArgumentException("This introduction has changed.");
             }
             return question;

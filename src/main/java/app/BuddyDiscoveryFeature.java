@@ -18,7 +18,8 @@ public final class BuddyDiscoveryFeature {
 
     static IcebreakerController openers(Supplier<String> viewer, IntroductionStore store, Clock clock) {
         return new IcebreakerController(viewer, new IcebreakerInteractor(new GeminiIcebreakerGateway(),
-                (actor, peer) -> store.openerTopics(actor, peer, clock.instant())));
+                (actor, peer) -> store.openerTopics(actor, peer, clock.instant()),
+                (actor, peer) -> store.openerTopicsForDisplay(actor, peer, clock.instant())));
     }
 
     /**
