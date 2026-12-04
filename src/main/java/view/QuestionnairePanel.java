@@ -25,8 +25,8 @@ import javax.swing.JTextArea;
 import javax.swing.JTextField;
 
 import interface_adapter.social.QuestionnaireState;
-import interface_adapter.social.SocialController.Answers;
 import interface_adapter.social.SocialController;
+import interface_adapter.social.SocialController.Answers;
 
 /** Required registration choices followed by optional gallery and private availability. */
 final class QuestionnairePanel extends JPanel {
