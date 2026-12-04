@@ -45,6 +45,7 @@ public final class Main {
             }
         }
 
+        final Clock clock = Clock.systemUTC();
         final DataAccessBundle bundle;
         final String preAuthUser;
         if (explicitSqlite || !demo && devUser == null) {
@@ -52,14 +53,14 @@ public final class Main {
             preAuthUser = null;
         }
         else {
-            bundle = new InMemoryDataAccessBundle();
+            bundle = new InMemoryDataAccessBundle(clock);
             preAuthUser = devUser;
         }
-        SwingUtilities.invokeLater(() -> showApplication(bundle, preAuthUser));
+        SwingUtilities.invokeLater(() -> showApplication(bundle, preAuthUser, clock));
     }
 
-    private static void showApplication(DataAccessBundle bundle, String preAuthUser) {
-        final JFrame application = new AppBuilder(bundle, Clock.systemUTC(), AppBuilder.TORONTO_ZONE)
+    private static void showApplication(DataAccessBundle bundle, String preAuthUser, Clock clock) {
+        final JFrame application = new AppBuilder(bundle, clock, AppBuilder.TORONTO_ZONE)
                 .addAccountAndShellViews()
                 .addCommunityAndCalendarViews()
                 .addCourseMatchAndRatingViews()
