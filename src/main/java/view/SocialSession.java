@@ -1,8 +1,6 @@
 package view;
 
 import java.awt.BorderLayout;
-import java.awt.event.HierarchyEvent;
-import java.util.List;
 
 import javax.swing.JButton;
 import javax.swing.JLabel;
@@ -14,31 +12,43 @@ import interface_adapter.recommendation_history.VisibleImpressionController;
 import interface_adapter.social.DiscoveryPresenter;
 import interface_adapter.social.SocialController;
 
-/** Coordinates required registration and one introduction popup per eligible sign-in. */
+/** Coordinates registration, the sign-in invitation and the resumable introduction deck. */
 public final class SocialSession {
     private final MainShellView shell;
     private final SessionViewModel session;
     private final SocialController controller;
-    private final VisibleImpressionController impressions;
     private final JPanel messages = new JPanel(new BorderLayout());
+    private final JButton resume = new JButton("Continue introductions");
+    private final JLabel introStatus = CampusStyle.label("", CampusStyle.BODY, false);
     private String owner = "";
-    private List<String> pending = List.of();
-    private DiscoveryDialog popup;
+    private DiscoveryDeck deck;
 
     public SocialSession(MainShellView shell, SessionViewModel session, SocialController controller,
             DiscoveryPresenter presenter, VisibleImpressionController impressions) {
-        this.impressions = impressions;
         this.shell = shell;
         this.session = session;
         this.controller = controller;
         shell.addFeatureTab("messages", "Messages", messages, null);
+        final JPanel introPage = CampusStyle.panel(CampusStyle.PAPER, CampusStyle.PAD);
+        introPage.add(CampusStyle.label("Introductions", CampusStyle.LARGE, true), BorderLayout.NORTH);
+        final JPanel card = AgendaCards.section("Your introductions", introStatus);
+        resume.addActionListener(event -> showPending());
+        card.add(AgendaCards.actions(resume,
+                CampusStyle.button("Open messages", () -> shell.showTab(CampusRoute.MESSAGES.key()), false)),
+                BorderLayout.SOUTH);
+        final JPanel body = CampusStyle.panel(CampusStyle.PAPER, 0);
+        body.add(card, BorderLayout.NORTH);
+        introPage.add(body, BorderLayout.CENTER);
+        shell.addFeatureTab(CampusRoute.INTRO.key(), "Introductions", introPage, this::updateIntroductions);
         presenter.addPropertyChangeListener(event -> {
-            pending = presenter.getState();
-            SwingUtilities.invokeLater(this::showPending);
+            deck = new DiscoveryDeck(controller, presenter.getState(), this::updateIntroductions,
+                    session, impressions);
+            updateIntroductions();
         });
-        shell.addHierarchyListener(event -> {
-            if ((event.getChangeFlags() & HierarchyEvent.SHOWING_CHANGED) != 0 && shell.isShowing()) {
-                SwingUtilities.invokeLater(this::showPending);
+        controller.addMatchingListener(event -> {
+            if (Boolean.FALSE.equals(event.getNewValue())) {
+                deck = null;
+                updateIntroductions();
             }
         });
         session.addPropertyChangeListener(event -> {
@@ -55,10 +65,8 @@ public final class SocialSession {
         final String id = session.getState().getUserId();
         if (!owner.equals(id)) {
             owner = id;
-            pending = List.of();
-            if (popup != null) {
-                popup.dispose();
-            }
+            deck = null;
+            updateIntroductions();
             messages.removeAll();
             shell.setRegistration(null);
             if (session.getState().isLoggedIn()) {
@@ -94,22 +102,38 @@ public final class SocialSession {
         shell.setRegistration(null);
     }
 
+    private void updateIntroductions() {
+        int count = 0;
+        if (deck != null) {
+            count = deck.remainingCount();
+        }
+        resume.setEnabled(count > 0);
+        if (count == 0) {
+            introStatus.setText("No introductions waiting. New eligible cards appear at sign-in when matching is on.");
+            shell.setTodayNotice(null);
+        }
+        else {
+            String waiting = count + " introductions waiting";
+            if (count == 1) {
+                waiting = "1 introduction waiting";
+            }
+            introStatus.setText(waiting);
+            final JPanel notice = CampusStyle.panel(CampusStyle.MINT, CampusStyle.GAP);
+            notice.add(CampusStyle.label(waiting, CampusStyle.BODY, false));
+            notice.add(CampusStyle.button("View introductions", () -> showDeck("Back to Today"), false),
+                    BorderLayout.EAST);
+            shell.setTodayNotice(notice);
+        }
+    }
+
     private void showPending() {
-        if (!pending.isEmpty() && shell.isShowing() && owner.equals(session.getState().getUserId())) {
-            final List<String> batch = pending;
-            pending = List.of();
-            final DiscoveryDialog dialog = new DiscoveryDialog(SwingUtilities.getWindowAncestor(shell), controller,
-                    session, impressions);
-            popup = dialog;
-            try {
-                dialog.showBatch(batch);
-            }
-            finally {
-                dialog.dispose();
-                if (popup == dialog) {
-                    popup = null;
-                }
-            }
+        showDeck("Back to introductions");
+    }
+
+    private void showDeck(String back) {
+        if (deck != null && deck.remainingCount() > 0 && owner.equals(session.getState().getUserId())) {
+            shell.showDetail(deck, back);
+            deck.render();
         }
     }
 }

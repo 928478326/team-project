@@ -5,7 +5,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.awt.Component;
 import java.awt.Container;
-import java.awt.event.MouseEvent;
 import java.nio.file.Path;
 import java.time.Clock;
 import java.time.Instant;
@@ -103,10 +102,9 @@ class CommunityDirectoryFlowTest {
         SwingUtilities.invokeAndWait(() -> {
             final var screen = new Screen(campus, NOW);
             final var feed = find(screen.shell, CommunityEventsView.class, Component::isVisible);
-            final var events = find(feed, JTable.class, item -> true);
-            events.setRowSelectionInterval(0, 0);
+            tile(feed, "Reading group").requestFocusInWindow();
             screen.open(screen.directory(), STUDY);
-            assertEquals(0, events.getSelectedRow());
+            assertTrue(tile(feed, "Reading group").isEnabled());
             screen.reading.read();
         });
         final var visits = campus.socialTransactions().transact(false, rows -> rows.activityHistory(ACTOR, NOW));
@@ -128,21 +126,24 @@ class CommunityDirectoryFlowTest {
     private static void checkDropdown(SqliteDataAccessBundle campus) {
         final var screen = new Screen(campus, NOW);
         final var feed = find(screen.shell, CommunityEventsView.class, Component::isVisible);
-        final var combo = find(feed, JComboBox.class,
-                item -> "All communities".equals(String.valueOf(item.getSelectedItem())));
         final List<Object> shown = new ArrayList<>();
         feed.addPropertyChangeListener(CommunityEventsView.COMMUNITY_SHOWN, event -> shown.add(event.getNewValue()));
-        choose(combo, FOOD);
+        button(feed, FOOD).doClick();
         screen.directory();
         button(screen.shell, "Back to events").doClick();
         screen.reading.read();
-        choose(combo, STUDY);
+        button(feed, STUDY).doClick();
         screen.reading.read();
         assertEquals(List.of("food", "food", "study"), shown);
-        choose(combo, "Recommended for you");
+        button(feed, "For you").doClick();
         screen.reading.read();
-        choose(combo, "All communities");
+        button(feed, "Explore").doClick();
         screen.reading.read();
+    }
+
+    private static JButton tile(Container root, String title) {
+        return find(root, JButton.class,
+                item -> ("View activity: " + title).equals(item.getAccessibleContext().getAccessibleName()));
     }
 
     private static void choose(JComboBox<?> combo, String name) {
@@ -161,13 +162,8 @@ class CommunityDirectoryFlowTest {
         assertEquals("Matches one of your selected interests.", table.getValueAt(0, 1));
         screen.open(table, STUDY);
         final var feed = find(screen.shell, CommunityEventsView.class, Component::isVisible);
-        find(feed, JComboBox.class, item -> STUDY.equals(String.valueOf(item.getSelectedItem())));
-        final JTable events = find(feed, JTable.class, item -> true);
-        assertEquals(1, events.getRowCount());
-        assertEquals("Exam review", events.getValueAt(0, 2));
-        events.setRowSelectionInterval(0, 0);
-        events.dispatchEvent(new MouseEvent(events, MouseEvent.MOUSE_RELEASED, 0, 0, 1, 1,
-                1, false, MouseEvent.BUTTON1));
+        assertTrue(button(feed, STUDY).isSelected());
+        tile(feed, "Exam review").doClick();
         screen.reading.read();
         final var visits = campus.socialTransactions().transact(false, rows -> rows.activityHistory(ACTOR, NOW));
         assertTrue(visits.isEmpty(), "Opening an event ends time spent browsing its community.");

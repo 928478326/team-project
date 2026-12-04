@@ -1,5 +1,6 @@
 package interface_adapter.community;
 
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -7,6 +8,7 @@ import java.util.Objects;
 
 import use_case.browse_events.BrowseEventsOutputData.EventItem;
 import use_case.recommend_events.RecommendEventsOutputData;
+import use_case.view_agenda.AgendaEvent;
 
 /**
  * UI state for the Community Events view.
@@ -131,6 +133,7 @@ public final class CommunityEventsState {
         private final String creatorDisplayName;
         private final String title;
         private final String description;
+        private final Instant startsAt;
         private final String startsAtDisplay;
         private final String recommendationOwner;
         private final String explanation;
@@ -147,11 +150,30 @@ public final class CommunityEventsState {
             this.creatorDisplayName = item.getCreatorDisplayName();
             this.title = item.getTitle();
             this.description = item.getDescription();
+            this.startsAt = item.getStartsAt();
             this.startsAtDisplay = startsAtDisplay;
             this.joinedCount = item.getJoinedCount();
             this.capacity = item.getCapacity();
             this.recommendationOwner = "";
             this.explanation = "";
+            this.joinedByCurrentUser = item.isJoinedByCurrentUser();
+            this.openForJoin = item.isOpenForJoin();
+        }
+
+        public EventRow(AgendaEvent item, String startsAtDisplay) {
+            this.recommendationOwner = "";
+            this.explanation = "";
+            this.eventId = item.getEventId();
+            this.communityId = item.getCommunityId();
+            this.communityName = item.getCommunityName();
+            this.creatorId = item.getCreatorId();
+            this.creatorDisplayName = item.getCreatorDisplayName();
+            this.title = item.getTitle();
+            this.description = item.getDescription();
+            this.startsAt = item.getStartsAt();
+            this.startsAtDisplay = startsAtDisplay;
+            this.joinedCount = item.getJoinedCount();
+            this.capacity = item.getCapacity();
             this.joinedByCurrentUser = item.isJoinedByCurrentUser();
             this.openForJoin = item.isOpenForJoin();
         }
@@ -166,6 +188,7 @@ public final class CommunityEventsState {
             this.creatorDisplayName = item.getCreatorDisplayName();
             this.title = item.getTitle();
             this.description = item.getDescription();
+            this.startsAt = item.getStartsAt();
             this.startsAtDisplay = startsAtDisplay;
             this.joinedCount = item.getJoinedCount();
             this.capacity = item.getCapacity();
@@ -207,6 +230,10 @@ public final class CommunityEventsState {
 
         public String getRecommendationOwner() {
             return recommendationOwner;
+        }
+
+        public Instant getStartsAt() {
+            return startsAt;
         }
 
         public String getStartsAtDisplay() {

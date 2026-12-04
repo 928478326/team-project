@@ -1,5 +1,7 @@
 package interface_adapter.social;
 
+import java.beans.PropertyChangeListener;
+import java.beans.PropertyChangeSupport;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -14,6 +16,7 @@ import use_case.social_profile.ProfileInputBoundary;
 
 /** Maps Swing actions to use cases using the currently authenticated account. */
 public final class SocialController {
+    private final PropertyChangeSupport matching = new PropertyChangeSupport(this);
     private final Supplier<String> currentUser;
     private final ProfileInputBoundary profiles;
     private final DiscoveryInputBoundary discovery;
@@ -49,7 +52,16 @@ public final class SocialController {
         final var form = new ProfileForm(draft.goals, draft.interests, draft.formats, draft.visibility,
                 draft.bio, draft.photos, new Availability(draft.times, draft.place));
         profiles.save(owner, original.originalFor(owner), form);
+        matching.firePropertyChange("matching", original.originalFor(owner).isMatching(), form.isMatching());
         return new QuestionnaireState(owner, form);
+    }
+
+    /**
+     * Observes matching opt-in changes after a successful profile save.
+     * @param listener matching preference listener
+     */
+    public void addMatchingListener(PropertyChangeListener listener) {
+        matching.addPropertyChangeListener(listener);
     }
 
     /**

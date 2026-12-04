@@ -10,6 +10,7 @@ import interface_adapter.course_match.EditScheduleController;
 import interface_adapter.course_match.EditSchedulePresenter;
 import interface_adapter.course_match.MatchCourseBuddiesController;
 import interface_adapter.course_match.MatchCourseBuddiesPresenter;
+import interface_adapter.social.SocialController;
 import use_case.edit_schedule.EditScheduleInteractor;
 import use_case.match_course_buddies.MatchCourseBuddiesInteractor;
 import view.CourseMatchView;
@@ -27,7 +28,13 @@ final class CourseMatchFeature {
                 courseMatchView.getViewName(),
                 "Course Match",
                 courseMatchView,
-                courseMatchView::refreshData);
+                courseMatchView::refreshMatches);
+        mainShellView.addFeatureTab("schedule", "Courses & free time", courseMatchView.getSchedulePage(),
+                courseMatchView::refreshSchedule);
+    }
+
+    void enableAvailability(SocialController social) {
+        courseMatchView.enableAvailability(social);
     }
 
     void wire(DataAccessBundle dataAccessBundle, Clock clock) {

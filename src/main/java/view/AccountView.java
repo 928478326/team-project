@@ -60,6 +60,13 @@ public final class AccountView extends JPanel implements PropertyChangeListener 
         setBorder(BorderFactory.createEmptyBorder(OUTER_MARGIN, OUTER_MARGIN, OUTER_MARGIN, OUTER_MARGIN));
 
         final JLabel title = new JLabel("CampusBuddy - UofT Student Buddy Finder", JLabel.CENTER);
+        title.setText("CampusBuddy");
+        title.setIcon(new CampusMark());
+        title.setIconTextGap(CampusStyle.GAP);
+        title.setForeground(CampusStyle.INK);
+        title.setFont(CampusStyle.label("CampusBuddy", CampusStyle.LARGE, true).getFont());
+        CampusStyle.select(loginButton, true);
+        CampusStyle.select(signupButton, true);
         add(title, BorderLayout.NORTH);
 
         tabs.addTab("Login", buildLoginPanel());

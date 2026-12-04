@@ -17,7 +17,7 @@ import use_case.browse_events.BrowseEventsInteractor;
 import use_case.recommend_events.PreferenceEventRanking;
 import use_case.recommend_events.RecommendEventsInteractor;
 import use_case.recommendation_history.ImpressionInputBoundary.Surface;
-import view.ActivityTableTracking;
+import view.ActivityCardTracking;
 import view.CommunityEventsView;
 
 /** Wires ordinary browsing and personalized recommendations to the Community screen. */
@@ -31,9 +31,8 @@ final class ActivityFeedFeature {
         final var browseInteractor = new BrowseEventsInteractor(
                 dataAccessBundle.browseEventsDataAccess(), browsePresenter, clock);
         final var history = new RecommendationHistoryFeature(dataAccessBundle, clock);
-        final var tracking = new ActivityTableTracking(new ActiveDwellController(history.views()),
-                new VisibleImpressionController(history.impressions(), Surface.EVENT));
-        tracking.install(view, model);
+        view.enableTracking(new ActivityCardTracking(new ActiveDwellController(history.views()),
+                new VisibleImpressionController(history.impressions(), Surface.EVENT)));
         final var preferences = new ActivityPreferencesStore(dataAccessBundle.socialTransactions());
         final var ranking = new PreferenceEventRanking(preferences, new ActivityRankingAdapter(history::ranker));
         final var recommendations = new RecommendEventsInteractor(dataAccessBundle.recommendEventsDataAccess(), ranking,

@@ -7,11 +7,10 @@ import static view.SwingTestSupport.awaitControl;
 import static view.SwingTestSupport.find;
 import static view.SwingTestSupport.onEdt;
 
+import java.awt.Component;
 import java.awt.Container;
 import java.awt.GraphicsEnvironment;
-import java.awt.Window;
 import java.nio.file.Path;
-import java.util.Arrays;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicBoolean;
 
@@ -98,7 +97,7 @@ class MatchingProfileEditsTest {
             });
             awaitControl(() -> matchingWindow(frame) != null);
             onEdt(() -> {
-                final Window dialog = matchingWindow(frame);
+                final QuestionnairePanel dialog = matchingWindow(frame);
                 find(dialog, JTextArea.class, area -> area.getRows() == 2).setText(BIO);
                 button(dialog, SAVE).doClick();
                 return null;
@@ -135,7 +134,10 @@ class MatchingProfileEditsTest {
         session.setState(SessionState.loggedIn(ID, ID, ID));
         session.firePropertyChanged();
         final var frame = new JFrame();
-        frame.setContentPane(view);
+        final var shell = new MainShellView(session);
+        shell.addFeatureTab(CampusRoute.PROFILE.key(), "Profile", view, view::refreshData);
+        shell.showTab(CampusRoute.PROFILE.key());
+        frame.setContentPane(shell);
         frame.pack();
         frame.setVisible(true);
         view.refreshData();
@@ -162,8 +164,8 @@ class MatchingProfileEditsTest {
                 null, null, null);
     }
 
-    private static Window matchingWindow(JFrame frame) {
-        return Arrays.stream(frame.getOwnedWindows()).filter(Window::isShowing).findFirst().orElse(null);
+    private static QuestionnairePanel matchingWindow(JFrame frame) {
+        return SwingTestSupport.search(frame, QuestionnairePanel.class, Component::isShowing);
     }
 
     private static JTextField namedField(Container parent, String label) {

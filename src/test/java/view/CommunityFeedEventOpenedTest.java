@@ -2,16 +2,12 @@ package view;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
-import java.awt.BorderLayout;
-import java.awt.event.KeyEvent;
-import java.awt.event.MouseEvent;
+import java.awt.event.ActionEvent;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 
-import javax.swing.JPanel;
-import javax.swing.JScrollPane;
-import javax.swing.JTable;
+import javax.swing.KeyStroke;
 import javax.swing.SwingUtilities;
 
 import org.junit.jupiter.api.Test;
@@ -35,22 +31,19 @@ class CommunityFeedEventOpenedTest {
         final var row = new EventRow(new EventItem(event, "Study", "Host", 0, false, true), "Tomorrow");
         model.getState().setEvents(List.of(row));
         model.firePropertyChanged();
-        final var list = (JPanel) ((BorderLayout) feed.getLayout()).getLayoutComponent(BorderLayout.CENTER);
-        final var scroll = (JScrollPane) ((BorderLayout) list.getLayout()).getLayoutComponent(BorderLayout.CENTER);
-        final var table = (JTable) scroll.getViewport().getView();
         final List<Object> opened = new ArrayList<>();
         feed.addPropertyChangeListener(CommunityEventsView.EVENT_OPENED, change -> opened.add(change.getNewValue()));
 
-        table.setRowSelectionInterval(0, 0);
         model.firePropertyChanged();
         assertEquals(List.of(), opened);
-        table.dispatchEvent(new MouseEvent(table, MouseEvent.MOUSE_RELEASED, 0, 0, 1, 1,
-                1, false, MouseEvent.BUTTON1));
+        final var card = SwingTestSupport.find(feed, ActivityTile.class, item -> true);
+        card.doClick();
         assertEquals(List.of(row), opened);
-        final var enter = new KeyEvent(table, KeyEvent.KEY_RELEASED, 0, 0, KeyEvent.VK_ENTER, '\n');
-        for (var listener : table.getKeyListeners()) {
-            listener.keyReleased(enter);
-        }
+        final Object press = card.getInputMap().get(KeyStroke.getKeyStroke("ENTER"));
+        final Object release = card.getInputMap().get(KeyStroke.getKeyStroke("released ENTER"));
+        card.getActionMap().get(press).actionPerformed(new ActionEvent(card, ActionEvent.ACTION_PERFORMED, "press"));
+        card.getActionMap().get(release).actionPerformed(
+                new ActionEvent(card, ActionEvent.ACTION_PERFORMED, "release"));
         assertEquals(List.of(row, row), opened);
     }
 }

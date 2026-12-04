@@ -30,6 +30,14 @@ final class SwingTestSupport {
     }
 
     static <T extends Component> T find(Container root, Class<T> type, Predicate<T> match) {
+        final T found = search(root, type, match);
+        if (found == null) {
+            throw new AssertionError("Missing " + type.getSimpleName());
+        }
+        return found;
+    }
+
+    static <T extends Component> T search(Container root, Class<T> type, Predicate<T> match) {
         final Deque<Component> todo = new ArrayDeque<>();
         todo.add(root);
         T found = null;
@@ -41,9 +49,6 @@ final class SwingTestSupport {
             else if (next instanceof Container) {
                 todo.addAll(Arrays.asList(((Container) next).getComponents()));
             }
-        }
-        if (found == null) {
-            throw new AssertionError("Missing " + type.getSimpleName());
         }
         return found;
     }

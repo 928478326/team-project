@@ -3,29 +3,25 @@ package data_access.in_memory;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 
+import data_access.EventDataAccess;
 import entity.Community;
 import entity.Event;
 import entity.Participation;
 import entity.User;
-import use_case.browse_events.BrowseEventsDataAccessInterface;
 import use_case.browse_events.BrowseEventsInputData;
-import use_case.create_event.CreateEventDataAccessInterface;
-import use_case.join_event.JoinEventDataAccessInterface;
-import use_case.recommend_events.RecommendEventsDataAccessInterface;
-import use_case.view_calendar.ViewCalendarDataAccessInterface;
+import use_case.view_agenda.AgendaEvent;
 
 /**
  * In-memory event &amp; participation DAO implementing browse, create, atomic join, and calendar DAIs.
  */
 public final class InMemoryEventDataAccess
-        implements BrowseEventsDataAccessInterface, RecommendEventsDataAccessInterface,
-                CreateEventDataAccessInterface,
-                JoinEventDataAccessInterface,
-                ViewCalendarDataAccessInterface {
+        implements EventDataAccess {
 
     private static final Comparator<Event> EVENT_ORDER =
             Comparator.comparing(Event::getStartsAt).thenComparing(Event::getEventId);
@@ -65,6 +61,46 @@ public final class InMemoryEventDataAccess
             result.sort(EVENT_ORDER);
             return result;
         }
+    }
+
+    @Override
+    public List<AgendaEvent> findUpcomingEvents(String owner, Instant now, boolean includeSuggestions) {
+        synchronized (store) {
+            final Map<String, Integer> counts = new HashMap<>();
+            for (Participation registration : store.participationsByKey().values()) {
+                counts.merge(registration.getEventId(), 1, Integer::sum);
+            }
+            final List<AgendaEvent> result = new ArrayList<>();
+            for (Event event : store.eventsById().values()) {
+                if (event.isOpenAt(now)) {
+                    final boolean joined = hasUserJoined(owner, event.getEventId());
+                    final int count = counts.getOrDefault(event.getEventId(), 0);
+                    if (joined || includeSuggestions && event.hasRemainingSeat(count)) {
+                        final String name = Optional.ofNullable(store.communitiesById().get(event.getCommunityId()))
+                                .map(Community::getName).orElse(event.getCommunityId());
+                        final String organizer = findUserById(event.getCreatorId()).map(User::getDisplayName)
+                                .orElse("Unknown organizer");
+                        result.add(new AgendaEvent(event, name, organizer, count, joined));
+                    }
+                }
+            }
+            result.sort(Comparator.comparing(AgendaEvent::getStartsAt).thenComparing(AgendaEvent::getEventId));
+            return result;
+        }
+    }
+
+    @Override
+    public Map<String, String> participantNames(String eventId) {
+        final Map<String, String> names = new HashMap<>();
+        synchronized (store) {
+            for (Participation registration : store.participationsByKey().values()) {
+                if (eventId.equals(registration.getEventId())) {
+                    final User student = store.usersById().get(registration.getUserId());
+                    names.put(student.getUserId(), student.getDisplayName());
+                }
+            }
+        }
+        return names;
     }
 
     @Override
