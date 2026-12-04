@@ -18,7 +18,6 @@ public class ViewModel<T> {
 
     private final String viewName;
     private final PropertyChangeSupport support = new PropertyChangeSupport(this);
-    // Background actions must observe a newly published session after sign-out or account switching.
     private final AtomicReference<T> state = new AtomicReference<>();
 
     public ViewModel(String viewName) {
@@ -64,5 +63,13 @@ public class ViewModel<T> {
      */
     public void addPropertyChangeListener(PropertyChangeListener listener) {
         this.support.addPropertyChangeListener(listener);
+    }
+
+    /**
+     * Releases an observer when its Swing component leaves the application.
+     * @param listener previously registered observer
+     */
+    public void removePropertyChangeListener(PropertyChangeListener listener) {
+        this.support.removePropertyChangeListener(listener);
     }
 }

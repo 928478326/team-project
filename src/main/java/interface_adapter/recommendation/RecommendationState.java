@@ -47,6 +47,17 @@ public final class RecommendationState {
         return new PrivateSettingsInput(enteredUtorid, shared, loadedProfile);
     }
 
+    /**
+     * Reconciles the profile snapshot with the matching editor's successful save.
+     * @param savedBio saved public bio
+     * @param savedInterests saved community choices
+     */
+    public void applyMatchingAnswers(String savedBio, Set<String> savedInterests) {
+        loadedProfile = loadedProfile.withMatchingAnswers(savedBio, savedInterests);
+        setBio(savedBio);
+        setInterestedCommunityIds(savedInterests);
+    }
+
     public String getDisplayName() {
         return displayName;
     }

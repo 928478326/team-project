@@ -35,14 +35,4 @@ public final class DiscoveryInteractor implements DiscoveryInputBoundary {
     public void decide(String actor, String peer, boolean like) {
         store.choose(actor, peer, like, clock.instant());
     }
-
-    @Override
-    public boolean canIntroduce(String actor, String peer) {
-        return store.canIntroduce(actor, peer);
-    }
-
-    @Override
-    public List<String> reasons(String actor, String peer) {
-        return store.reasons(actor, peer);
-    }
 }

@@ -4,6 +4,7 @@ import java.awt.BorderLayout;
 import java.awt.GridLayout;
 
 import javax.swing.BoxLayout;
+import javax.swing.JButton;
 import javax.swing.JComboBox;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
@@ -15,14 +16,15 @@ import javax.swing.JTextField;
 import interface_adapter.buddy_rating.BuddyRatingState.RateableBuddyRow;
 import interface_adapter.buddy_rating.RateBuddyController;
 
-/** Attendance and the three post-meetup questions for the currently selected buddy. */
+/** Opens a survey when the student finishes the selected meetup. */
 final class BuddyRatingForm extends JPanel {
     private static final int MAX_STARS = 5;
     private static final int MAX_OTHER = 120;
     private static final int MAX_NOTE = 300;
     private static final int ROW_GAP = 4;
 
-    private final JComboBox<Option> attendance = choices(Option.MET, Option.NOT_MET);
+    private final JButton finish = new JButton("Finish meetup");
+    private final JLabel meetup = new JLabel();
     private final JComboBox<Integer> stars = new JComboBox<>();
     private final JComboBox<Option> focus = choices(Option.INTERESTS, Option.MAJOR_OR_COURSES,
             Option.AVAILABILITY, Option.ACTIVITY_STYLE, Option.OTHER, Option.NO_PREFERENCE);
@@ -34,6 +36,8 @@ final class BuddyRatingForm extends JPanel {
     private final Runnable edited;
     private boolean restoring;
     private boolean editable;
+    private boolean finished;
+    private boolean selected;
 
     BuddyRatingForm(Runnable edited) {
         super(new BorderLayout(0, ROW_GAP));
@@ -42,7 +46,11 @@ final class BuddyRatingForm extends JPanel {
         for (int value = 1; value <= MAX_STARS; value++) {
             stars.addItem(value);
         }
-        add(field("After the meetup, did you meet this buddy?", attendance, "Attendance"), BorderLayout.NORTH);
+        final JPanel header = new JPanel(new BorderLayout(ROW_GAP, 0));
+        meetup.putClientProperty("html.disable", true);
+        header.add(meetup, BorderLayout.CENTER);
+        header.add(finish, BorderLayout.EAST);
+        add(header, BorderLayout.NORTH);
         questions.add(field("1. How strongly would you recommend this buddy? (1-5)", stars, "Recommendation score"));
         questions.add(field("2. What should your next match focus on?", focus, "Matching focus"));
         questions.add(otherRow);
@@ -51,7 +59,11 @@ final class BuddyRatingForm extends JPanel {
         comment.setWrapStyleWord(true);
         questions.add(field("Private note (optional, up to 300 characters)", comment, "Private note"));
         add(questions, BorderLayout.CENTER);
-        attendance.addActionListener(event -> attendanceChanged());
+        finish.addActionListener(event -> {
+            finished = true;
+            updateFields();
+            draftChanged();
+        });
         focus.addActionListener(event -> focusChanged());
         stars.addActionListener(event -> draftChanged());
         meetAgain.addActionListener(event -> draftChanged());
@@ -84,19 +96,18 @@ final class BuddyRatingForm extends JPanel {
     void showRating(RateableBuddyRow row) {
         restoring = true;
         clearAnswers();
-        attendance.setSelectedIndex(-1);
-        if (row != null && row.isAnswered()) {
-            if (row.hasMet()) {
-                attendance.setSelectedItem(Option.MET);
-                stars.setSelectedItem(row.getExistingScore());
-                restoreChoice(focus, row.getFocus());
-                restoreChoice(meetAgain, row.getMeetAgain());
-                other.setText(row.getOtherFocus());
-                comment.setText(row.getExistingComment());
-            }
-            else {
-                attendance.setSelectedItem(Option.NOT_MET);
-            }
+        selected = row != null;
+        finished = selected && row.hasMet();
+        meetup.setText("");
+        if (selected) {
+            meetup.setText(row.getBuddyDisplayName() + " / " + row.getEventTitle());
+        }
+        if (finished) {
+            stars.setSelectedItem(row.getExistingScore());
+            restoreChoice(focus, row.getFocus());
+            restoreChoice(meetAgain, row.getMeetAgain());
+            other.setText(row.getOtherFocus());
+            comment.setText(row.getExistingComment());
         }
         restoring = false;
         updateFields();
@@ -116,18 +127,6 @@ final class BuddyRatingForm extends JPanel {
         focus.setSelectedIndex(-1);
         other.setText("");
         comment.setText("");
-    }
-
-    private void attendanceChanged() {
-        if (!restoring) {
-            if (attendance.getSelectedItem() != Option.MET) {
-                restoring = true;
-                clearAnswers();
-                restoring = false;
-            }
-            updateFields();
-            draftChanged();
-        }
     }
 
     private void focusChanged() {
@@ -152,16 +151,20 @@ final class BuddyRatingForm extends JPanel {
     }
 
     private void updateFields() {
-        final boolean met = attendance.getSelectedItem() == Option.MET;
         final boolean custom = focus.getSelectedItem() == Option.OTHER;
-        attendance.setEnabled(editable);
-        questions.setVisible(met);
+        finish.setVisible(selected && !finished);
+        finish.setEnabled(editable && selected && !finished);
+        questions.setVisible(finished);
         otherRow.setVisible(custom);
-        stars.setEnabled(met && editable);
-        focus.setEnabled(met && editable);
-        meetAgain.setEnabled(met && editable);
-        comment.setEnabled(met && editable);
-        other.setEnabled(met && editable && custom);
+        stars.setEnabled(finished && editable);
+        focus.setEnabled(finished && editable);
+        meetAgain.setEnabled(finished && editable);
+        comment.setEnabled(finished && editable);
+        other.setEnabled(finished && editable && custom);
+    }
+
+    boolean isOpen() {
+        return finished;
     }
 
     boolean isComplete() {
@@ -170,16 +173,12 @@ final class BuddyRatingForm extends JPanel {
                 && (focus.getSelectedItem() != Option.OTHER || !custom.isBlank() && custom.length() <= MAX_OTHER);
         final boolean complete = stars.getSelectedIndex() >= 0 && meetAgain.getSelectedIndex() >= 0
                 && validFocus && comment.getText().trim().length() <= MAX_NOTE;
-        return attendance.getSelectedItem() == Option.NOT_MET || attendance.getSelectedItem() == Option.MET && complete;
+        return finished && complete;
     }
 
     Runnable submission(RateBuddyController controller, String userId, RateableBuddyRow row) {
-        final boolean met = attendance.getSelectedItem() == Option.MET;
-        int score = 0;
-        if (met) {
-            score = (Integer) stars.getSelectedItem();
-        }
-        final RateBuddyController.Answers answers = new RateBuddyController.Answers(met, score, key(meetAgain),
+        final int score = (Integer) stars.getSelectedItem();
+        final RateBuddyController.Answers answers = new RateBuddyController.Answers(true, score, key(meetAgain),
                 key(focus), other.getText(), comment.getText());
         return () -> controller.execute(userId, row.getBuddyUserId(), row.getEventId(), answers);
     }
@@ -194,8 +193,7 @@ final class BuddyRatingForm extends JPanel {
 
     /** Stable form values with user-facing labels. */
     private enum Option {
-        MET("We met"), NOT_MET("We did not meet"),
-        INTERESTS("Similar interests"), MAJOR_OR_COURSES("Same major or courses"),
+        INTERESTS("Similar interests"), MAJOR_OR_COURSES("Shared courses"),
         AVAILABILITY("Overlapping free time"), ACTIVITY_STYLE("Similar activity style"),
         OTHER("Other"), NO_PREFERENCE("No preference"),
         YES("Yes"), UNSURE("Not sure"), NO("No");

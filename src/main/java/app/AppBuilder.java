@@ -116,7 +116,7 @@ public final class AppBuilder {
      * @return this builder
      */
     public AppBuilder addCourseMatchAndRatingUseCases() {
-        courseMatchFeature.wire(dataAccessBundle);
+        courseMatchFeature.wire(dataAccessBundle, clock);
         ratingsFeature.wire(dataAccessBundle, zoneId, clock);
         return this;
     }

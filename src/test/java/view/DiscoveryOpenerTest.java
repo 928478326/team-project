@@ -2,6 +2,7 @@ package view;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static view.SwingTestSupport.awaitControl;
 import static view.SwingTestSupport.find;
@@ -9,26 +10,39 @@ import static view.SwingTestSupport.onEdt;
 
 import java.awt.GraphicsEnvironment;
 import java.time.Clock;
+import java.time.Instant;
 import java.util.List;
+import java.util.Optional;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
 
 import javax.swing.JButton;
 import javax.swing.JLabel;
+import javax.swing.JTextField;
 import javax.swing.SwingUtilities;
 
 import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
+import app.BuddyDiscoveryFeature;
 import app.InMemoryDataAccessBundle;
 import data_access.social.CardStore;
-import data_access.social.DiscoveryStore;
-import data_access.social.SocialTransactions;
+import entity.BuddyRating;
+import entity.MeetupFeedback;
+import interface_adapter.SessionState;
+import interface_adapter.SessionViewModel;
+import interface_adapter.recommendation_history.VisibleImpressionController;
+import interface_adapter.social.IcebreakerController;
 import interface_adapter.social.SocialController;
 import use_case.discover_people.DiscoveryInteractor;
-import use_case.discover_people.IcebreakerInputBoundary;
+import use_case.discover_people.IcebreakerGateway;
+import use_case.discover_people.IcebreakerInteractor;
+import use_case.recommendation_history.ImpressionInputBoundary.Surface;
 import use_case.social_profile.ProfileForm;
 import use_case.social_profile.ProfileInteractor;
 
@@ -39,12 +53,14 @@ class DiscoveryOpenerTest {
         Assumptions.assumeFalse(GraphicsEnvironment.isHeadless());
         final var jobs = new LinkedBlockingQueue<Runnable>();
         final var calls = new AtomicInteger();
-        final var tables = new InMemoryDataAccessBundle().socialTransactions();
-        final var controller = controller(tables, reasons -> {
+        final var campus = new InMemoryDataAccessBundle();
+        final var controller = controller(campus);
+        final var opener = openers(campus, reasons -> {
             assertFalse(SwingUtilities.isEventDispatchThread());
-            return "Suggested question " + calls.incrementAndGet();
+            calls.incrementAndGet();
+            return Optional.empty();
         });
-        final DiscoveryDialog dialog = open(controller, controller.enter(), jobs);
+        final DiscoveryDialog dialog = open(controller, controller.enter(), jobs, opener);
         try {
             assertTrue(jobs.isEmpty());
             assertTrue(onEdt(() -> {
@@ -52,7 +68,7 @@ class DiscoveryOpenerTest {
             }));
             request(dialog);
             jobs.remove().run();
-            assertEquals("Suggested question 1", displayed(dialog));
+            assertTrue(displayed(dialog).endsWith("?"));
             pass(dialog);
             assertTrue(displayed(dialog).isBlank());
             request(dialog);
@@ -66,26 +82,41 @@ class DiscoveryOpenerTest {
         }
     }
 
-    @Test
-    void withdrawnCardSkipsTheProviderAndAdvancesWithoutShowingAnError() throws Exception {
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    void withdrawalBeforeProcessingOrBeforeDisplayDropsTheCard(boolean providerFinished) throws Exception {
         Assumptions.assumeFalse(GraphicsEnvironment.isHeadless());
         final var jobs = new LinkedBlockingQueue<Runnable>();
         final var calls = new AtomicInteger();
-        final var tables = new InMemoryDataAccessBundle().socialTransactions();
-        final var controller = controller(tables, reasons -> "Unexpected opener " + calls.incrementAndGet());
+        final var campus = new InMemoryDataAccessBundle();
+        final var controller = controller(campus);
+        final var opener = openers(campus, reasons -> {
+            calls.incrementAndGet();
+            return Optional.empty();
+        });
         final List<String> batch = controller.enter();
-        final DiscoveryDialog dialog = open(controller, batch, jobs);
+        final DiscoveryDialog dialog = open(controller, batch, jobs, opener);
         try {
             request(dialog);
-            final var cards = new CardStore(tables);
-            final ProfileForm old = cards.read(batch.get(0));
-            cards.write(batch.get(0), new ProfileForm(old.getGoals(), old.getInterests(), old.getFormats(),
-                    ProfileForm.PRIVATE, old.getBio(), old.getPhotos(), old.getAvailability()));
-            jobs.remove().run();
+            onEdt(() -> {
+                if (providerFinished) {
+                    CompletableFuture.runAsync(jobs.remove()).join();
+                }
+                hideProfile(campus, batch.get(0));
+                if (!providerFinished) {
+                    CompletableFuture.runAsync(jobs.remove()).join();
+                }
+                return null;
+            });
             assertTrue(onEdt(() -> {
                 return find(dialog, JLabel.class, label -> "Introduction 2 of 3".equals(label.getText())).isShowing();
             }));
-            assertEquals(0, calls.get());
+            if (providerFinished) {
+                assertEquals(1, calls.get());
+            }
+            else {
+                assertEquals(0, calls.get());
+            }
             assertTrue(displayed(dialog).isBlank());
         }
         finally {
@@ -93,14 +124,67 @@ class DiscoveryOpenerTest {
         }
     }
 
-    private static SocialController controller(SocialTransactions tables, IcebreakerInputBoundary openers) {
-        return new SocialController(() -> "u-henry", new ProfileInteractor(new CardStore(tables)),
-                new DiscoveryInteractor(new DiscoveryStore(tables), Clock.systemUTC()), null, null, openers);
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    void aMeetAgainRefusalFromEitherStudentInvalidatesAnAlreadyGeneratedOpener(boolean viewerDeclines) {
+        final var campus = new InMemoryDataAccessBundle();
+        final String viewer = "u-henry";
+        final String peer = "u-gracie";
+        assertTrue(controller(campus).enter().contains(peer));
+        final var prepared = openers(campus, choices -> Optional.empty()).prepare(viewer, peer);
+        final var no = MeetupFeedback.met(4, MeetupFeedback.MeetAgain.NO, MeetupFeedback.Focus.INTERESTS, "", "");
+        String rater = peer;
+        String other = viewer;
+        if (viewerDeclines) {
+            rater = viewer;
+            other = peer;
+        }
+        final var answer = new BuddyRating(rater, other, "e-midterm-hotpot", no, Instant.now());
+        assertTrue(campus.rateBuddyDataAccess().saveIfEligible(answer));
+        assertThrows(IllegalArgumentException.class, prepared::get);
     }
 
-    private static DiscoveryDialog open(SocialController controller, List<String> batch, BlockingQueue<Runnable> jobs)
-            throws Exception {
-        final DiscoveryDialog dialog = onEdt(() -> new DiscoveryDialog(null, controller, jobs::add));
+    @Test
+    void signingOutOrSwitchingAccountsDropsTheOriginalStudentsQuestion() {
+        final var actor = new AtomicReference<>("henry");
+        final var controller = new IcebreakerController(actor::get, (viewer, peer) -> {
+            return () -> "What would you like to do together on campus?";
+        });
+        final var prepared = controller.prepare("henry", "gracie");
+        actor.set("");
+        assertThrows(IllegalArgumentException.class, prepared::get);
+        actor.set("alex");
+        assertThrows(IllegalArgumentException.class, () -> controller.prepare("henry", "gracie"));
+    }
+
+    private static void hideProfile(InMemoryDataAccessBundle campus, String peer) {
+        final var cards = new CardStore(campus.socialTransactions());
+        final ProfileForm old = cards.read(peer);
+        cards.write(peer, new ProfileForm(old.getGoals(), old.getInterests(), old.getFormats(),
+                ProfileForm.PRIVATE, old.getBio(), old.getPhotos(), old.getAvailability()));
+    }
+
+    private static SocialController controller(InMemoryDataAccessBundle campus) {
+        return new SocialController(() -> "u-henry", new ProfileInteractor(new CardStore(campus.socialTransactions())),
+                new DiscoveryInteractor(BuddyDiscoveryFeature.store(campus), Clock.systemUTC()), null, null);
+    }
+
+    private static IcebreakerController openers(InMemoryDataAccessBundle campus, IcebreakerGateway gateway) {
+        final var store = BuddyDiscoveryFeature.store(campus);
+        return new IcebreakerController(() -> "u-henry", new IcebreakerInteractor(gateway,
+                (viewer, peer) -> store.openerTopics(viewer, peer, Clock.systemUTC().instant())));
+    }
+
+    private static DiscoveryDialog open(SocialController controller, List<String> batch, BlockingQueue<Runnable> jobs,
+            IcebreakerController opener) throws Exception {
+        final var session = new SessionViewModel();
+        session.setState(SessionState.loggedIn("u-henry", "henry", "Henry"));
+        final var impressions = new VisibleImpressionController((actor, surface, delivery, peer) -> {
+            return () -> { };
+        }, Surface.BUDDY);
+        final DiscoveryDialog dialog = onEdt(() -> {
+            return new DiscoveryDialog(null, controller, session, impressions, opener, jobs::add);
+        });
         SwingUtilities.invokeLater(() -> dialog.showBatch(batch));
         awaitControl(dialog::isShowing);
         return dialog;
@@ -134,7 +218,12 @@ class DiscoveryOpenerTest {
     }
 
     private static String displayed(DiscoveryDialog dialog) throws Exception {
-        return onEdt(() -> find(dialog, JLabel.class, label -> "icebreaker".equals(label.getName())).getText());
+        return onEdt(() -> {
+            final var field = find(dialog, JTextField.class, item -> "icebreaker".equals(item.getName()));
+            final int width = field.getFontMetrics(field.getFont()).stringWidth(field.getText());
+            assertTrue(width <= field.getWidth() - field.getInsets().left - field.getInsets().right);
+            return field.getText();
+        });
     }
 
     private static void finishAfterNavigation(BlockingQueue<Runnable> jobs, DiscoveryDialog dialog, Runnable navigate)

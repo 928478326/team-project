@@ -9,6 +9,7 @@ import java.util.Objects;
 import java.util.Set;
 
 import data_access.social.CardStore;
+import data_access.social.SocialTransactions;
 import entity.User;
 import use_case.social_profile.Availability;
 import use_case.social_profile.ProfileForm;
@@ -20,10 +21,11 @@ public final class DemoDiscoveryProfiles {
 
     /**
      * Adds discovery cards to the demo accounts.
-     * @param cards demo profile repository
+     * @param social temporary campus social tables
      * @param accounts seeded student accounts
      */
-    public static void seed(CardStore cards, Map<String, User> accounts) {
+    public static void seed(SocialTransactions social, Map<String, User> accounts) {
+        final CardStore cards = new CardStore(social);
         final Map<String, String> images = Map.of("james", "camera", "gracie", "chelsea", "herry", "coffee",
                 "henry", "chelsea", "alex", "camera");
         for (User user : accounts.values()) {

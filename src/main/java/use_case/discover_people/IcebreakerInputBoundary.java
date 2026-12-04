@@ -1,13 +1,14 @@
 package use_case.discover_people;
 
-import java.util.List;
+import java.util.function.Supplier;
 
-/** Suggests an opening question for an introduction. */
+/** Generates an opening question for a reserved buddy introduction. */
 public interface IcebreakerInputBoundary {
     /**
-     * Selects a question that the student may use to start a conversation.
-     * @param reasonCodes broad reasons for the current introduction
-     * @return a locally written question
+     * Selects a question using the currently eligible topics.
+     * @param viewer requesting student
+     * @param peer student on the offered card
+     * @return a reader that rechecks the offer and its topics immediately before display
      */
-    String suggest(List<String> reasonCodes);
+    Supplier<String> prepare(String viewer, String peer);
 }

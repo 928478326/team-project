@@ -1,44 +1,47 @@
 package use_case.discover_people;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.fail;
 
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
+import java.util.concurrent.atomic.AtomicReference;
 
 import org.junit.jupiter.api.Test;
 
+import entity.DiscoverySignals;
 import use_case.discover_people.IcebreakerGateway.Topic;
 
-/** Covers private and public evidence, model selection, and local fallbacks. */
+/** Checks context minimization, fallback and the final offer check. */
 class IcebreakerInteractorTest {
     @Test
-    void onlyEligibleTopicsAndGeneralReachTheSelectorInStableOrder() {
-        final var interactor = new IcebreakerInteractor(topics -> {
-            assertEquals(List.of(Topic.SHARED_FORMAT, Topic.SHARED_COURSE, Topic.GENERAL), topics);
-            return Optional.of(Topic.SHARED_COURSE);
-        });
-        assertEquals("Which topic would you like to study together?",
-                interactor.suggest(List.of("private note", "SHARED_FORMAT", "POSITIVE_MEETUP",
-                        "SHARED_COURSE", "SHARED_FORMAT")));
+    void selectsOnlySharedCategoriesAndRechecksAfterTheProviderFinishes() {
+        final var signals = new DiscoverySignals(Set.of("study"), Set.of(), Set.of("small"), Set.of("CSC207"),
+                "MON 10:00-12:00", "");
+        final List<Topic> shared = Topic.shared(signals, signals);
+        assertEquals(List.of(Topic.SHARED_COURSE, Topic.SHARED_INTERESTS, Topic.SHARED_FORMAT,
+                Topic.OVERLAPPING_TIME), shared);
+        final var latest = new AtomicReference<>(shared);
+        final var interactor = new IcebreakerInteractor(options -> {
+            assertEquals(List.of(Topic.SHARED_COURSE, Topic.SHARED_INTERESTS, Topic.SHARED_FORMAT,
+                    Topic.OVERLAPPING_TIME, Topic.GENERAL), options);
+            return Optional.of(Topic.OVERLAPPING_TIME);
+        }, (viewer, peer) -> latest.get());
+        final var suggestion = interactor.prepare("viewer", "peer");
+        assertEquals("When would you like to meet up?", suggestion.get());
+        latest.set(List.of(Topic.SHARED_INTERESTS));
+        assertThrows(IllegalArgumentException.class, suggestion::get);
     }
 
     @Test
-    void privateOrMissingReasonsUseGenericQuestionWithoutCallingService() {
-        final var interactor = new IcebreakerInteractor(topics -> fail("Unexpected external request"));
-        assertEquals("What would you like to do together on campus?", interactor.suggest(List.of()));
-        assertEquals(interactor.suggest(List.of()), interactor.suggest(List.of("POSITIVE_MEETUP", "8/10", "UNKNOWN")));
-    }
-
-    @Test
-    void missingOrIneligibleSelectionsDefaultToTheFirstSupportedTopic() {
-        final var unavailable = new IcebreakerInteractor(topics -> Optional.empty());
-        assertEquals("What have you been enjoying outside class lately?",
-                unavailable.suggest(List.of("SHARED_INTERESTS")));
-        assertEquals("Which topic would you like to study together?", unavailable.suggest(List.of("SHARED_COURSE")));
-        assertEquals("What kind of meetup would you enjoy?",
-                unavailable.suggest(List.of("SHARED_FORMAT", "SHARED_INTERESTS", "SHARED_FORMAT")));
-        final var unsupported = new IcebreakerInteractor(topics -> Optional.of(Topic.SHARED_COURSE));
-        assertEquals("When would you like to meet up?", unsupported.suggest(List.of("OVERLAPPING_TIME")));
+    void fallsBackToAnEligibleTopicOrUsesGeneralWithoutCallingTheProvider() {
+        final var empty = new IcebreakerInteractor(topics -> fail("Unexpected external request"),
+                (viewer, peer) -> List.of());
+        assertEquals("What would you like to do together on campus?", empty.prepare("viewer", "peer").get());
+        final var unsupported = new IcebreakerInteractor(topics -> Optional.of(Topic.SHARED_FORMAT),
+                (viewer, peer) -> List.of(Topic.SHARED_INTERESTS));
+        assertEquals("What have you been enjoying outside class lately?", unsupported.prepare("viewer", "peer").get());
     }
 }

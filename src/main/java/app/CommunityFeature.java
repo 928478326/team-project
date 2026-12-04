@@ -3,17 +3,13 @@ package app;
 import java.time.Clock;
 import java.time.ZoneId;
 
-import data_access.social.DiscoveryStore;
 import interface_adapter.SessionViewModel;
-import interface_adapter.community.BrowseEventsController;
-import interface_adapter.community.BrowseEventsPresenter;
 import interface_adapter.community.CommunityEventsViewModel;
 import interface_adapter.community.CreateEventController;
 import interface_adapter.community.CreateEventPresenter;
 import interface_adapter.community.JoinEventController;
 import interface_adapter.community.JoinEventPresenter;
 import interface_adapter.social.SocialController;
-import use_case.browse_events.BrowseEventsInteractor;
 import use_case.create_event.CreateEventInteractor;
 import use_case.join_event.JoinEventInteractor;
 import view.CommunityEventsView;
@@ -24,14 +20,17 @@ final class CommunityFeature {
     private final CommunityEventsViewModel communityEventsViewModel;
     private final CommunityEventsView communityEventsView;
 
+    private final CommunityDirectoryFeature directory;
+
     CommunityFeature(MainShellView mainShellView, SessionViewModel sessionViewModel) {
         communityEventsViewModel = new CommunityEventsViewModel();
         communityEventsView = new CommunityEventsView(communityEventsViewModel, sessionViewModel);
+        directory = new CommunityDirectoryFeature(communityEventsView, sessionViewModel);
         mainShellView.addFeatureTab(
                 communityEventsView.getViewName(),
                 "Community",
-                communityEventsView,
-                communityEventsView::refreshData);
+                directory.panel(),
+                directory::refresh);
     }
 
     void enablePublicCards(SocialController social) {
@@ -39,11 +38,7 @@ final class CommunityFeature {
     }
 
     void wire(DataAccessBundle dataAccessBundle, Clock clock, ZoneId zoneId) {
-        final var browsePresenter = new BrowseEventsPresenter(communityEventsViewModel, zoneId);
-        final var browseInteractor = new BrowseEventsInteractor(
-                dataAccessBundle.browseEventsDataAccess(), browsePresenter, clock,
-                new DiscoveryStore(dataAccessBundle.socialTransactions())::eventScorer);
-        communityEventsView.setBrowseEventsController(new BrowseEventsController(browseInteractor));
+        ActivityFeedFeature.install(communityEventsView, communityEventsViewModel, dataAccessBundle, clock, zoneId);
         final var createPresenter = new CreateEventPresenter(communityEventsViewModel);
         final var createInteractor = new CreateEventInteractor(
                 dataAccessBundle.createEventDataAccess(), createPresenter, clock, zoneId);
@@ -52,5 +47,6 @@ final class CommunityFeature {
         final var joinInteractor = new JoinEventInteractor(
                 dataAccessBundle.joinEventDataAccess(), joinPresenter, clock);
         communityEventsView.setJoinEventController(new JoinEventController(joinInteractor));
+        directory.wire(dataAccessBundle, clock);
     }
 }

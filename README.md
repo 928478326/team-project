@@ -32,6 +32,8 @@ CampusBuddy is a Java Swing app for University of Toronto students to find peopl
 
 To try Track B with the demo data, run `app.Main` with the program argument `--dev-user=gracie` (any seeded user works: `james`, `herry`, `gracie`, `henry`, `alex`).
 
+Students can also open **Community → Find communities**, select a suggested community and browse its events. [Community directory walkthrough and two-day demo](docs/community-recommendations.md)
+
 ## Run the account demo
 
 Use Java 11 and Maven. From an IDE, run `app.Main` with the program argument `--sqlite`. With Maven, run:
@@ -52,29 +54,44 @@ As a student, I want to record how a meetup went and whether I would meet that b
 
 | Use case | What the student sees |
 | --- | --- |
-| Find a buddy to rate | After a shared event starts, the signed-in screen shows a reminder for unanswered buddy surveys. Open it after the meetup, or select **Ratings** later. Each row is private to the signed-in student. |
-| Rate or update a meetup | Confirm whether you met. **We did not meet** closes that survey without a score. **We met** opens three questions: recommend this buddy (1–5), choose a priority for your next match, and say whether you would meet again (Yes / Not sure / No). You can edit a saved answer. |
+| Find a buddy to rate | Open **Ratings** after meeting a buddy. Select their name and the shared event, then click **Finish meetup** to open that survey. Each buddy at the event has a separate row. |
+| Rate or update a meetup | Rate this meetup (1–5), choose what matters for your next match, and indicate whether you would meet this buddy again (Yes / Not sure / No). Select a saved response to edit it. |
 
 ### Try the ratings demo
 
-Matching priorities include similar interests, the same major or courses, overlapping free time, similar activity style, no preference, or **Other** with a short description. A private note is optional. The next eligible introduction round uses the latest explicit matching priority. Other and No preference clear the extra priority. The backend guide explains the ranking, verification steps and optional Gemini opener. [Recommendation backend](docs/recommendation-backend.md)
+Every introduction round uses the student's profile and recent activity. After a confirmed meetup, a verified match to their latest survey priority earns ten extra points. A positive rating of that buddy carries more weight when recent. An explicit refusal from either person closes the introduction. **Other** and **No preference** clear the previous priority. Custom text and private notes stay in Ratings. [Buddy scoring and demo](docs/buddy-introductions.md)
 
-For a quick walkthrough, run `app.Main --dev-user=gracie` and open **Ratings**. The in-memory demo includes the Post-Midterm Hotpot Hangout.
+For example, a student who likes gaming sees another gamer first. After choosing **Overlapping free time**, a new buddy who is free at the same time can appear ahead of a gamer whose schedule does not overlap.
 
-To demonstrate saving across launches, use a demo database in a separate working directory:
+For a quick walkthrough, run `app.Main --dev-user=gracie`. Close the introductions popup or finish its cards, open **Ratings**, and select Alex or Henry at **Post-Midterm Hotpot Hangout**.
 
-1. Launch `app.Main --sqlite` there and register the demo accounts `gracie` and `henry` with passwords of your choice.
-2. From that directory, load the [prepared meetup](demo/rating-meetup.sql) with `sqlite3 data/campusbuddy.db < /path/to/team-project/demo/rating-meetup.sql`. This adds one shared study meetup for those accounts.
-3. Log in as Gracie, open **Ratings**, select Henry at **Robarts study meetup**. Choose **We met**, answer the three questions, and select **Save feedback**.
-4. Restart with `--sqlite` from the same directory and log back in as Gracie. The saved values return. Log in as Henry to see his own feedback form for Gracie.
+To demonstrate persistence with a fresh SQLite database, start in the project root with Java 11, Maven and the `sqlite3` command available. Run these commands in one shell and keep it open for the walkthrough.
+
+```sh
+project_dir="$PWD"
+demo_dir="$(mktemp -d)"
+cd "$demo_dir"
+run_demo() {
+    mvn -f "$project_dir/pom.xml" compile org.codehaus.mojo:exec-maven-plugin:3.5.0:java \
+        -Dexec.mainClass=app.Main -Dexec.args=--sqlite
+}
+run_demo
+```
+
+1. Register `gracie`, complete the matching profile, and log out. Register `henry`, complete the matching profile, then close the app.
+2. Load the shared Robarts study meetup by running `sqlite3 data/campusbuddy.db < "$project_dir/demo/rating-meetup.sql"`.
+3. Run `run_demo` again. Log in as `gracie`, open **Ratings**, and select `henry` at **Robarts study meetup**. Click **Finish meetup**, answer the three questions, select **Save feedback**, and close the app.
+4. Run `run_demo` once more. Log in as `gracie` and select the same row in **Ratings** to see or edit the saved answers. Log out and sign in as `henry` to see his own **Finish meetup** action for `gracie`.
+
+Run `mvn -Dtest=MeetupRankingTest test` to replay two introduction rounds across a SQLite restart. The test compares the next deck after your own survey with one where only the other student answered.
 
 ### Rating walkthrough
 
 Old ratings keep their score and note. An unchecked legacy checkbox leaves the new willingness question unanswered.
 
-| Before saving | After saving |
+| Before finishing a meetup | After saving feedback |
 | --- | --- |
-| ![Attendance question for the Robarts study meetup](docs/images/buddy-rating-before.png) | ![Saved five-star meetup survey with a matching preference](docs/images/buddy-rating-saved.png) |
+| ![Finish meetup action for Henry at the Robarts study meetup](docs/images/buddy-rating-before.png) | ![Saved five-star meetup survey with a matching preference](docs/images/buddy-rating-saved.png) |
 
 ```mermaid
 sequenceDiagram
@@ -84,7 +101,9 @@ sequenceDiagram
     participant I as RateBuddyInteractor
     participant D as Rating data access
     participant P as RateBuddyPresenter
-    Student->>V: Confirm attendance and answer the meetup questions
+    Student->>V: Finish meetup with the selected buddy
+    V-->>Student: Open the survey for this buddy and event
+    Student->>V: Answer the three questions
     V->>C: Save feedback
     C->>I: Submit rating input
     I->>I: Create and validate BuddyRating
@@ -109,6 +128,8 @@ For a persistence demo, run with `--sqlite`, sign up or log in, and open **Profi
 
 ## Community introductions and messages
 
+The [shared recommendation design](docs/shared-recommendation-core.md) describes the behavior signals and score budget available to the event, buddy and community screens.
+
 As a student, I want to find people who share my goals and message the ones who also want to meet me.
 
 | Use case | In the app |
@@ -117,20 +138,20 @@ As a student, I want to find people who share my goals and message the ones who 
 | Edit a card | Open **Profile → Edit matching profile**. Add an optional bio and up to five JPEG/PNG photos. Click a thumbnail to remove it. People can open public cards from introductions, conversations and event organizer profiles. |
 | Add private availability | Enter weekly Toronto-time free blocks and an optional preferred meeting place. To preview free time from a UofT timetable, select a PDF, PNG or JPEG, confirm sending it to Gemini, then edit the proposed times before saving. Manual entry works offline. |
 | Meet people | On the first eligible sign-in, view up to three previously unseen profiles with photos. One popup cycles through the cards. Use the left/right arrow keys or click **Pass** or **Like**. After the last choice it closes automatically and returns you to the app. Fewer available people produce fewer cards. |
-| Find activities | Select **Recommended for you** in Community. The feed ranks upcoming events with space that you have yet to join. Your declared interests and free time influence the order. |
+| Find activities | Select **Recommended for you** in Community. The feed ranks upcoming events with space that you have yet to join. Declared interests, Toronto free time, survey focus and recent activity determine the order. [Activity scoring and demo](docs/activity-recommendations.md) |
 | Send a message | After a mutual like, open **Messages** in the top navigation. Select a match, type a message and press Enter or **Send**. An open conversation refreshes as the other student replies. Pausing matching pauses new messages, and both participants retain their history. |
 
 ### Desktop walkthrough
 
-For a temporary demo, run `app.Main --dev-user=henry`, like Gracie, then sign in as Gracie in the same running app and like Henry. Open Messages to start their conversation. The seeded login details are in `InMemoryCampusBuddyStore`. For persistence, launch normally or with `--sqlite`. Two instances launched from the same directory share the campus database.
+For a temporary demo, run `app.Main --dev-user=henry`, like Gracie, then sign in as Gracie in the same running app and like Henry. Open Messages to start their conversation. The seeded login details are in `InMemoryCampusBuddyStore`. For persistence, launch normally or with `--sqlite`. Two instances launched from the same directory share the campus database. On an introduction card, **Suggest an opener** offers a question you can use in Messages after a mutual like. [Two-account walkthrough](docs/buddy-introductions.md#demonstrate-the-conversation-starter)
 
 | Registration | Introduction | Conversation |
 | --- | --- | --- |
-| ![Required choices and optional details](docs/images/social-registration.png) | ![Introduction card with a matching reason and conversation starter](docs/images/social-introduction.png) | ![A mutual match exchanging messages](docs/images/social-inbox.png) |
+| ![Required choices and optional details](docs/images/social-registration.png) | ![Sign-in popup with pass and like controls](docs/images/social-introduction.png) | ![A mutual match exchanging messages](docs/images/social-inbox.png) |
 
 ### Ranking and persistence
 
-SQLite reserves at most three unseen profiles per eligible 210-minute round, including across simultaneous sessions. Declared shared interests, the student’s survey priority and positive meetup feedback determine ranking. The card explains verified common ground and offers an optional opener. Either person’s explicit refusal excludes the pair. Likes and passes record decisions about that person. Mutual likes open messaging.
+SQLite reserves at most three unseen profiles per eligible 210-minute round, including across simultaneous sessions. The shared recommendation use case orders eligible people by declared profile overlap, personal activity and meetup feedback. Equal scores use the account ID. Either person’s explicit refusal excludes the pair. Likes and passes record decisions about that person. Mutual likes open messaging.
 
 ```mermaid
 sequenceDiagram

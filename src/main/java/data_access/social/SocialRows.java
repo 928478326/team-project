@@ -1,9 +1,12 @@
 package data_access.social;
 
+import java.time.Instant;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
+import entity.ActivityEvidence;
 import entity.MeetupSignal;
 
 /** Rows visible within one social feature transaction, including shared account fields. */
@@ -15,6 +18,15 @@ public interface SocialRows {
      * @return snapshot of key/value records
      */
     Map<String, String> entries(String bucket, String owner);
+
+    /**
+     * Reads one named record without loading the entire account collection.
+     * @param bucket record collection
+     * @param owner account that owns the record
+     * @param key record identifier
+     * @return stored value, or null if no record exists
+     */
+    String entry(String bucket, String owner, String key);
 
     /**
      * Inserts or replaces a named record.
@@ -52,6 +64,24 @@ public interface SocialRows {
      * @return feedback signals scoped to this student, with timestamps at millisecond precision
      */
     List<MeetupSignal> meetupSignals(String actor);
+
+    /**
+     * Reads one actor's qualified views and strongest participation evidence per event.
+     * An explicit, current attendance answer is eligible only after its submission and the event start.
+     * Edits replace prior answers. Existing join, event and survey timestamps use millisecond precision.
+     * @param actor account whose activity is requested
+     * @param asOf inclusive snapshot time
+     * @return current evidence available by the snapshot time
+     */
+    List<ActivityEvidence> activityHistory(String actor, Instant asOf);
+
+    /**
+     * Verifies the account and subject, then retains the earliest visit for this local day.
+     * @param actor account recording the view
+     * @param view qualified event or community view
+     * @param day Toronto date of the visit
+     */
+    void recordView(String actor, ActivityEvidence view, LocalDate day);
 
     /**
      * Looks up course codes in the student's current schedule.

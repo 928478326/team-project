@@ -3,6 +3,7 @@ package view;
 import java.awt.Component;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
+import java.util.function.Supplier;
 
 import javax.swing.BoxLayout;
 import javax.swing.JLabel;
@@ -11,6 +12,7 @@ import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.JTextArea;
 
+import interface_adapter.social.PublicCardState;
 import interface_adapter.social.SocialController;
 
 /** Displays a student's public answers and their whole photo gallery. */
@@ -24,15 +26,12 @@ final class PublicCardDialog {
     }
 
     static void show(Component parent, SocialController controller, String id) {
-        show(parent, controller, id, false);
+        show(parent, () -> controller.card(id));
     }
 
-    static void show(Component parent, SocialController controller, String id, boolean reserved) {
+    static void show(Component parent, Supplier<PublicCardState> loadCard) {
         try {
-            final var card = controller.card(id);
-            if (reserved) {
-                controller.requireIntroduction(id);
-            }
+            final var card = loadCard.get();
             final JPanel body = new JPanel();
             body.setLayout(new BoxLayout(body, BoxLayout.Y_AXIS));
             final JTextArea about = new JTextArea(card.getBio() + "\n\n"

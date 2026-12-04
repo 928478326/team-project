@@ -38,16 +38,6 @@ final class BuddyRatingTable extends JTable {
         return selected;
     }
 
-    void selectFirstPending() {
-        for (int index = 0; index < rows.size(); index++) {
-            if (!rows.get(index).isAnswered()) {
-                setRowSelectionInterval(index, index);
-                scrollRectToVisible(getCellRect(index, 0, true));
-                break;
-            }
-        }
-    }
-
     boolean replaceRows(List<RateableBuddyRow> items) {
         final RateableBuddyRow previous = selectedBuddy();
         final DefaultTableModel model = (DefaultTableModel) getModel();
@@ -60,7 +50,7 @@ final class BuddyRatingTable extends JTable {
                     && previous.getBuddyUserId().equals(row.getBuddyUserId())) {
                 selection = model.getRowCount();
             }
-            String rating = "Pending";
+            String rating = "";
             if (row.hasMet()) {
                 rating = row.getExistingScore() + " / 5";
             }
@@ -76,7 +66,6 @@ final class BuddyRatingTable extends JTable {
             }
             else {
                 setRowSelectionInterval(0, 0);
-                selectFirstPending();
             }
         }
         return selection >= 0;

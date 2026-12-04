@@ -1,5 +1,7 @@
 package app;
 
+import java.time.Clock;
+
 import data_access.in_memory.DemoDiscoveryProfiles;
 import data_access.in_memory.InMemoryCampusBuddyStore;
 import data_access.in_memory.InMemoryEventDataAccess;
@@ -8,7 +10,6 @@ import data_access.in_memory.InMemoryRecommendationDataAccess;
 import data_access.in_memory.InMemoryScheduleDataAccess;
 import data_access.in_memory.InMemoryUserDataAccess;
 import data_access.in_memory.Sha256PasswordHasher;
-import data_access.social.CardStore;
 import data_access.social.MemorySocialTables;
 import data_access.social.SocialTransactions;
 import entity.PasswordHasher;
@@ -21,6 +22,7 @@ import use_case.login.LoginDataAccessInterface;
 import use_case.match_course_buddies.MatchCourseBuddiesDataAccessInterface;
 import use_case.rate_buddy.RateBuddyDataAccessInterface;
 import use_case.recommend_buddies.RecommendBuddiesDataAccessInterface;
+import use_case.recommend_events.RecommendEventsDataAccessInterface;
 import use_case.signup.SignupDataAccessInterface;
 import use_case.view_calendar.ViewCalendarDataAccessInterface;
 import use_case.view_rateable_buddies.ViewRateableBuddiesDataAccessInterface;
@@ -41,9 +43,17 @@ public final class InMemoryDataAccessBundle extends AbstractGatewayBundle {
     private final InMemoryRecommendationDataAccess recommendationDao;
 
     public InMemoryDataAccessBundle() {
-        this.store = InMemoryCampusBuddyStore.createSeeded(passwordHasher);
+        this(Clock.systemUTC());
+    }
+
+    /**
+     * Creates the temporary campus for the launch date.
+     * @param clock application clock
+     */
+    public InMemoryDataAccessBundle(Clock clock) {
+        this.store = InMemoryCampusBuddyStore.createSeeded(passwordHasher, clock);
         social = new MemorySocialTables(store);
-        DemoDiscoveryProfiles.seed(new CardStore(social), store.usersById());
+        DemoDiscoveryProfiles.seed(social, store.usersById());
         this.userDao = new InMemoryUserDataAccess(store);
         this.eventDao = new InMemoryEventDataAccess(store);
         this.scheduleDao = new InMemoryScheduleDataAccess(store);
@@ -73,6 +83,11 @@ public final class InMemoryDataAccessBundle extends AbstractGatewayBundle {
 
     @Override
     public BrowseEventsDataAccessInterface browseEventsDataAccess() {
+        return eventDao;
+    }
+
+    @Override
+    public RecommendEventsDataAccessInterface recommendEventsDataAccess() {
         return eventDao;
     }
 

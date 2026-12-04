@@ -23,20 +23,4 @@ public interface DiscoveryDataAccessInterface {
      * @param now entry or decision time
      */
     void choose(String actor, String peer, boolean like, Instant now);
-
-    /**
-     * Rechecks whether a reserved card can still be shown to its owner.
-     * @param actor signed-in student
-     * @param peer reserved buddy
-     * @return whether the offer remains eligible
-     */
-    boolean canIntroduce(String actor, String peer);
-
-    /**
-     * Returns coarse explanations for an eligible offer from the current round.
-     * @param actor signed-in student
-     * @param peer reserved buddy
-     * @return the still-applicable reason codes, empty for an unavailable offer
-     */
-    List<String> reasons(String actor, String peer);
 }
