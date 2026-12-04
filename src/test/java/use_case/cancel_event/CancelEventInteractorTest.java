@@ -24,6 +24,8 @@ import org.junit.jupiter.params.provider.CsvSource;
 
 import entity.Community;
 import entity.Event;
+import use_case.cancel_event.CancelEventDataAccessInterface.CancelAttemptResult;
+import use_case.cancel_event.CancelEventDataAccessInterface.Outcome;
 
 class CancelEventInteractorTest {
 
@@ -32,33 +34,40 @@ class CancelEventInteractorTest {
     private static final Instant STARTS_AT = ZonedDateTime.of(2026, 12, 3, 14, 0, 0, 0, TORONTO).toInstant();
     private static final String EVENT_ID = "e-review";
     private static final String ORGANIZER = "u-james";
+    private static final String TITLE = "CSC207 Review";
+    private static final String GRACIE = "u-gracie";
+    private static final String HENRY = "u-henry";
 
     private final FakeEvents events = new FakeEvents();
     private final RecordingPresenter presenter = new RecordingPresenter();
     private final RecordingNotifier notifier = new RecordingNotifier();
 
     CancelEventInteractorTest() {
-        events.put(new Event(EVENT_ID, Community.STUDY_ID, ORGANIZER, "CSC207 Review", "", 4, STARTS_AT));
+        events.put(new Event(EVENT_ID, Community.STUDY_ID, ORGANIZER, TITLE, "", 4, STARTS_AT));
     }
 
     private CancelEventInteractor interactorAt(Instant now) {
-        return new CancelEventInteractor(events, presenter, notifier, Clock.fixed(now, TORONTO));
+        return interactorAt(now, presenter);
+    }
+
+    private CancelEventInteractor interactorAt(Instant now, RecordingPresenter output) {
+        return new CancelEventInteractor(events, output, notifier, Clock.fixed(now, TORONTO));
     }
 
     @Test
     void theOrganizerCancelsAndEveryParticipantIsNotified() {
-        events.participants.addAll(List.of("u-gracie", ORGANIZER, "u-henry"));
+        events.participants.addAll(List.of(GRACIE, ORGANIZER, HENRY));
 
         interactorAt(NOW).execute(new CancelEventInputData(ORGANIZER, EVENT_ID));
 
         assertNull(presenter.error);
         assertEquals(EVENT_ID, presenter.success.getEventId());
-        assertEquals("CSC207 Review", presenter.success.getTitle());
+        assertEquals(TITLE, presenter.success.getTitle());
         assertEquals(2, presenter.success.getNotifiedCount());
         assertEquals("You cancelled CSC207 Review. 2 participant(s) will be notified.",
                 presenter.success.getMessage());
         assertTrue(events.cancelled.contains(EVENT_ID));
-        assertEquals(List.of("u-gracie", "u-henry"), notifier.recipients);
+        assertEquals(List.of(GRACIE, HENRY), notifier.recipients);
         assertTrue(notifier.event.isCancelled());
     }
 
@@ -73,8 +82,36 @@ class CancelEventInteractorTest {
     }
 
     @Test
+    void aStudentWhoJoinsJustBeforeTheCancellationIsAlsoNotified() {
+        events.participants.add(GRACIE);
+        events.beforeCancel = () -> events.participants.add(HENRY);
+
+        interactorAt(NOW).execute(new CancelEventInputData(ORGANIZER, EVENT_ID));
+
+        assertEquals(2, presenter.success.getNotifiedCount());
+        assertEquals(List.of(GRACIE, HENRY), notifier.recipients);
+    }
+
+    @Test
+    void onlyTheRequestThatCancelsSendsTheNotice() {
+        events.participants.add(GRACIE);
+        final RecordingPresenter otherWindow = new RecordingPresenter();
+        events.beforeCancel = () -> {
+            interactorAt(NOW, otherWindow).execute(new CancelEventInputData(ORGANIZER, EVENT_ID));
+        };
+
+        interactorAt(NOW).execute(new CancelEventInputData(ORGANIZER, EVENT_ID));
+
+        assertNotNull(otherWindow.success);
+        assertNull(presenter.success);
+        assertEquals("This event is already cancelled.", presenter.error);
+        assertEquals(List.of(GRACIE), notifier.recipients);
+        assertEquals(1, events.cancellations);
+    }
+
+    @Test
     void onlyTheOrganizerCanCancel() {
-        interactorAt(NOW).execute(new CancelEventInputData("u-gracie", EVENT_ID));
+        interactorAt(NOW).execute(new CancelEventInputData(GRACIE, EVENT_ID));
 
         assertNull(presenter.success);
         assertEquals("Only the organizer can cancel this event.", presenter.error);
@@ -96,6 +133,22 @@ class CancelEventInteractorTest {
 
         assertTrue(presenter.error.contains("already started"));
         assertFalse(events.cancelled.contains(EVENT_ID));
+    }
+
+    @Test
+    void anEventThatStartsOrDisappearsBeforeTheCancellationIsSavedIsNotCancelled() {
+        events.beforeCancel = () -> {
+            events.put(new Event(EVENT_ID, Community.STUDY_ID, ORGANIZER, TITLE, "", 4, NOW.minusSeconds(60)));
+        };
+        interactorAt(NOW).execute(new CancelEventInputData(ORGANIZER, EVENT_ID));
+        assertTrue(presenter.error.contains("already started"));
+
+        events.beforeCancel = () -> events.byId.remove(EVENT_ID);
+        interactorAt(NOW.minusSeconds(3600)).execute(new CancelEventInputData(ORGANIZER, EVENT_ID));
+        assertEquals("This event no longer exists.", presenter.error);
+
+        assertTrue(events.cancelled.isEmpty());
+        assertNull(notifier.event);
     }
 
     @Test
@@ -126,22 +179,31 @@ class CancelEventInteractorTest {
     }
 
     @Test
-    void aFailedNoticeStillReportsTheCancellation() {
-        events.participants.add("u-gracie");
+    void aFailedNoticeKeepsTheCancellationAndSaysNobodyWasNotified() {
+        events.participants.addAll(List.of(GRACIE, HENRY));
         notifier.failing = true;
 
         interactorAt(NOW).execute(new CancelEventInputData(ORGANIZER, EVENT_ID));
 
         assertNull(presenter.error);
-        assertEquals(1, presenter.success.getNotifiedCount());
+        assertEquals(0, presenter.success.getNotifiedCount());
+        assertEquals("You cancelled CSC207 Review. Could not notify the 2 participant(s), "
+                + "so please let them know directly.", presenter.success.getMessage());
         assertTrue(events.cancelled.contains(EVENT_ID));
     }
 
-    /** In-memory events and participants for this use case only. */
+    /**
+     * In-memory events and participants for this use case only.
+     *
+     * <p>{@code beforeCancel} runs inside the atomic step before anything is checked, so a test can
+     * let another request act between this request's read and its write.
+     */
     private static final class FakeEvents implements CancelEventDataAccessInterface {
         private final Map<String, Event> byId = new HashMap<>();
         private final List<String> participants = new ArrayList<>();
         private final Set<String> cancelled = new HashSet<>();
+        private Runnable beforeCancel = () -> { };
+        private int cancellations;
         private boolean failing;
 
         void put(Event event) {
@@ -157,13 +219,30 @@ class CancelEventInteractorTest {
         }
 
         @Override
-        public List<String> findParticipantIds(String eventId) {
-            return List.copyOf(participants);
-        }
-
-        @Override
-        public void markCancelled(String eventId) {
-            cancelled.add(eventId);
+        public CancelAttemptResult cancelAtomically(String eventId, Instant now) {
+            final Runnable interleaved = beforeCancel;
+            beforeCancel = () -> { };
+            interleaved.run();
+            final Event event = byId.get(eventId);
+            final Outcome outcome;
+            List<String> joined = List.of();
+            if (event == null) {
+                outcome = Outcome.EVENT_NOT_FOUND;
+            }
+            else if (event.isCancelled()) {
+                outcome = Outcome.ALREADY_CANCELLED;
+            }
+            else if (event.hasStartedAt(now)) {
+                outcome = Outcome.ALREADY_STARTED;
+            }
+            else {
+                put(event.cancel());
+                cancelled.add(eventId);
+                cancellations++;
+                joined = List.copyOf(participants);
+                outcome = Outcome.CANCELLED;
+            }
+            return new CancelAttemptResult(outcome, joined);
         }
     }
 

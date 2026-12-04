@@ -1,12 +1,15 @@
 package use_case.cancel_event;
 
 import java.time.Clock;
+import java.time.Instant;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.stream.Collectors;
 
 import entity.Event;
+import use_case.cancel_event.CancelEventDataAccessInterface.CancelAttemptResult;
+import use_case.cancel_event.CancelEventDataAccessInterface.Outcome;
 
 /**
  * Interactor implementing the Cancel Event use case.
@@ -15,11 +18,19 @@ import entity.Event;
  * as cancelled, so it disappears from browsing, joining and calendars, and every participant is
  * told about it.
  *
+ * <p>The cancellation itself is one atomic storage step
+ * ({@link CancelEventDataAccessInterface#cancelAtomically}). The checks here give quick feedback,
+ * but the storage step decides: the participant list comes from that step, and only the request
+ * that actually cancelled the event sends the notice.
+ *
  * <p><b>Owner: James (events and communities)</b>
  */
 public final class CancelEventInteractor implements CancelEventInputBoundary {
 
     private static final String NOT_FOUND = "This event no longer exists.";
+    private static final String ALREADY_CANCELLED = "This event is already cancelled.";
+    private static final String ALREADY_STARTED =
+            "This event has already started, so it can no longer be cancelled.";
 
     private final CancelEventDataAccessInterface dataAccess;
     private final CancelEventOutputBoundary outputBoundary;
@@ -68,7 +79,7 @@ public final class CancelEventInteractor implements CancelEventInputBoundary {
     }
 
     /**
-     * Checks who is asking and whether the event can still be cancelled.
+     * Checks who is asking and whether the event, as read, can still be cancelled.
      *
      * @param event event to cancel
      * @param userId student asking to cancel
@@ -76,14 +87,100 @@ public final class CancelEventInteractor implements CancelEventInputBoundary {
      */
     private String check(Event event, String userId) {
         final String problem;
-        if (!event.isOrganizer(userId)) {
+        if (event.isOrganizer(userId)) {
+            problem = problemFor(stateOf(event, clock.instant()));
+        }
+        else {
             problem = "Only the organizer can cancel this event.";
         }
-        else if (event.isCancelled()) {
-            problem = "This event is already cancelled.";
+        return problem;
+    }
+
+    /**
+     * Cancels the event in storage and reports what that step decided.
+     *
+     * @param event event as read before the storage step
+     */
+    private void apply(Event event) {
+        final CancelAttemptResult result = dataAccess.cancelAtomically(event.getEventId(), clock.instant());
+        final String problem = problemFor(result.getOutcome());
+        if (problem.isEmpty()) {
+            final List<String> participants = result.getParticipantIds().stream()
+                    .filter(id -> !event.isOrganizer(id))
+                    .collect(Collectors.toList());
+            announce(event.cancel(), participants);
         }
-        else if (event.hasStartedAt(clock.instant())) {
-            problem = "This event has already started, so it can no longer be cancelled.";
+        else {
+            outputBoundary.prepareFailView(problem);
+        }
+    }
+
+    private void announce(Event cancelled, List<String> participants) {
+        final boolean delivered = notifyParticipants(cancelled, participants);
+        int notifiedCount = 0;
+        if (delivered) {
+            notifiedCount = participants.size();
+        }
+        outputBoundary.prepareSuccessView(new CancelEventOutputData(
+                cancelled.getEventId(),
+                cancelled.getTitle(),
+                notifiedCount,
+                "You cancelled " + cancelled.getTitle() + "."
+                        + noticeSummary(participants.size(), delivered)));
+    }
+
+    /**
+     * Sends the cancellation notice.
+     *
+     * @param cancelled the cancelled event
+     * @param participants students to tell, without the organizer
+     * @return false only when there was someone to tell and the notice could not be sent
+     */
+    private boolean notifyParticipants(Event cancelled, List<String> participants) {
+        boolean delivered = true;
+        if (!participants.isEmpty()) {
+            try {
+                notifier.eventCancelled(cancelled, participants);
+            }
+            catch (IllegalStateException ex) {
+                // The event is already cancelled, so a missed notice is reported but does not undo it.
+                delivered = false;
+            }
+        }
+        return delivered;
+    }
+
+    /**
+     * Gives the outcome that cancelling would have now, judged from the event as read.
+     *
+     * @param event event as read
+     * @param now current instant
+     * @return {@code CANCELLED} when cancelling looks allowed, otherwise the reason it is not
+     */
+    private static Outcome stateOf(Event event, Instant now) {
+        final Outcome state;
+        if (event.isCancelled()) {
+            state = Outcome.ALREADY_CANCELLED;
+        }
+        else if (event.hasStartedAt(now)) {
+            state = Outcome.ALREADY_STARTED;
+        }
+        else {
+            state = Outcome.CANCELLED;
+        }
+        return state;
+    }
+
+    private static String problemFor(Outcome outcome) {
+        final String problem;
+        if (outcome == Outcome.ALREADY_CANCELLED) {
+            problem = ALREADY_CANCELLED;
+        }
+        else if (outcome == Outcome.ALREADY_STARTED) {
+            problem = ALREADY_STARTED;
+        }
+        else if (outcome == Outcome.EVENT_NOT_FOUND) {
+            problem = NOT_FOUND;
         }
         else {
             problem = "";
@@ -91,38 +188,17 @@ public final class CancelEventInteractor implements CancelEventInputBoundary {
         return problem;
     }
 
-    private void apply(Event event) {
-        final List<String> participants = dataAccess.findParticipantIds(event.getEventId()).stream()
-                .filter(id -> !event.isOrganizer(id))
-                .collect(Collectors.toList());
-        dataAccess.markCancelled(event.getEventId());
-        final Event cancelled = event.cancel();
-        notifyParticipants(cancelled, participants);
-        outputBoundary.prepareSuccessView(new CancelEventOutputData(
-                cancelled.getEventId(),
-                cancelled.getTitle(),
-                participants.size(),
-                "You cancelled " + cancelled.getTitle() + "." + noticeSummary(participants.size())));
-    }
-
-    private void notifyParticipants(Event cancelled, List<String> participants) {
-        if (!participants.isEmpty()) {
-            try {
-                notifier.eventCancelled(cancelled, participants);
-            }
-            catch (IllegalStateException ex) {
-                // The event is already cancelled, so a missed notice must not report the change as failed.
-            }
-        }
-    }
-
-    private static String noticeSummary(int participantCount) {
+    private static String noticeSummary(int participantCount, boolean delivered) {
         final String summary;
         if (participantCount == 0) {
             summary = " Nobody had joined yet.";
         }
-        else {
+        else if (delivered) {
             summary = " " + participantCount + " participant(s) will be notified.";
+        }
+        else {
+            summary = " Could not notify the " + participantCount
+                    + " participant(s), so please let them know directly.";
         }
         return summary;
     }
