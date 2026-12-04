@@ -102,10 +102,23 @@ public final class IntroductionStore implements DiscoveryDataAccessInterface {
      * @return shared categories
      */
     public List<Topic> openerTopics(String viewer, String peer, Instant now) {
-        return transactions.transact(false, rows -> {
-            activeCard(rows, viewer, peer, now);
-            return Topic.shared(CardStore.signals(rows, viewer), CardStore.signals(rows, peer));
-        });
+        return transactions.transact(false, rows -> eligibleTopics(rows, viewer, peer, now));
+    }
+
+    /**
+     * Rechecks the current offer before showing a question, deferring display if SQLite is busy.
+     * @param viewer requesting student
+     * @param peer student on the offered card
+     * @param now current instant
+     * @return currently shared conversation categories
+     */
+    public List<Topic> openerTopicsForDisplay(String viewer, String peer, Instant now) {
+        return transactions.readForDisplay(rows -> eligibleTopics(rows, viewer, peer, now));
+    }
+
+    private static List<Topic> eligibleTopics(SocialRows rows, String viewer, String peer, Instant now) {
+        activeCard(rows, viewer, peer, now);
+        return Topic.shared(CardStore.signals(rows, viewer), CardStore.signals(rows, peer));
     }
 
     @Override

@@ -2,6 +2,7 @@ package view;
 
 import java.awt.BorderLayout;
 import java.awt.event.HierarchyEvent;
+import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Executor;
 import java.util.function.Supplier;
@@ -10,12 +11,15 @@ import javax.swing.JButton;
 import javax.swing.JPanel;
 import javax.swing.JTextField;
 import javax.swing.SwingUtilities;
+import javax.swing.Timer;
 
 import interface_adapter.social.IcebreakerController;
 
 /** Displays an optional suggestion only while the requesting introduction is still on screen. */
 final class OpenerPanel extends JPanel {
     private static final int QUESTION_COLUMNS = 36;
+    private static final int RETRY_INTERVAL_MS = 125;
+    private static final int MAX_BUSY_RETRIES = 40;
     private static final String ACTION = "Suggest an opener";
     private final JButton suggest = new JButton(ACTION);
     private final JTextField text = new JTextField(QUESTION_COLUMNS);
@@ -68,28 +72,46 @@ final class OpenerPanel extends JPanel {
         suggest.setEnabled(false);
         suggest.setText("Finding a question...");
         CompletableFuture.supplyAsync(() -> controller.prepare(viewer, selected), worker)
-                .whenCompleteAsync((answer, error) -> {
-                    if (isShowing() && requested == revision) {
-                        pending = false;
-                        display(answer, error);
-                    }
-                }, SwingUtilities::invokeLater);
+                .whenCompleteAsync((answer, error) -> prepared(requested, answer, error), SwingUtilities::invokeLater);
     }
 
-    private void display(Supplier<String> answer, Throwable error) {
-        suggest.setText(ACTION);
-        if (error != null && error.getCause() instanceof IllegalArgumentException) {
-            refresh.run();
+    private void prepared(long requested, Supplier<Optional<String>> answer, Throwable error) {
+        if (error == null) {
+            display(answer, requested, MAX_BUSY_RETRIES);
         }
-        else if (error != null) {
-            retry();
+        else if (isShowing() && requested == revision) {
+            if (error.getCause() instanceof IllegalArgumentException) {
+                pending = false;
+                refresh.run();
+            }
+            else {
+                retry();
+            }
         }
-        else {
+    }
+
+    private void display(Supplier<Optional<String>> answer, long requested, int retriesLeft) {
+        if (isShowing() && requested == revision) {
             try {
-                text.setText(answer.get());
-                text.setCaretPosition(0);
+                final Optional<String> question = answer.get();
+                if (question.isPresent()) {
+                    text.setText(question.get());
+                    text.setCaretPosition(0);
+                    pending = false;
+                    suggest.setText(ACTION);
+                }
+                else if (retriesLeft > 0) {
+                    final Timer retryRead = new Timer(RETRY_INTERVAL_MS,
+                            event -> display(answer, requested, retriesLeft - 1));
+                    retryRead.setRepeats(false);
+                    retryRead.start();
+                }
+                else {
+                    retry();
+                }
             }
             catch (IllegalArgumentException ex) {
+                pending = false;
                 refresh.run();
             }
             catch (IllegalStateException ex) {
@@ -99,6 +121,8 @@ final class OpenerPanel extends JPanel {
     }
 
     private void retry() {
+        pending = false;
+        suggest.setText(ACTION);
         text.setText("Could not load a question. Please try again.");
         suggest.setEnabled(true);
     }

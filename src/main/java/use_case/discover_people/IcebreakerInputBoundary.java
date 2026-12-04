@@ -11,4 +11,11 @@ public interface IcebreakerInputBoundary {
      * @return a reader that rechecks the offer and its topics immediately before display
      */
     Supplier<String> prepare(String viewer, String peer);
+
+    /** Current consent could not be read without waiting for another transaction. */
+    final class OfferBusyException extends IllegalStateException {
+        public OfferBusyException(Throwable cause) {
+            super("The introduction is being updated.", cause);
+        }
+    }
 }
