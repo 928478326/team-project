@@ -34,9 +34,11 @@ public final class AccountView extends JPanel implements PropertyChangeListener 
     private static final int SECTION_GAP = 12;
     private static final int OUTER_MARGIN = 24;
     private static final int FIELD_PADDING = 6;
+    private static final String EMPTY_FEEDBACK = " ";
     private static final Color SUCCESS_COLOR = new Color(0, 120, 0);
 
     private final AccountViewModel viewModel;
+    private final JTabbedPane tabs = new JTabbedPane();
     private final JTextField loginUsernameField = new JTextField(18);
     private final JPasswordField loginPasswordField = new JPasswordField(18);
     private final JTextField signupUsernameField = new JTextField(18);
@@ -44,8 +46,9 @@ public final class AccountView extends JPanel implements PropertyChangeListener 
     private final JPasswordField signupConfirmField = new JPasswordField(18);
     private final JButton loginButton = new JButton("Log In");
     private final JButton signupButton = new JButton("Create Account");
-    private final JLabel feedbackLabel = new JLabel(" ");
+    private final JLabel feedbackLabel = new JLabel(EMPTY_FEEDBACK);
 
+    private int submittedTab;
     private LoginController loginController;
     private SignupController signupController;
 
@@ -59,9 +62,9 @@ public final class AccountView extends JPanel implements PropertyChangeListener 
         final JLabel title = new JLabel("CampusBuddy - UofT Student Buddy Finder", JLabel.CENTER);
         add(title, BorderLayout.NORTH);
 
-        final JTabbedPane tabs = new JTabbedPane();
         tabs.addTab("Login", buildLoginPanel());
         tabs.addTab("Sign Up", buildSignupPanel());
+        tabs.addChangeListener(event -> feedbackLabel.setText(EMPTY_FEEDBACK));
         add(tabs, BorderLayout.CENTER);
 
         feedbackLabel.setHorizontalAlignment(JLabel.CENTER);
@@ -152,6 +155,7 @@ public final class AccountView extends JPanel implements PropertyChangeListener 
     }
 
     private void submit(Runnable request) {
+        submittedTab = tabs.getSelectedIndex();
         loginButton.setEnabled(false);
         signupButton.setEnabled(false);
         CompletableFuture.runAsync(request).whenComplete((unused, error) -> {
@@ -159,8 +163,7 @@ public final class AccountView extends JPanel implements PropertyChangeListener 
                 loginButton.setEnabled(true);
                 signupButton.setEnabled(true);
                 if (error != null) {
-                    feedbackLabel.setForeground(Color.RED);
-                    feedbackLabel.setText("Could not complete the request. Please try again.");
+                    showFormError("Could not complete the request. Please try again.");
                 }
             });
         });
@@ -181,20 +184,29 @@ public final class AccountView extends JPanel implements PropertyChangeListener 
 
     private void showFeedback(AccountState state) {
         if (!state.getErrorMessage().isBlank()) {
-            feedbackLabel.setForeground(Color.RED);
-            feedbackLabel.setText(state.getErrorMessage());
+            showFormError(state.getErrorMessage());
         }
         else {
+            tabs.setSelectedIndex(0);
+            loginUsernameField.setText("");
+            signupUsernameField.setText("");
             loginPasswordField.setText("");
             signupPasswordField.setText("");
             signupConfirmField.setText("");
             feedbackLabel.setForeground(SUCCESS_COLOR);
             if (state.getStatusMessage().isEmpty()) {
-                feedbackLabel.setText(" ");
+                feedbackLabel.setText(EMPTY_FEEDBACK);
             }
             else {
                 feedbackLabel.setText(state.getStatusMessage());
             }
+        }
+    }
+
+    private void showFormError(String message) {
+        if (tabs.getSelectedIndex() == submittedTab) {
+            feedbackLabel.setForeground(Color.RED);
+            feedbackLabel.setText(message);
         }
     }
 }
