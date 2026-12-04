@@ -19,6 +19,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import data_access.social.CardStore;
 import data_access.social.IntroductionStore;
@@ -155,6 +156,31 @@ class MeetupRankingTest {
             return null;
         });
         assertEquals(List.of("alpha", "zoe"), deck(data, START.plus(DiscoveryInteractor.INTERVAL)).enter(VIEWER));
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    void decidingOnOneBuddyKeepsUnrelatedCandidatesTied(boolean like, @TempDir Path folder) throws IOException {
+        final String file = folder.resolve("decisions.db").toString();
+        final var data = new SqliteDataAccessBundle(file);
+        final String photo = samplePhoto();
+        add(data, VIEWER, "gaming", TIME, photo);
+        final var cards = new CardStore(data.socialTransactions());
+        final var viewer = cards.read(VIEWER);
+        cards.write(VIEWER, new ProfileForm(viewer.getGoals(), Set.of("gaming", "sports"), viewer.getFormats(),
+                ProfileForm.MATCH, "", viewer.getPhotos(), viewer.getAvailability()));
+        String topic = "gaming";
+        if (like) {
+            topic = "sports";
+        }
+        add(data, PRIOR, topic, TIME, photo);
+        final var first = deck(data, START);
+        assertEquals(List.of(PRIOR), first.enter(VIEWER));
+        first.decide(VIEWER, PRIOR, like);
+        add(data, "alpha", "gaming", TIME, photo);
+        add(data, "zoe", "sports", TIME, photo);
+        final var reopened = new SqliteDataAccessBundle(file);
+        assertEquals(List.of("alpha", "zoe"), deck(reopened, START.plus(DiscoveryInteractor.INTERVAL)).enter(VIEWER));
     }
 
     private static String samplePhoto() throws IOException {
