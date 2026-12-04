@@ -13,6 +13,7 @@ import entity.DiscoverySignals;
 import entity.MeetupFeedback.Focus;
 import entity.MeetupRanking;
 import use_case.discover_people.DiscoveryDataAccessInterface;
+import use_case.discover_people.IcebreakerGateway.Topic;
 import use_case.recommendation_history.BehaviorHistoryGateway;
 import use_case.recommendation_history.CandidateInput;
 
@@ -91,6 +92,33 @@ public final class IntroductionStore implements DiscoveryDataAccessInterface {
             throw new IllegalArgumentException("This introduction has closed.");
         }
         return reservation;
+    }
+
+    /**
+     * Reads only eligible conversation categories after checking both students in the same transaction.
+     * @param viewer signed-in student
+     * @param peer student on the reserved card
+     * @param now current instant
+     * @return shared categories
+     */
+    public List<Topic> openerTopics(String viewer, String peer, Instant now) {
+        return transactions.transact(false, rows -> eligibleTopics(rows, viewer, peer, now));
+    }
+
+    /**
+     * Rechecks the current offer before showing a question, deferring display if SQLite is busy.
+     * @param viewer requesting student
+     * @param peer student on the offered card
+     * @param now current instant
+     * @return currently shared conversation categories
+     */
+    public List<Topic> openerTopicsForDisplay(String viewer, String peer, Instant now) {
+        return transactions.readForDisplay(rows -> eligibleTopics(rows, viewer, peer, now));
+    }
+
+    private static List<Topic> eligibleTopics(SocialRows rows, String viewer, String peer, Instant now) {
+        activeCard(rows, viewer, peer, now);
+        return Topic.shared(CardStore.signals(rows, viewer), CardStore.signals(rows, peer));
     }
 
     @Override

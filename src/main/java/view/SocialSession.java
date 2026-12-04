@@ -1,6 +1,7 @@
 package view;
 
 import java.awt.BorderLayout;
+import java.util.concurrent.ForkJoinPool;
 
 import javax.swing.JButton;
 import javax.swing.JLabel;
@@ -10,6 +11,7 @@ import javax.swing.SwingUtilities;
 import interface_adapter.SessionViewModel;
 import interface_adapter.recommendation_history.VisibleImpressionController;
 import interface_adapter.social.DiscoveryPresenter;
+import interface_adapter.social.IcebreakerController;
 import interface_adapter.social.SocialController;
 
 /** Coordinates registration, the sign-in invitation and the resumable introduction deck. */
@@ -24,7 +26,7 @@ public final class SocialSession {
     private DiscoveryDeck deck;
 
     public SocialSession(MainShellView shell, SessionViewModel session, SocialController controller,
-            DiscoveryPresenter presenter, VisibleImpressionController impressions) {
+            DiscoveryPresenter presenter, VisibleImpressionController impressions, IcebreakerController openers) {
         this.shell = shell;
         this.session = session;
         this.controller = controller;
@@ -42,7 +44,7 @@ public final class SocialSession {
         shell.addFeatureTab(CampusRoute.INTRO.key(), "Introductions", introPage, this::updateIntroductions);
         presenter.addPropertyChangeListener(event -> {
             deck = new DiscoveryDeck(controller, presenter.getState(), this::updateIntroductions,
-                    session, impressions);
+                    session, impressions, openers, ForkJoinPool.commonPool());
             updateIntroductions();
         });
         controller.addMatchingListener(event -> {

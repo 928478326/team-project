@@ -6,6 +6,7 @@ import java.awt.event.ActionEvent;
 import java.util.ArrayDeque;
 import java.util.Deque;
 import java.util.List;
+import java.util.concurrent.Executor;
 
 import javax.swing.AbstractAction;
 import javax.swing.Box;
@@ -19,6 +20,7 @@ import javax.swing.SwingConstants;
 
 import interface_adapter.SessionViewModel;
 import interface_adapter.recommendation_history.VisibleImpressionController;
+import interface_adapter.social.IcebreakerController;
 import interface_adapter.social.PublicCardState;
 import interface_adapter.social.SocialController;
 
@@ -37,16 +39,19 @@ final class DiscoveryDeck extends JPanel {
     private final JButton pass = new JButton("Left / Pass");
     private final JButton like = new JButton("Right / Like");
     private final JButton retry = new JButton("Retry");
+    private final OpenerPanel opener;
     private final Runnable changed;
     private final int total;
     private final RecommendationExposure exposure;
     private String visibleId = "";
 
     DiscoveryDeck(SocialController controller, List<String> batch, Runnable changed, SessionViewModel session,
-            VisibleImpressionController impressions) {
+            VisibleImpressionController impressions, IcebreakerController openers, Executor worker) {
         super(new BorderLayout());
         this.controller = controller;
         this.changed = changed;
+        opener = new OpenerPanel(openers, session.getState().getUserId(), this::render, worker);
+        status.setName("matchReason");
         remaining.addAll(batch);
         total = batch.size();
         exposure = new RecommendationExposure(photo, session, impressions, this::visibleCard);
@@ -62,7 +67,8 @@ final class DiscoveryDeck extends JPanel {
         final JPanel footer = CampusStyle.panel(CampusStyle.WHITE, 0);
         footer.add(status, BorderLayout.NORTH);
         CampusStyle.select(like, true);
-        footer.add(AgendaCards.actions(pass, full, like, retry));
+        footer.add(opener, BorderLayout.CENTER);
+        footer.add(AgendaCards.actions(pass, full, like, retry), BorderLayout.SOUTH);
         information.add(footer, BorderLayout.SOUTH);
         card.add(information);
         add(card, BorderLayout.NORTH);
@@ -151,6 +157,7 @@ final class DiscoveryDeck extends JPanel {
                 retryable = true;
             }
         }
+        opener.showFor(visibleCard().stream().findFirst().orElse(null));
         retry.setVisible(retryable);
         like.setEnabled(loaded);
         pass.setEnabled(loaded);

@@ -158,7 +158,7 @@ As a student, I want to find people who share my goals and message the ones who 
 
 ### Desktop walkthrough
 
-For a temporary demo, run `app.Main --dev-user=henry`, like Gracie, then sign in as Gracie in the same running app and like Henry. Open Messages to start their conversation. The seeded login details are in `InMemoryCampusBuddyStore`. For persistence, launch normally or with `--sqlite`. Two instances launched from the same directory share the campus database.
+For a temporary demo, run `app.Main --dev-user=henry`, like Gracie, then sign in as Gracie in the same running app and like Henry. Open Messages to start their conversation. The seeded login details are in `InMemoryCampusBuddyStore`. For persistence, launch normally or with `--sqlite`. Two instances launched from the same directory share the campus database. On a current introduction, **Suggest an opener** offers a question to copy into Messages after a mutual like. [Conversation starter walkthrough](docs/buddy-introductions.md#demonstrate-the-conversation-starter)
 
 | Registration | Introduction | Conversation |
 | --- | --- | --- |

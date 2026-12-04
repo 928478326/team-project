@@ -2,14 +2,24 @@ package app;
 
 import java.time.Clock;
 import java.time.ZoneOffset;
+import java.util.function.Supplier;
 
+import data_access.gateway.GeminiIcebreakerGateway;
 import data_access.social.IntroductionStore;
 import interface_adapter.social.BuddyRankingPresenter;
+import interface_adapter.social.IcebreakerController;
+import use_case.discover_people.IcebreakerInteractor;
 import use_case.recommendation_history.RankCandidatesInteractor;
 
 /** Connects the atomic deck reservation to the shared ranking boundary for this campus. */
 public final class BuddyDiscoveryFeature {
     private BuddyDiscoveryFeature() {
+    }
+
+    static IcebreakerController openers(Supplier<String> viewer, IntroductionStore store, Clock clock) {
+        return new IcebreakerController(viewer, new IcebreakerInteractor(new GeminiIcebreakerGateway(),
+                (actor, peer) -> store.openerTopics(actor, peer, clock.instant()),
+                (actor, peer) -> store.openerTopicsForDisplay(actor, peer, clock.instant())));
     }
 
     /**

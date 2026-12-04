@@ -12,4 +12,15 @@ public interface SocialTransactions {
      * @return operation result
      */
     <T> T transact(boolean write, Function<SocialRows, T> operation);
+
+    /**
+     * Reads the offer for display. Persistent stores fail immediately on a database lock so
+     * the caller can defer display and check the latest consent again.
+     * @param operation social data to read
+     * @param <T> type of the result
+     * @return the result of the read
+     */
+    default <T> T readForDisplay(Function<SocialRows, T> operation) {
+        return transact(false, operation);
+    }
 }

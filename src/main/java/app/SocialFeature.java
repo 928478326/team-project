@@ -26,14 +26,16 @@ final class SocialFeature {
             Clock clock) {
         final var transactions = bundle.socialTransactions();
         final var presenter = new DiscoveryPresenter();
+        final var introductions = BuddyDiscoveryFeature.store(bundle);
         final SocialController social = new SocialController(() -> session.getState().getUserId(),
                 new ProfileInteractor(new CardStore(transactions, clock)),
-                new DiscoveryInteractor(BuddyDiscoveryFeature.store(bundle), clock, presenter),
+                new DiscoveryInteractor(introductions, clock, presenter),
                 new MessageInteractor(new MessageStore(transactions), clock),
                 new TimetableInteractor(new GeminiTimetableGateway()));
         final var impressions = new RecommendationHistoryFeature(bundle, clock).impressions();
         final var recorder = new VisibleImpressionController(impressions, Surface.BUDDY);
-        new SocialSession(shell, session, social, presenter, recorder);
+        new SocialSession(shell, session, social, presenter, recorder,
+                BuddyDiscoveryFeature.openers(() -> session.getState().getUserId(), introductions, clock));
         return social;
     }
 }
