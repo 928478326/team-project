@@ -10,7 +10,7 @@ CampusBuddy is a Java Swing app for University of Toronto students to find peopl
 
 | Use case | What the student does | Result |
 | --- | --- | --- |
-| Sign up | From the account screen, enter a new username and the same password twice. | A new account opens with the username as its display name. A taken name, a blank or short password, or mismatched entries leave the form open. |
+| Sign up | From the account screen, enter a new username and the same password twice. | A new account opens its required matching questionnaire with the username as its display name. A taken name, a blank or short password, or mismatched entries leave the form open. |
 | Log out | From the signed-in screen, select **Logout**. | The account screen returns. The next student must enter their own credentials. |
 | Log in | From the account screen, enter an existing username and password. | Valid credentials open that student's account. Incorrect credentials leave the student signed out. |
 
@@ -40,7 +40,7 @@ Use Java 11 and Maven. From an IDE, run `app.Main` with the program argument `--
 mvn compile org.codehaus.mojo:exec-maven-plugin:3.5.0:java -Dexec.mainClass=app.Main -Dexec.args=--sqlite
 ```
 
-Register a new account, log out, close the app, and run it again from the same directory. Log in with the original password. Accounts are saved in `data/campusbuddy.db`. Launching without arguments uses the team's in-memory demo data.
+Register a new account, log out, close the app, and run it again from the same directory. Log in with the original password. Accounts are saved in `data/campusbuddy.db`. A normal launch opens this same database. Use `--demo` for the temporary seeded campus or `--dev-user=henry` to enter it already signed in.
 
 Run `mvn clean verify` for the tests, including the architecture dependency check. The coverage report is generated at `target/site/jacoco/index.html`.
 
@@ -52,27 +52,44 @@ As a student, I want to record how a meetup went and whether I would meet that b
 
 | Use case | What the student sees |
 | --- | --- |
-| Find a buddy to rate | **Ratings** lists other students who signed up for the same event. A row becomes available when the event starts. Select someone you actually met. |
-| Rate or update a meetup | Choose 1–5 stars, indicate whether you would meet again, and optionally add a comment of up to 300 characters. Saving again updates your feedback for that buddy at that event. Each student sees only the ratings they wrote. |
+| Find a buddy to rate | Open **Ratings** after meeting a buddy. Select their name and the shared event, then click **Finish meetup** to open that survey. Each buddy at the event has a separate row. |
+| Rate or update a meetup | Rate this meetup (1–5), choose what matters for your next match, and indicate whether you would meet this buddy again (Yes / Not sure / No). Select a saved response to edit it. |
 
 ### Try the ratings demo
 
-For a quick walkthrough, run `app.Main --dev-user=gracie` and open **Ratings**. The in-memory demo includes the Post-Midterm Hotpot Hangout.
+The first introduction deck ranks students by shared interests. After you save a meetup survey, the next eligible deck puts people matching your latest priority first. Choose shared interests, a shared course, overlapping free time, or a similar group format. **Other** and **No preference** clear the previous priority. Custom text and private notes stay in Ratings.
 
-To demonstrate saving across launches, use a demo database in a separate working directory:
+For example, a student who likes gaming sees another gamer first. After choosing **Overlapping free time**, a new buddy who is free at the same time can appear ahead of a gamer whose schedule does not overlap.
 
-1. Launch `app.Main --sqlite` there and register the demo accounts `gracie` and `henry` with passwords of your choice.
-2. From that directory, load the [prepared meetup](demo/rating-meetup.sql) with `sqlite3 data/campusbuddy.db < /path/to/team-project/demo/rating-meetup.sql`. This adds one shared study meetup for those accounts.
-3. Log in as Gracie, open **Ratings**, select Henry at **Robarts study meetup** and save feedback. Edit the rating and save again.
-4. Restart with `--sqlite` from the same directory and log back in as Gracie. The saved values return. Log in as Henry to see his own feedback form for Gracie.
+For a quick walkthrough, run `app.Main --dev-user=gracie`. Close the introductions popup or finish its cards, open **Ratings**, and select Alex or Henry at **Post-Midterm Hotpot Hangout**.
+
+To demonstrate persistence with a fresh SQLite database, start in the project root with Java 11, Maven and the `sqlite3` command available. Run these commands in one shell and keep it open for the walkthrough.
+
+```sh
+project_dir="$PWD"
+demo_dir="$(mktemp -d)"
+cd "$demo_dir"
+run_demo() {
+    mvn -f "$project_dir/pom.xml" compile org.codehaus.mojo:exec-maven-plugin:3.5.0:java \
+        -Dexec.mainClass=app.Main -Dexec.args=--sqlite
+}
+run_demo
+```
+
+1. Register `gracie`, complete the matching profile, and log out. Register `henry`, complete the matching profile, then close the app.
+2. Load the shared Robarts study meetup by running `sqlite3 data/campusbuddy.db < "$project_dir/demo/rating-meetup.sql"`.
+3. Run `run_demo` again. Log in as `gracie`, open **Ratings**, and select `henry` at **Robarts study meetup**. Click **Finish meetup**, answer the three questions, select **Save feedback**, and close the app.
+4. Run `run_demo` once more. Log in as `gracie` and select the same row in **Ratings** to see or edit the saved answers. Log out and sign in as `henry` to see his own **Finish meetup** action for `gracie`.
+
+Run `mvn -Dtest=MeetupRankingTest test` to replay two introduction rounds across a SQLite restart. The test compares the next deck after your own survey with one where only the other student answered.
 
 ### Rating walkthrough
 
-The same student can reopen a meetup and edit their feedback.
+Old ratings keep their score and note. An unchecked legacy checkbox leaves the new willingness question unanswered.
 
-| Before saving | After saving |
+| Before finishing a meetup | After saving feedback |
 | --- | --- |
-| ![Unrated buddy at the Robarts study meetup](docs/images/buddy-rating-before.png) | ![Saved five-star rating with a comment and willingness to meet again](docs/images/buddy-rating-saved.png) |
+| ![Finish meetup action for Henry at the Robarts study meetup](docs/images/buddy-rating-before.png) | ![Saved five-star meetup survey with a matching preference](docs/images/buddy-rating-saved.png) |
 
 ```mermaid
 sequenceDiagram
@@ -82,8 +99,10 @@ sequenceDiagram
     participant I as RateBuddyInteractor
     participant D as Rating data access
     participant P as RateBuddyPresenter
-    Student->>V: Choose a buddy, stars and feedback
-    V->>C: Save rating
+    Student->>V: Finish meetup with the selected buddy
+    V-->>Student: Open the survey for this buddy and event
+    Student->>V: Answer the three questions
+    V->>C: Save feedback
     C->>I: Submit rating input
     I->>I: Create and validate BuddyRating
     I->>D: Save if both joined and the event has started
@@ -101,6 +120,50 @@ Without a key or when the service fails, the app builds the summary locally from
 
 ## Try the profile editor
 
-To see a populated profile immediately, run `app.Main` with `--dev-user=henry` and select **Profile & Recommend**. The left side shows the signed-in student’s editable profile and private settings. The match card on the right shows the saved public details.
+To see a populated profile immediately, run `app.Main` with `--dev-user=henry` and select **Profile**. The left side shows the signed-in student’s editable profile and private settings. The match card on the right shows the saved public details.
 
-For a persistence demo, run with `--sqlite`, sign up or log in, and open **Profile & Recommend**. Type a custom weekend style, select communities, and set contact sharing under **Private Settings**. Click **Save Profile**. Quit and relaunch from the same directory, then log back in to see the saved profile. A recorded UTORid stays pending until verification.
+For a persistence demo, run with `--sqlite`, sign up or log in, and open **Profile**. Type a custom weekend style, select communities, and set contact sharing under **Private Settings**. Click **Save Profile**. Quit and relaunch from the same directory, then log back in to see the saved profile. A recorded UTORid stays pending until verification.
+
+## Community introductions and messages
+
+As a student, I want to find people who share my goals and message the ones who also want to meet me.
+
+| Use case | In the app |
+| --- | --- |
+| Complete registration | Choose current goals, interests, preferred group formats and card visibility. The options are private, public, or public with matching enabled. Registration resumes here after an interrupted first visit. |
+| Edit a card | Open **Profile → Edit matching profile**. Add an optional bio and up to five JPEG/PNG photos. Click a thumbnail to remove it. People can open public cards from introductions, conversations and event organizer profiles. |
+| Add private availability | Enter weekly Toronto-time free blocks and an optional preferred meeting place. To preview free time from a UofT timetable, select a PDF, PNG or JPEG, confirm sending it to Gemini, then edit the proposed times before saving. Manual entry works offline. |
+| Meet people | On the first eligible sign-in, view up to three previously unseen profiles with photos. One popup cycles through the cards. Use the left/right arrow keys or click **Pass** or **Like**. After the last choice it closes automatically and returns you to the app. Fewer available people produce fewer cards. |
+| Find activities | Select **Recommended for you** in Community. The feed ranks upcoming events with space that you have yet to join. Your declared interests and free time influence the order. |
+| Send a message | After a mutual like, open **Messages** in the top navigation. Select a match, type a message and press Enter or **Send**. An open conversation refreshes as the other student replies. Pausing matching pauses new messages, and both participants retain their history. |
+
+### Desktop walkthrough
+
+For a temporary demo, run `app.Main --dev-user=henry`, like Gracie, then sign in as Gracie in the same running app and like Henry. Open Messages to start their conversation. The seeded login details are in `InMemoryCampusBuddyStore`. For persistence, launch normally or with `--sqlite`. Two instances launched from the same directory share the campus database.
+
+| Registration | Introduction | Conversation |
+| --- | --- | --- |
+| ![Required choices and optional details](docs/images/social-registration.png) | ![Sign-in popup with pass and like controls](docs/images/social-introduction.png) | ![A mutual match exchanging messages](docs/images/social-inbox.png) |
+
+### Ranking and persistence
+
+SQLite reserves at most three unseen profiles per eligible 210-minute round, including across simultaneous sessions. Shared interests determine the first order. In later rounds the student’s own survey priority comes first, followed by shared interests and positive meetup feedback. The account ID breaks ties. Either person’s explicit refusal excludes the pair. Likes and passes record decisions about that person. Mutual likes open messaging.
+
+```mermaid
+sequenceDiagram
+    participant Student
+    participant App as CampusBuddy
+    participant DB as Campus database
+    Student->>App: Sign in and complete profile
+    App->>DB: Save answers and claim introductions
+    DB-->>App: Up to three eligible photo cards
+    Student->>App: Like or pass
+    App->>DB: Record the decision and check for a mutual like
+    DB-->>App: Mutual likes open a conversation
+    Student->>App: Send a message
+    App->>DB: Append to the shared thread
+```
+
+Timetable import uses the existing Gemini configuration. The application sends the selected timetable after confirmation and saves only the free times the owner accepts. [Gemini document input](https://ai.google.dev/gemini-api/docs/document-processing)
+
+The demo uses three CC0 photographs. *Camera* is by Lav Varshney, *Chelsea* by Stefan van der Walt and *Coffee* by Rachel Michetti. [Image credits](https://scikit-image.org/docs/stable/api/skimage.data.html)

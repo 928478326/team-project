@@ -1,11 +1,13 @@
 package app;
 
+import data_access.social.SocialTransactions;
 import data_access.sqlite.Pbkdf2PasswordHasher;
 import data_access.sqlite.SqliteDatabase;
 import data_access.sqlite.SqliteEventDataAccess;
 import data_access.sqlite.SqliteRatingDataAccess;
 import data_access.sqlite.SqliteRecommendationDataAccess;
 import data_access.sqlite.SqliteScheduleDataAccess;
+import data_access.sqlite.SqliteSocialTables;
 import data_access.sqlite.SqliteUserDataAccess;
 import entity.PasswordHasher;
 import use_case.browse_events.BrowseEventsDataAccessInterface;
@@ -17,6 +19,7 @@ import use_case.login.LoginDataAccessInterface;
 import use_case.match_course_buddies.MatchCourseBuddiesDataAccessInterface;
 import use_case.rate_buddy.RateBuddyDataAccessInterface;
 import use_case.recommend_buddies.RecommendBuddiesDataAccessInterface;
+import use_case.recommend_events.RecommendEventsDataAccessInterface;
 import use_case.signup.SignupDataAccessInterface;
 import use_case.view_calendar.ViewCalendarDataAccessInterface;
 import use_case.view_rateable_buddies.ViewRateableBuddiesDataAccessInterface;
@@ -26,6 +29,7 @@ import use_case.view_rateable_buddies.ViewRateableBuddiesDataAccessInterface;
  */
 public final class SqliteDataAccessBundle extends AbstractGatewayBundle {
 
+    private final SocialTransactions social;
     private final PasswordHasher passwordHasher = new Pbkdf2PasswordHasher();
     private final SqliteUserDataAccess userDao;
     private final SqliteEventDataAccess eventDao;
@@ -36,12 +40,18 @@ public final class SqliteDataAccessBundle extends AbstractGatewayBundle {
     public SqliteDataAccessBundle(String dbFilePath) {
         final SqliteDatabase database = new SqliteDatabase(dbFilePath);
         database.initializeSchema();
+        social = new SqliteSocialTables(database);
 
         this.userDao = new SqliteUserDataAccess(database);
         this.eventDao = new SqliteEventDataAccess(database);
         this.scheduleDao = new SqliteScheduleDataAccess(database);
         this.ratingDao = new SqliteRatingDataAccess(database);
         this.recommendationDao = new SqliteRecommendationDataAccess(database);
+    }
+
+    @Override
+    public SocialTransactions socialTransactions() {
+        return social;
     }
 
     @Override
@@ -61,6 +71,11 @@ public final class SqliteDataAccessBundle extends AbstractGatewayBundle {
 
     @Override
     public BrowseEventsDataAccessInterface browseEventsDataAccess() {
+        return eventDao;
+    }
+
+    @Override
+    public RecommendEventsDataAccessInterface recommendEventsDataAccess() {
         return eventDao;
     }
 

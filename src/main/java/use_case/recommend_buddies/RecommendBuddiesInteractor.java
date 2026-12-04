@@ -43,17 +43,7 @@ public final class RecommendBuddiesInteractor implements RecommendBuddiesInputBo
 
     @Override
     public void execute(RecommendBuddiesInputData inputData) {
-        // TODO [Track D]:
-        // 1. Load currentUser, candidates, events, participations, and ratings from dataAccess.
-        // 2. Build BuddyRecommendationContext per candidate and call scoringStrategy.score(...).
-        // 3. Filter penalized candidates if inputData.isHideDoNotMeetAgain() is true;
-        //    sort by totalScore DESC, candidate.getUserId() ASC; take top maxResults.
-        // 4. Identify up to MAX_SUGGESTED_EVENTS open upcoming events (event.isOpenAt(clock.instant()))
-        //    matching currentUser.getInterestedCommunityIds() that currentUser has not joined.
-        // 5. Call primaryLlmGateway.generateExplanations(...); on any exception or missing entries,
-        //    degrade cleanly to fallbackGateway.generateExplanations(...) without failing the use case.
-        // 6. Present via outputBoundary.prepareSuccessView(...).
-        outputBoundary.prepareFailView(
-                "TODO [Track D]: Implement RecommendBuddiesInteractor.execute");
+        // Legacy callers must not bypass photo eligibility, consent or the rolling entry window.
+        outputBoundary.prepareFailView("Your introductions open when you sign in for an eligible visit.");
     }
 }

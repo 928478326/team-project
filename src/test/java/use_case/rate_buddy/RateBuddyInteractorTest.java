@@ -15,6 +15,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 
 import entity.BuddyRating;
+import entity.MeetupFeedback.MeetAgain;
 
 class RateBuddyInteractorTest implements RateBuddyOutputBoundary {
 
@@ -85,6 +86,36 @@ class RateBuddyInteractorTest implements RateBuddyOutputBoundary {
         interactor.execute(new RateBuddyInputData("alice", "bob", "study", 1, true, ""));
         assertNull(confirmation);
         assertEquals("Could not save your rating. Please try again.", error);
+    }
+
+    @Test
+    void unconfirmedAnswersDoNotBecomeRejections() {
+        final RateBuddyInputData.Answers answers = new RateBuddyInputData.Answers(true, 4, "", "INTERESTS", "", "");
+        assertRejectedBeforeSave(new RateBuddyInputData("alice", "bob", "study", answers),
+                "Choose whether you would meet again.");
+    }
+
+    @Test
+    void recordsMissedMeetupWithoutStaleAnswers() {
+        final List<BuddyRating> saved = new ArrayList<>();
+        final RateBuddyInputData.Answers answers = new RateBuddyInputData.Answers(false, 5, "NO", "OTHER", "x", "y");
+        new RateBuddyInteractor(saved::add, this, CLOCK).execute(new RateBuddyInputData("alice", "bob", "study",
+                answers));
+        assertEquals(0, saved.get(0).getScore());
+        assertEquals(MeetAgain.UNANSWERED, saved.get(0).getFeedback().getMeetAgain());
+        assertEquals("", saved.get(0).getComment());
+        assertEquals("Recorded that you did not meet.", confirmation.getMessage());
+    }
+
+    @Test
+    void confirmsUncertaintySeparatelyFromRefusal() {
+        final List<BuddyRating> saved = new ArrayList<>();
+        final RateBuddyInputData.Answers answers = new RateBuddyInputData.Answers(true, 5, "UNSURE",
+                "NO_PREFERENCE", "", "");
+        new RateBuddyInteractor(saved::add, this, CLOCK).execute(new RateBuddyInputData("alice", "bob", "study",
+                answers));
+        assertEquals("UNSURE", confirmation.getMeetAgain());
+        assertEquals("", saved.get(0).getFeedback().getOtherFocus());
     }
 
     @Override

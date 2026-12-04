@@ -1,0 +1,148 @@
+package app;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.io.IOException;
+import java.nio.file.Path;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneOffset;
+import java.util.ArrayList;
+import java.util.Base64;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Objects;
+import java.util.Set;
+import java.util.concurrent.Callable;
+import java.util.concurrent.Executors;
+
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+import data_access.social.CardStore;
+import data_access.social.DiscoveryStore;
+import data_access.social.MessageStore;
+import entity.CommonUserFactory;
+import use_case.direct_messages.MessageInteractor;
+import use_case.discover_people.DiscoveryInteractor;
+import use_case.social_profile.Availability;
+import use_case.social_profile.ProfileForm;
+import use_case.social_profile.ProfileInteractor;
+
+/** Runs the two-account discovery and inbox flow against a real, reopened SQLite file. */
+class SocialPersistenceTest {
+    private static final Instant NOW = Instant.parse("2026-11-30T15:00:00Z");
+    private static final Clock CLOCK = Clock.fixed(NOW, ZoneOffset.UTC);
+    private static final String OWNER = "reader";
+    private static final String PEER = "buddy";
+    private static final String INTEREST = "gaming";
+
+    @Test
+    void photosMatchesPreferencesAndMessagesSurviveRestart(@TempDir Path folder) throws IOException {
+        final String file = folder.resolve("campus.db").toString();
+        final var first = new SqliteDataAccessBundle(file);
+        final var profiles = new ProfileInteractor(new CardStore(first.socialTransactions()));
+        final var discovery = new DiscoveryStore(first.socialTransactions());
+        final var rounds = new DiscoveryInteractor(discovery, CLOCK);
+        final String photo = samplePhoto();
+        for (String id : List.of(OWNER, PEER, "nopicture", "hidden", "public")) {
+            first.signupDataAccess().saveUser(new CommonUserFactory().create(id, id, "demo hash"));
+            profiles.save(id, profiles.edit(id), form(ProfileForm.MATCH, List.of(photo)));
+        }
+        profiles.save("nopicture", profiles.edit("nopicture"), form(ProfileForm.MATCH, List.of()));
+        profiles.save("hidden", profiles.edit("hidden"), form(ProfileForm.PRIVATE, List.of(photo)));
+        profiles.save("public", profiles.edit("public"), form(ProfileForm.PUBLIC, List.of(photo)));
+        assertEquals(List.of(PEER), rounds.enter(OWNER));
+        verifyVisibility(profiles, photo);
+        final int before = discovery.eventScorer(OWNER).applyAsInt(INTEREST, NOW);
+        rounds.decide(OWNER, PEER, true);
+        assertEquals(before, discovery.eventScorer(OWNER).applyAsInt(INTEREST, NOW));
+        assertThrows(IllegalArgumentException.class, () -> rounds.decide(OWNER, PEER, false));
+
+        final var inbox = new MessageInteractor(new MessageStore(first.socialTransactions()), CLOCK);
+        assertTrue(inbox.inbox(OWNER).isEmpty());
+        assertThrows(IllegalArgumentException.class, () -> inbox.send(OWNER, PEER, "hello"));
+        assertEquals(List.of(OWNER), rounds.enter(PEER));
+        rounds.decide(PEER, OWNER, true);
+        inbox.send(OWNER, PEER, " Hello! ");
+        inbox.send(PEER, OWNER, "Meet at Robarts?");
+        verifyReopenedConversation(file, photo);
+    }
+
+    private static void verifyVisibility(ProfileInteractor profiles, String photo) {
+        assertEquals("About me", profiles.open(OWNER, "public").getBio());
+        assertEquals(PEER, profiles.introduction(OWNER, PEER).getId());
+        assertThrows(IllegalArgumentException.class, () -> profiles.introduction(OWNER, "public"));
+        assertThrows(IllegalArgumentException.class, () -> profiles.introduction(OWNER, "nopicture"));
+        assertThrows(IllegalArgumentException.class, () -> profiles.open(OWNER, "hidden"));
+        assertEquals(List.of(photo), profiles.open("hidden", "hidden").getPhotos());
+    }
+
+    private static void verifyReopenedConversation(String file, String photo) {
+        final var reopened = new SqliteDataAccessBundle(file);
+        final var newInbox = new MessageInteractor(new MessageStore(reopened.socialTransactions()), CLOCK);
+        assertEquals(List.of("You: Hello!", "buddy: Meet at Robarts?"), newInbox.thread(OWNER, PEER));
+        assertEquals(List.of("reader: Hello!", "You: Meet at Robarts?"), newInbox.thread(PEER, OWNER));
+        assertEquals(Set.of(PEER), newInbox.inbox(OWNER).keySet());
+        assertThrows(IllegalArgumentException.class, () -> newInbox.thread("hidden", PEER));
+        final var newProfiles = new ProfileInteractor(new CardStore(reopened.socialTransactions()));
+        assertEquals(List.of(photo), newProfiles.edit(PEER).getPhotos());
+        assertTrue(new DiscoveryInteractor(new DiscoveryStore(reopened.socialTransactions()), CLOCK).enter(OWNER)
+                .isEmpty());
+        newProfiles.save(PEER, newProfiles.edit(PEER), form(ProfileForm.PRIVATE, List.of(photo)));
+        assertThrows(IllegalArgumentException.class, () -> newInbox.send(OWNER, PEER, "later"));
+    }
+
+    @Test
+    void twoInstancesCanOnlyClaimOneBatchAndCutoffIsInclusive(@TempDir Path folder) throws Exception {
+        final String file = folder.resolve("campus.db").toString();
+        final var first = new SqliteDataAccessBundle(file);
+        final var profiles = new ProfileInteractor(new CardStore(first.socialTransactions()));
+        for (String id : List.of(OWNER, "alpha", "bravo", "charlie", "delta", "echo")) {
+            first.signupDataAccess().saveUser(new CommonUserFactory().create(id, id, "demo hash"));
+            profiles.save(id, profiles.edit(id), form(ProfileForm.MATCH, List.of(samplePhoto())));
+        }
+        final var second = new SqliteDataAccessBundle(file);
+        final var store = new DiscoveryStore(first.socialTransactions());
+        final var other = new DiscoveryStore(second.socialTransactions());
+        final var pool = Executors.newFixedThreadPool(2);
+        final List<String> seen = new ArrayList<>();
+        try {
+            final List<Callable<List<String>>> calls = List.of(() -> new DiscoveryInteractor(store, CLOCK).enter(OWNER),
+                    () -> new DiscoveryInteractor(other, CLOCK).enter(OWNER));
+            for (var task : pool.invokeAll(calls)) {
+                seen.addAll(task.get());
+            }
+        }
+        finally {
+            pool.shutdownNow();
+        }
+        assertEquals(3, new HashSet<>(seen).size());
+        assertEquals(3, seen.size());
+        final String peer = seen.get(0);
+        final int prior = store.eventScorer(OWNER).applyAsInt(INTEREST, NOW);
+        new DiscoveryInteractor(store, CLOCK).decide(OWNER, peer, false);
+        assertEquals(prior, store.eventScorer(OWNER).applyAsInt(INTEREST, NOW));
+        final Instant boundary = NOW.plus(DiscoveryInteractor.INTERVAL);
+        assertTrue(new DiscoveryInteractor(store, Clock.fixed(boundary.minusMillis(1), ZoneOffset.UTC))
+                .enter(OWNER).isEmpty());
+        final List<String> next = new DiscoveryInteractor(other, Clock.fixed(boundary, ZoneOffset.UTC)).enter(OWNER);
+        assertEquals(2, next.size());
+        assertFalse(next.stream().anyMatch(seen::contains));
+        assertThrows(IllegalArgumentException.class, () -> store.choose(OWNER, seen.get(1), true, boundary));
+    }
+
+    private static ProfileForm form(String visibility, List<String> photos) {
+        return new ProfileForm(Set.of("Study together"), Set.of(INTEREST), Set.of("Small group"), visibility,
+                "About me", photos, new Availability("MON 09:00-12:00", "St. George"));
+    }
+
+    private static String samplePhoto() throws IOException {
+        try (var stream = SocialPersistenceTest.class.getResourceAsStream("/demo-profiles/coffee.jpg")) {
+            return Base64.getEncoder().encodeToString(Objects.requireNonNull(stream).readAllBytes());
+        }
+    }
+}

@@ -4,14 +4,12 @@ import java.time.Clock;
 import java.time.ZoneId;
 
 import interface_adapter.SessionViewModel;
-import interface_adapter.community.BrowseEventsController;
-import interface_adapter.community.BrowseEventsPresenter;
 import interface_adapter.community.CommunityEventsViewModel;
 import interface_adapter.community.CreateEventController;
 import interface_adapter.community.CreateEventPresenter;
 import interface_adapter.community.JoinEventController;
 import interface_adapter.community.JoinEventPresenter;
-import use_case.browse_events.BrowseEventsInteractor;
+import interface_adapter.social.SocialController;
 import use_case.create_event.CreateEventInteractor;
 import use_case.join_event.JoinEventInteractor;
 import view.CommunityEventsView;
@@ -32,11 +30,12 @@ final class CommunityFeature {
                 communityEventsView::refreshData);
     }
 
+    void enablePublicCards(SocialController social) {
+        communityEventsView.enablePublicCards(social);
+    }
+
     void wire(DataAccessBundle dataAccessBundle, Clock clock, ZoneId zoneId) {
-        final var browsePresenter = new BrowseEventsPresenter(communityEventsViewModel, zoneId);
-        final var browseInteractor = new BrowseEventsInteractor(
-                dataAccessBundle.browseEventsDataAccess(), browsePresenter, clock);
-        communityEventsView.setBrowseEventsController(new BrowseEventsController(browseInteractor));
+        ActivityFeedFeature.install(communityEventsView, communityEventsViewModel, dataAccessBundle, clock, zoneId);
         final var createPresenter = new CreateEventPresenter(communityEventsViewModel);
         final var createInteractor = new CreateEventInteractor(
                 dataAccessBundle.createEventDataAccess(), createPresenter, clock, zoneId);

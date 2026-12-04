@@ -1,5 +1,6 @@
 package app;
 
+import data_access.in_memory.DemoDiscoveryProfiles;
 import data_access.in_memory.InMemoryCampusBuddyStore;
 import data_access.in_memory.InMemoryEventDataAccess;
 import data_access.in_memory.InMemoryRatingDataAccess;
@@ -7,6 +8,9 @@ import data_access.in_memory.InMemoryRecommendationDataAccess;
 import data_access.in_memory.InMemoryScheduleDataAccess;
 import data_access.in_memory.InMemoryUserDataAccess;
 import data_access.in_memory.Sha256PasswordHasher;
+import data_access.social.CardStore;
+import data_access.social.MemorySocialTables;
+import data_access.social.SocialTransactions;
 import entity.PasswordHasher;
 import use_case.browse_events.BrowseEventsDataAccessInterface;
 import use_case.create_event.CreateEventDataAccessInterface;
@@ -17,6 +21,7 @@ import use_case.login.LoginDataAccessInterface;
 import use_case.match_course_buddies.MatchCourseBuddiesDataAccessInterface;
 import use_case.rate_buddy.RateBuddyDataAccessInterface;
 import use_case.recommend_buddies.RecommendBuddiesDataAccessInterface;
+import use_case.recommend_events.RecommendEventsDataAccessInterface;
 import use_case.signup.SignupDataAccessInterface;
 import use_case.view_calendar.ViewCalendarDataAccessInterface;
 import use_case.view_rateable_buddies.ViewRateableBuddiesDataAccessInterface;
@@ -27,6 +32,7 @@ import use_case.view_rateable_buddies.ViewRateableBuddiesDataAccessInterface;
  */
 public final class InMemoryDataAccessBundle extends AbstractGatewayBundle {
 
+    private final SocialTransactions social;
     private final PasswordHasher passwordHasher = new Sha256PasswordHasher();
     private final InMemoryCampusBuddyStore store;
     private final InMemoryUserDataAccess userDao;
@@ -37,11 +43,18 @@ public final class InMemoryDataAccessBundle extends AbstractGatewayBundle {
 
     public InMemoryDataAccessBundle() {
         this.store = InMemoryCampusBuddyStore.createSeeded(passwordHasher);
+        social = new MemorySocialTables(store);
+        DemoDiscoveryProfiles.seed(new CardStore(social), store.usersById());
         this.userDao = new InMemoryUserDataAccess(store);
         this.eventDao = new InMemoryEventDataAccess(store);
         this.scheduleDao = new InMemoryScheduleDataAccess(store);
         this.ratingDao = new InMemoryRatingDataAccess(store);
         this.recommendationDao = new InMemoryRecommendationDataAccess(store);
+    }
+
+    @Override
+    public SocialTransactions socialTransactions() {
+        return social;
     }
 
     @Override
@@ -61,6 +74,11 @@ public final class InMemoryDataAccessBundle extends AbstractGatewayBundle {
 
     @Override
     public BrowseEventsDataAccessInterface browseEventsDataAccess() {
+        return eventDao;
+    }
+
+    @Override
+    public RecommendEventsDataAccessInterface recommendEventsDataAccess() {
         return eventDao;
     }
 

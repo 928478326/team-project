@@ -79,6 +79,16 @@ class MatchCourseBuddiesInteractorTest {
     }
 
     @Test
+    void courseMatchesRespectBothStudentsDiscoveryConsent() {
+        final var gated = new MatchCourseBuddiesInteractor(new InMemoryScheduleDataAccess(store),
+                new DefaultCourseMatchStrategy(), presenter, id -> "u-henry".equals(id));
+        gated.execute(new MatchCourseBuddiesInputData("u-henry", "ALL"));
+        assertTrue(presenter.output.getMatches().isEmpty());
+        gated.execute(new MatchCourseBuddiesInputData("u-gracie", "ALL"));
+        assertTrue(presenter.output.getInfoMessage().contains("Enable matching"));
+    }
+
+    @Test
     void testAllMatches() {
         interactor.execute(new MatchCourseBuddiesInputData(
                 "u-henry", "ALL"));

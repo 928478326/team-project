@@ -62,15 +62,16 @@ public final class SqliteRecommendationDataAccess
 
     @Override
     public List<BuddyRating> findAllRatings() {
-        final String query = "SELECT rater_id, ratee_id, event_id, score, would_meet_again, comment, rated_at_ms "
-                + "FROM buddy_ratings ORDER BY rated_at_ms, rater_id, ratee_id, event_id";
+        final String query = "SELECT r.rater_id, r.ratee_id, r.event_id, r.rated_at_ms, "
+                + SqliteRatingDataAccess.ANSWER_COLUMNS + " FROM buddy_ratings r WHERE r.has_met = 1 "
+                + "ORDER BY r.rated_at_ms, r.rater_id, r.ratee_id, r.event_id";
         try (Connection connection = database.openConnection(); Statement sql = connection.createStatement();
                 ResultSet rows = sql.executeQuery(query)) {
             final List<BuddyRating> ratings = new ArrayList<>();
             while (rows.next()) {
                 ratings.add(new BuddyRating(rows.getString("rater_id"), rows.getString("ratee_id"),
-                        rows.getString("event_id"), rows.getInt("score"), rows.getBoolean("would_meet_again"),
-                        rows.getString("comment"), Instant.ofEpochMilli(rows.getLong("rated_at_ms"))));
+                        rows.getString("event_id"), SqliteRatingDataAccess.readFeedback(rows),
+                        Instant.ofEpochMilli(rows.getLong("rated_at_ms"))));
             }
             return ratings;
         }

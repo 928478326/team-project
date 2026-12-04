@@ -7,6 +7,7 @@ import java.util.Objects;
 
 import entity.BuddyRating;
 import entity.Event;
+import entity.MeetupFeedback;
 import entity.Participation;
 import entity.User;
 import use_case.rate_buddy.RateBuddyDataAccessInterface;
@@ -60,16 +61,12 @@ public final class InMemoryRatingDataAccess
     }
 
     private RateableBuddyItem toItem(Event event, User buddy, BuddyRating prior) {
-        int score = 0;
-        String comment = "";
-        boolean wouldMeetAgain = false;
+        MeetupFeedback feedback = null;
         if (prior != null) {
-            score = prior.getScore();
-            comment = prior.getComment();
-            wouldMeetAgain = prior.isWouldMeetAgain();
+            feedback = prior.getFeedback();
         }
         return new RateableBuddyItem(
                 new SharedMeetup(event.getEventId(), event.getTitle(), event.getStartsAt()),
-                buddy.getUserId(), buddy.getDisplayName(), prior != null, score, wouldMeetAgain, comment);
+                buddy.getUserId(), buddy.getDisplayName(), feedback);
     }
 }
