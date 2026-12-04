@@ -1,12 +1,18 @@
 package use_case.edit_event;
 
+import java.time.Instant;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 
 import entity.Event;
 
 /**
  * Narrow Data Access Interface for editing an event (ISP).
+ *
+ * <p>Implementations (both SQLite and InMemory) MUST make {@link #updateAtomically(Event, Instant)}
+ * one atomic step, like joining (LSP). Otherwise a student could join after the capacity check and
+ * the event would end up with more participants than its new capacity.
  */
 public interface EditEventDataAccessInterface {
 
@@ -19,25 +25,57 @@ public interface EditEventDataAccessInterface {
     Optional<Event> findEventById(String eventId);
 
     /**
-     * Counts the students who joined an event.
+     * Saves an edit in one atomic step.
      *
-     * @param eventId target event ID
-     * @return number of participants
+     * <p>Inside that step the stored event with {@code edited}'s ID is read again. A missing event
+     * gives {@code EVENT_NOT_FOUND}, a cancelled one gives {@code CANCELLED} and one that has started
+     * at {@code now} gives {@code ALREADY_STARTED}. If {@code edited}'s capacity is lower than the
+     * number of students who joined at that moment, the result is {@code BELOW_JOINED}. Otherwise the
+     * stored details are replaced and the result is {@code UPDATED} with everyone who had joined.
+     * Every result carries the participant count at that moment.
+     *
+     * @param edited edited event with the same ID, community and organizer
+     * @param now current instant from the injected clock
+     * @return the outcome, the participant count and, for {@code UPDATED}, the participant IDs
      */
-    int countParticipants(String eventId);
+    EditAttemptResult updateAtomically(Event edited, Instant now);
 
     /**
-     * Lists the students who joined an event.
-     *
-     * @param eventId target event ID
-     * @return IDs of the students who joined
+     * Enumerates all outcomes of {@link #updateAtomically(Event, Instant)}.
      */
-    List<String> findParticipantIds(String eventId);
+    enum Outcome {
+        UPDATED,
+        BELOW_JOINED,
+        CANCELLED,
+        ALREADY_STARTED,
+        EVENT_NOT_FOUND
+    }
 
     /**
-     * Replaces the stored details of an existing event with {@code event}'s details.
-     *
-     * @param event edited event with the same ID
+     * Immutable result returned by {@link #updateAtomically(Event, Instant)}.
      */
-    void updateEvent(Event event);
+    final class EditAttemptResult {
+
+        private final Outcome outcome;
+        private final int joinedCount;
+        private final List<String> participantIds;
+
+        public EditAttemptResult(Outcome outcome, int joinedCount, List<String> participantIds) {
+            this.outcome = Objects.requireNonNull(outcome, "outcome must not be null");
+            this.joinedCount = joinedCount;
+            this.participantIds = List.copyOf(participantIds);
+        }
+
+        public Outcome getOutcome() {
+            return outcome;
+        }
+
+        public int getJoinedCount() {
+            return joinedCount;
+        }
+
+        public List<String> getParticipantIds() {
+            return participantIds;
+        }
+    }
 }

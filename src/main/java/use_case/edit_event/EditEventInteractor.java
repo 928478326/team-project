@@ -13,6 +13,8 @@ import java.util.Optional;
 import java.util.stream.Collectors;
 
 import entity.Event;
+import use_case.edit_event.EditEventDataAccessInterface.EditAttemptResult;
+import use_case.edit_event.EditEventDataAccessInterface.Outcome;
 
 /**
  * Interactor implementing the Edit Event use case.
@@ -21,6 +23,11 @@ import entity.Event;
  * starts. The fields follow the same rules as publishing, the capacity cannot drop below the number
  * of students who already joined, and participants are told about the change. Saving the same
  * details again changes nothing and sends no notice.
+ *
+ * <p>The form fields are checked here. The capacity against the current participants, and whether
+ * the event is still open, are checked by the atomic storage step
+ * ({@link EditEventDataAccessInterface#updateAtomically}) in the same operation that saves the edit,
+ * so a student who joins at the same moment cannot push the event over its new capacity.
  *
  * <p><b>Owner: James (events and communities)</b>
  */
@@ -37,6 +44,9 @@ public final class EditEventInteractor implements EditEventInputBoundary {
             DateTimeFormatter.ofPattern("uuuu-MM-dd HH:mm").withResolverStyle(ResolverStyle.STRICT);
 
     private static final String NOT_FOUND = "This event no longer exists.";
+    private static final String CANCELLED = "A cancelled event cannot be edited.";
+    private static final String ALREADY_STARTED =
+            "This event has already started, so it can no longer be edited.";
 
     private final EditEventDataAccessInterface dataAccess;
     private final EditEventOutputBoundary outputBoundary;
@@ -88,36 +98,33 @@ public final class EditEventInteractor implements EditEventInputBoundary {
     }
 
     /**
-     * Checks who is asking, whether the event can still change, and then the form fields.
+     * Checks who is asking, whether the event as read can still change, and then the form fields.
      *
      * @param event event to edit
      * @param inputData edited form fields
      * @return user-facing problem, or an empty string when the edit is allowed
      */
     private String check(Event event, EditEventInputData inputData) {
-        final String problem;
+        String problem = "";
         if (!event.isOrganizer(inputData.getUserId())) {
             problem = "Only the organizer can edit this event.";
         }
-        else if (event.isCancelled()) {
-            problem = "A cancelled event cannot be edited.";
+        if (problem.isEmpty()) {
+            problem = problemFor(stateOf(event, clock.instant()), 0);
         }
-        else if (event.hasStartedAt(clock.instant())) {
-            problem = "This event has already started, so it can no longer be edited.";
-        }
-        else {
-            problem = validateFields(event, inputData);
+        if (problem.isEmpty()) {
+            problem = validateFields(inputData);
         }
         return problem;
     }
 
-    private String validateFields(Event event, EditEventInputData inputData) {
+    private String validateFields(EditEventInputData inputData) {
         String error = "";
         if (inputData.getTitle().isBlank()) {
             error = "Enter an event title.";
         }
         if (error.isEmpty()) {
-            error = validateCapacity(event, inputData.getCapacityText());
+            error = validateCapacity(inputData.getCapacityText());
         }
         if (error.isEmpty()) {
             error = validateStartTime(inputData.getStartsAtLocalText());
@@ -125,21 +132,21 @@ public final class EditEventInteractor implements EditEventInputBoundary {
         return error;
     }
 
-    private String validateCapacity(Event event, String capacityText) {
-        final Optional<Integer> capacity = parseCapacity(capacityText);
+    /**
+     * Checks the capacity against the {@link Event} limits. Whether it still fits everyone who
+     * joined is checked when the edit is saved.
+     *
+     * @param capacityText raw capacity text
+     * @return user-facing problem, or an empty string when the capacity is in range
+     */
+    private static String validateCapacity(String capacityText) {
         final String error;
-        if (capacity.isEmpty()) {
+        if (parseCapacity(capacityText).isEmpty()) {
             error = "Capacity must be a whole number from " + Event.MIN_CAPACITY
                     + " to " + Event.MAX_CAPACITY + ".";
         }
         else {
-            final int joined = dataAccess.countParticipants(event.getEventId());
-            if (capacity.get() < joined) {
-                error = "Capacity cannot be lower than the " + joined + " student(s) who already joined.";
-            }
-            else {
-                error = "";
-            }
+            error = "";
         }
         return error;
     }
@@ -173,25 +180,91 @@ public final class EditEventInteractor implements EditEventInputBoundary {
             outputBoundary.prepareSuccessView(outputFor(edited, 0, "Nothing changed."));
         }
         else {
-            final List<String> participants = dataAccess.findParticipantIds(event.getEventId()).stream()
-                    .filter(id -> !event.isOrganizer(id))
-                    .collect(Collectors.toList());
-            dataAccess.updateEvent(edited);
-            notifyParticipants(edited, participants);
-            outputBoundary.prepareSuccessView(outputFor(edited, participants.size(),
-                    "Saved changes to " + edited.getTitle() + "." + noticeSummary(participants.size())));
+            final EditAttemptResult result = dataAccess.updateAtomically(edited, clock.instant());
+            final String problem = problemFor(result.getOutcome(), result.getJoinedCount());
+            if (problem.isEmpty()) {
+                final List<String> participants = result.getParticipantIds().stream()
+                        .filter(id -> !edited.isOrganizer(id))
+                        .collect(Collectors.toList());
+                announce(edited, participants);
+            }
+            else {
+                outputBoundary.prepareFailView(problem);
+            }
         }
     }
 
-    private void notifyParticipants(Event edited, List<String> participants) {
+    private void announce(Event edited, List<String> participants) {
+        final boolean delivered = notifyParticipants(edited, participants);
+        int notifiedCount = 0;
+        if (delivered) {
+            notifiedCount = participants.size();
+        }
+        outputBoundary.prepareSuccessView(outputFor(edited, notifiedCount,
+                "Saved changes to " + edited.getTitle() + "."
+                        + noticeSummary(participants.size(), delivered)));
+    }
+
+    /**
+     * Sends the change notice.
+     *
+     * @param edited the saved event
+     * @param participants students to tell, without the organizer
+     * @return false only when there was someone to tell and the notice could not be sent
+     */
+    private boolean notifyParticipants(Event edited, List<String> participants) {
+        boolean delivered = true;
         if (!participants.isEmpty()) {
             try {
                 notifier.eventUpdated(edited, participants);
             }
             catch (IllegalStateException ex) {
-                // The changes are already saved, so a missed notice must not report the edit as failed.
+                // The changes are already saved, so a missed notice is reported but does not undo them.
+                delivered = false;
             }
         }
+        return delivered;
+    }
+
+    /**
+     * Gives the outcome that saving would have now, judged from the event as read.
+     *
+     * @param event event as read
+     * @param now current instant
+     * @return {@code UPDATED} when editing looks allowed, otherwise the reason it is not
+     */
+    private static Outcome stateOf(Event event, Instant now) {
+        final Outcome state;
+        if (event.isCancelled()) {
+            state = Outcome.CANCELLED;
+        }
+        else if (event.hasStartedAt(now)) {
+            state = Outcome.ALREADY_STARTED;
+        }
+        else {
+            state = Outcome.UPDATED;
+        }
+        return state;
+    }
+
+    private static String problemFor(Outcome outcome, int joinedCount) {
+        final String problem;
+        if (outcome == Outcome.CANCELLED) {
+            problem = CANCELLED;
+        }
+        else if (outcome == Outcome.ALREADY_STARTED) {
+            problem = ALREADY_STARTED;
+        }
+        else if (outcome == Outcome.BELOW_JOINED) {
+            problem = "Capacity cannot be lower than the " + joinedCount + " student(s) who already joined.";
+        }
+        else if (outcome == Outcome.EVENT_NOT_FOUND) {
+            problem = NOT_FOUND;
+        }
+        else {
+            problem = "";
+        }
+        return problem;
     }
 
     private static EditEventOutputData outputFor(Event edited, int notifiedCount, String message) {
@@ -206,13 +279,17 @@ public final class EditEventInteractor implements EditEventInputBoundary {
                 && before.getStartsAt().equals(after.getStartsAt());
     }
 
-    private static String noticeSummary(int participantCount) {
+    private static String noticeSummary(int participantCount, boolean delivered) {
         final String summary;
         if (participantCount == 0) {
             summary = "";
         }
-        else {
+        else if (delivered) {
             summary = " " + participantCount + " participant(s) will be notified.";
+        }
+        else {
+            summary = " Could not notify the " + participantCount
+                    + " participant(s), so please let them know directly.";
         }
         return summary;
     }

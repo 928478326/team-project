@@ -21,6 +21,8 @@ import org.junit.jupiter.params.provider.CsvSource;
 
 import entity.Community;
 import entity.Event;
+import use_case.edit_event.EditEventDataAccessInterface.EditAttemptResult;
+import use_case.edit_event.EditEventDataAccessInterface.Outcome;
 
 class EditEventInteractorTest {
 
@@ -32,7 +34,10 @@ class EditEventInteractorTest {
     private static final String TITLE = "CSC207 Review";
     private static final String NOTES = "Bring notes";
     private static final String START_TEXT = "2026-12-03 14:00";
+    private static final String NEW_TITLE = "Final review";
     private static final String NEW_START_TEXT = "2026-12-04 15:00";
+    private static final String GRACIE = "u-gracie";
+    private static final String HENRY = "u-henry";
 
     private final FakeEvents events = new FakeEvents();
     private final RecordingPresenter presenter = new RecordingPresenter();
@@ -40,7 +45,7 @@ class EditEventInteractorTest {
 
     EditEventInteractorTest() {
         events.put(new Event(EVENT_ID, Community.STUDY_ID, ORGANIZER, TITLE, NOTES, 4, STARTS_AT));
-        events.participants.addAll(List.of("u-gracie", "u-henry"));
+        events.participants.addAll(List.of(GRACIE, HENRY));
     }
 
     private EditEventInteractor interactorAt(Instant now) {
@@ -53,22 +58,22 @@ class EditEventInteractorTest {
 
     @Test
     void theOrganizerSavesNewDetailsAndParticipantsAreNotified() {
-        edit(NOW, ORGANIZER, "Final review", "6", NEW_START_TEXT);
+        edit(NOW, ORGANIZER, NEW_TITLE, "6", NEW_START_TEXT);
 
         assertNull(presenter.error);
         final Event saved = events.updated;
-        assertEquals("Final review", saved.getTitle());
+        assertEquals(NEW_TITLE, saved.getTitle());
         assertEquals("Room 2", saved.getDescription());
         assertEquals(6, saved.getCapacity());
         assertEquals(ZonedDateTime.of(2026, 12, 4, 15, 0, 0, 0, TORONTO).toInstant(), saved.getStartsAt());
         assertEquals(EVENT_ID, presenter.success.getEventId());
-        assertEquals("Final review", presenter.success.getTitle());
+        assertEquals(NEW_TITLE, presenter.success.getTitle());
         assertEquals(6, presenter.success.getCapacity());
         assertEquals(saved.getStartsAt(), presenter.success.getStartsAt());
         assertEquals(2, presenter.success.getNotifiedCount());
         assertEquals("Saved changes to Final review. 2 participant(s) will be notified.",
                 presenter.success.getMessage());
-        assertEquals(List.of("u-gracie", "u-henry"), notifier.recipients);
+        assertEquals(List.of(GRACIE, HENRY), notifier.recipients);
     }
 
     @Test
@@ -99,7 +104,7 @@ class EditEventInteractorTest {
         events.participants.clear();
         events.participants.add(ORGANIZER);
 
-        edit(NOW, ORGANIZER, "Final review", "6", NEW_START_TEXT);
+        edit(NOW, ORGANIZER, NEW_TITLE, "6", NEW_START_TEXT);
 
         assertEquals("Saved changes to Final review.", presenter.success.getMessage());
         assertEquals(0, presenter.success.getNotifiedCount());
@@ -108,8 +113,54 @@ class EditEventInteractorTest {
     }
 
     @Test
+    void aStudentWhoJoinsBeforeTheSaveStillCountsAgainstTheNewCapacity() {
+        events.participants.remove(HENRY);
+        events.beforeUpdate = () -> events.participants.add(HENRY);
+
+        edit(NOW, ORGANIZER, NEW_TITLE, "1", NEW_START_TEXT);
+
+        assertNull(presenter.success);
+        assertEquals("Capacity cannot be lower than the 2 student(s) who already joined.", presenter.error);
+        assertNull(events.updated);
+        assertTrue(notifier.recipients.isEmpty());
+    }
+
+    @Test
+    void aStudentWhoJoinsBeforeTheSaveIsAlsoNotified() {
+        events.beforeUpdate = () -> events.participants.add("u-alex");
+
+        edit(NOW, ORGANIZER, NEW_TITLE, "6", NEW_START_TEXT);
+
+        assertEquals(3, presenter.success.getNotifiedCount());
+        assertEquals(List.of(GRACIE, HENRY, "u-alex"), notifier.recipients);
+    }
+
+    @Test
+    void anEventThatChangesBeforeTheSaveKeepsItsDetails() {
+        final Event original = events.byId.get(EVENT_ID);
+        events.beforeUpdate = () -> events.put(original.cancel());
+        edit(NOW, ORGANIZER, NEW_TITLE, "6", NEW_START_TEXT);
+        assertEquals("A cancelled event cannot be edited.", presenter.error);
+
+        events.put(original);
+        events.beforeUpdate = () -> {
+            events.put(new Event(EVENT_ID, Community.STUDY_ID, ORGANIZER, TITLE, NOTES, 4, NOW.minusSeconds(60)));
+        };
+        edit(NOW, ORGANIZER, NEW_TITLE, "6", NEW_START_TEXT);
+        assertTrue(presenter.error.contains("already started"));
+
+        events.put(original);
+        events.beforeUpdate = () -> events.byId.remove(EVENT_ID);
+        edit(NOW, ORGANIZER, NEW_TITLE, "6", NEW_START_TEXT);
+        assertEquals("This event no longer exists.", presenter.error);
+
+        assertNull(events.updated);
+        assertTrue(notifier.recipients.isEmpty());
+    }
+
+    @Test
     void onlyTheOrganizerCanEdit() {
-        edit(NOW, "u-gracie", "Final review", "6", NEW_START_TEXT);
+        edit(NOW, GRACIE, NEW_TITLE, "6", NEW_START_TEXT);
 
         assertEquals("Only the organizer can edit this event.", presenter.error);
         assertNull(events.updated);
@@ -119,14 +170,14 @@ class EditEventInteractorTest {
     void aCancelledEventCannotBeEdited() {
         events.put(events.byId.get(EVENT_ID).cancel());
 
-        edit(NOW, ORGANIZER, "Final review", "6", NEW_START_TEXT);
+        edit(NOW, ORGANIZER, NEW_TITLE, "6", NEW_START_TEXT);
 
         assertEquals("A cancelled event cannot be edited.", presenter.error);
     }
 
     @Test
     void editingClosesWhenTheEventStarts() {
-        edit(STARTS_AT, ORGANIZER, "Final review", "6", NEW_START_TEXT);
+        edit(STARTS_AT, ORGANIZER, NEW_TITLE, "6", NEW_START_TEXT);
 
         assertTrue(presenter.error.contains("already started"));
         assertNull(events.updated);
@@ -172,27 +223,35 @@ class EditEventInteractorTest {
     void aStorageFailureIsReportedToTheOrganizer() {
         events.failing = true;
 
-        edit(NOW, ORGANIZER, "Final review", "6", NEW_START_TEXT);
+        edit(NOW, ORGANIZER, NEW_TITLE, "6", NEW_START_TEXT);
 
         assertNull(presenter.success);
         assertEquals("Could not save your changes. Please try again.", presenter.error);
     }
 
     @Test
-    void aFailedNoticeStillReportsTheEdit() {
+    void aFailedNoticeKeepsTheEditAndSaysNobodyWasNotified() {
         notifier.failing = true;
 
-        edit(NOW, ORGANIZER, "Final review", "6", NEW_START_TEXT);
+        edit(NOW, ORGANIZER, NEW_TITLE, "6", NEW_START_TEXT);
 
         assertNull(presenter.error);
-        assertEquals(2, presenter.success.getNotifiedCount());
+        assertEquals(0, presenter.success.getNotifiedCount());
+        assertEquals("Saved changes to Final review. Could not notify the 2 participant(s), "
+                + "so please let them know directly.", presenter.success.getMessage());
         assertNotNull(events.updated);
     }
 
-    /** In-memory events and participants for this use case only. */
+    /**
+     * In-memory events and participants for this use case only.
+     *
+     * <p>{@code beforeUpdate} runs inside the atomic step before anything is checked, so a test can
+     * let another request act between this request's read and its write.
+     */
     private static final class FakeEvents implements EditEventDataAccessInterface {
         private final Map<String, Event> byId = new HashMap<>();
         private final List<String> participants = new ArrayList<>();
+        private Runnable beforeUpdate = () -> { };
         private Event updated;
         private boolean failing;
 
@@ -209,19 +268,32 @@ class EditEventInteractorTest {
         }
 
         @Override
-        public int countParticipants(String eventId) {
-            return participants.size();
-        }
-
-        @Override
-        public List<String> findParticipantIds(String eventId) {
-            return List.copyOf(participants);
-        }
-
-        @Override
-        public void updateEvent(Event event) {
-            updated = event;
-            byId.put(event.getEventId(), event);
+        public EditAttemptResult updateAtomically(Event edited, Instant now) {
+            final Runnable interleaved = beforeUpdate;
+            beforeUpdate = () -> { };
+            interleaved.run();
+            final Event stored = byId.get(edited.getEventId());
+            final Outcome outcome;
+            List<String> joined = List.of();
+            if (stored == null) {
+                outcome = Outcome.EVENT_NOT_FOUND;
+            }
+            else if (stored.isCancelled()) {
+                outcome = Outcome.CANCELLED;
+            }
+            else if (stored.hasStartedAt(now)) {
+                outcome = Outcome.ALREADY_STARTED;
+            }
+            else if (edited.getCapacity() < participants.size()) {
+                outcome = Outcome.BELOW_JOINED;
+            }
+            else {
+                updated = edited;
+                put(edited);
+                joined = List.copyOf(participants);
+                outcome = Outcome.UPDATED;
+            }
+            return new EditAttemptResult(outcome, participants.size(), joined);
         }
     }
 
