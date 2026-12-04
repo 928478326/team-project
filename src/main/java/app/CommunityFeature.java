@@ -20,14 +20,17 @@ final class CommunityFeature {
     private final CommunityEventsViewModel communityEventsViewModel;
     private final CommunityEventsView communityEventsView;
 
+    private final CommunityDirectoryFeature directory;
+
     CommunityFeature(MainShellView mainShellView, SessionViewModel sessionViewModel) {
         communityEventsViewModel = new CommunityEventsViewModel();
         communityEventsView = new CommunityEventsView(communityEventsViewModel, sessionViewModel);
+        directory = new CommunityDirectoryFeature(communityEventsView, sessionViewModel);
         mainShellView.addFeatureTab(
                 communityEventsView.getViewName(),
                 "Community",
-                communityEventsView,
-                communityEventsView::refreshData);
+                directory.panel(),
+                directory::refresh);
     }
 
     void enablePublicCards(SocialController social) {
@@ -44,5 +47,6 @@ final class CommunityFeature {
         final var joinInteractor = new JoinEventInteractor(
                 dataAccessBundle.joinEventDataAccess(), joinPresenter, clock);
         communityEventsView.setJoinEventController(new JoinEventController(joinInteractor));
+        directory.wire(dataAccessBundle, clock);
     }
 }
