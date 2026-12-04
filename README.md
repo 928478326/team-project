@@ -63,14 +63,25 @@ The first introduction deck ranks students by shared interests. After you save a
 
 For example, a student who likes gaming sees another gamer first. After choosing **Overlapping free time**, a new buddy who is free at the same time can appear ahead of a gamer whose schedule does not overlap.
 
-For a quick walkthrough, run `app.Main --dev-user=gracie` and open **Ratings**. The in-memory demo includes the Post-Midterm Hotpot Hangout.
+For a quick walkthrough, run `app.Main --dev-user=gracie`. Close the introductions popup or finish its cards, open **Ratings**, and select Alex or Henry at **Post-Midterm Hotpot Hangout**.
 
-To demonstrate saving across launches, use a demo database in a separate working directory:
+To demonstrate persistence with a fresh SQLite database, start in the project root with Java 11, Maven and the `sqlite3` command available. Run these commands in one shell and keep it open for the walkthrough.
 
-1. Launch `app.Main --sqlite` there, register the demo accounts `gracie` and `henry` with passwords of your choice, and complete their matching profiles.
-2. From that directory, load the [prepared meetup](demo/rating-meetup.sql) with `sqlite3 data/campusbuddy.db < /path/to/team-project/demo/rating-meetup.sql`. This adds one shared study meetup for those accounts.
-3. Log in as Gracie, open **Ratings**, select Henry at **Robarts study meetup**. Click **Finish meetup**, answer the three questions, and select **Save feedback**.
-4. Restart with `--sqlite` from the same directory and log back in as Gracie. The saved values return. Log in as Henry to see his own **Finish meetup** action for Gracie.
+```sh
+project_dir="$PWD"
+demo_dir="$(mktemp -d)"
+cd "$demo_dir"
+run_demo() {
+    mvn -f "$project_dir/pom.xml" compile org.codehaus.mojo:exec-maven-plugin:3.5.0:java \
+        -Dexec.mainClass=app.Main -Dexec.args=--sqlite
+}
+run_demo
+```
+
+1. Register `gracie`, complete the matching profile, and log out. Register `henry`, complete the matching profile, then close the app.
+2. Load the shared Robarts study meetup by running `sqlite3 data/campusbuddy.db < "$project_dir/demo/rating-meetup.sql"`.
+3. Run `run_demo` again. Log in as `gracie`, open **Ratings**, and select `henry` at **Robarts study meetup**. Click **Finish meetup**, answer the three questions, select **Save feedback**, and close the app.
+4. Run `run_demo` once more. Log in as `gracie` and select the same row in **Ratings** to see or edit the saved answers. Log out and sign in as `henry` to see his own **Finish meetup** action for `gracie`.
 
 Run `mvn -Dtest=MeetupRankingTest test` to replay two introduction rounds across a SQLite restart. The test compares the next deck after your own survey with one where only the other student answered.
 
@@ -127,7 +138,7 @@ As a student, I want to find people who share my goals and message the ones who 
 | Edit a card | Open **Profile → Edit matching profile**. Add an optional bio and up to five JPEG/PNG photos. Click a thumbnail to remove it. People can open public cards from introductions, conversations and event organizer profiles. |
 | Add private availability | Enter weekly Toronto-time free blocks and an optional preferred meeting place. To preview free time from a UofT timetable, select a PDF, PNG or JPEG, confirm sending it to Gemini, then edit the proposed times before saving. Manual entry works offline. |
 | Meet people | On the first eligible sign-in, view up to three previously unseen profiles with photos. One popup cycles through the cards. Use the left/right arrow keys or click **Pass** or **Like**. After the last choice it closes automatically and returns you to the app. Fewer available people produce fewer cards. |
-| Find activities | Select **Recommended for you** in Community. The feed ranks upcoming events with space that you have yet to join. Your declared interests and free time influence the order. |
+| Find activities | Select **Recommended for you** in Community. The feed ranks upcoming events with space that you have yet to join. Declared interests, Toronto free time, survey focus and recent activity determine the order. [Activity scoring and demo](docs/activity-recommendations.md) |
 | Send a message | After a mutual like, open **Messages** in the top navigation. Select a match, type a message and press Enter or **Send**. An open conversation refreshes as the other student replies. Pausing matching pauses new messages, and both participants retain their history. |
 
 ### Desktop walkthrough

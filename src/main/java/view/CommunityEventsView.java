@@ -122,6 +122,31 @@ public final class CommunityEventsView extends JPanel implements PropertyChangeL
         showSelectedEvent();
     }
 
+    JTable eventTable() {
+        return eventTable;
+    }
+
+    JTextArea eventDetails() {
+        return detailsArea;
+    }
+
+    List<EventRow> displayedRows() {
+        return Collections.unmodifiableList(rows);
+    }
+
+    SessionViewModel session() {
+        return sessionViewModel;
+    }
+
+    void showEmptyRecommendations(String hint) {
+        if (!rows.isEmpty()) {
+            rows = Collections.emptyList();
+            tableModel.setRowCount(0);
+            showSelectedEvent();
+        }
+        listHintLabel.setText(hint);
+    }
+
     public String getViewName() {
         return viewModel.getViewName();
     }
@@ -385,6 +410,9 @@ public final class CommunityEventsView extends JPanel implements PropertyChangeL
             if (description.isBlank()) {
                 description = "(no description)";
             }
+            if (!row.getExplanation().isEmpty()) {
+                description += "\n\nWhy this event? " + row.getExplanation();
+            }
             detailsArea.setText(row.getTitle() + "  -  " + row.getCommunityName() + "\n"
                     + row.getStartsAtDisplay() + " (Toronto time), organized by " + row.getCreatorDisplayName()
                     + "\n" + row.getJoinedCount() + " of " + row.getCapacity() + " spots taken\n\n"
@@ -442,7 +470,7 @@ public final class CommunityEventsView extends JPanel implements PropertyChangeL
         return row;
     }
 
-    private String selectedFilterId() {
+    String selectedFilterId() {
         final CommunityOption selected = (CommunityOption) filterCombo.getSelectedItem();
         String communityId = ALL_COMMUNITIES_ID;
         if (selected != null) {

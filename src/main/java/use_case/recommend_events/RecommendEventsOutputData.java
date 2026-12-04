@@ -10,15 +10,21 @@ import entity.EventListing;
 
 /** Ranked events and community labels from the same feed request. */
 public final class RecommendEventsOutputData {
-    private final List<EventItem> events;
+    private final String actor;
+    private final List<RankedActivity> events;
     private final Map<String, String> communities;
 
-    public RecommendEventsOutputData(List<EventItem> events, Map<String, String> communities) {
+    public RecommendEventsOutputData(String actor, List<RankedActivity> events, Map<String, String> communities) {
+        this.actor = actor;
         this.events = List.copyOf(events);
         this.communities = Collections.unmodifiableMap(new LinkedHashMap<>(communities));
     }
 
-    public List<EventItem> getEvents() {
+    public String getActor() {
+        return actor;
+    }
+
+    public List<RankedActivity> getEvents() {
         return events;
     }
 
