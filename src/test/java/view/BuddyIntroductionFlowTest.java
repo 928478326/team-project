@@ -177,6 +177,11 @@ class BuddyIntroductionFlowTest {
                 return SwingTestSupport.search(page, JLabel.class,
                         item -> "This introduction is no longer available.".equals(item.getText())) != null;
             });
+            onEdt(() -> {
+                find(frame, JButton.class, button -> "Back to introduction".equals(button.getText())).doClick();
+                assertFalse(deck.isShowing());
+                return null;
+            });
             assertEquals(1, new ImpressionStore(other.socialTransactions()).count(VIEWER, Surface.BUDDY));
         }
         finally {

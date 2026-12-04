@@ -52,6 +52,11 @@ final class CommunityDirectoryFeature {
         return panel;
     }
 
+    void openEvent(String id) {
+        layout.show(panel, feed.getViewName());
+        feed.selectEvent(id);
+    }
+
     void refresh() {
         if (directory.isVisible()) {
             directory.refreshData();

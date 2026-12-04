@@ -3,6 +3,7 @@ package app;
 import java.time.Clock;
 import java.time.ZoneId;
 import java.util.List;
+import java.util.function.Consumer;
 
 import data_access.social.AgendaContextStore;
 import interface_adapter.SessionViewModel;
@@ -11,7 +12,6 @@ import interface_adapter.agenda.AgendaPresenter;
 import interface_adapter.community.CommunityEventsState.EventRow;
 import use_case.view_agenda.ViewAgendaInteractor;
 import view.CampusAgendaView;
-import view.CommunityEventsView;
 import view.MainShellView;
 
 /** Wires the personal agenda into Today and My Plans. */
@@ -28,12 +28,10 @@ final class AgendaFeature {
                 clock.withZone(zone)), new AgendaPresenter(zone));
     }
 
-    void install(MainShellView shell, SessionViewModel session, CommunityEventsView activities) {
+    void install(MainShellView shell, SessionViewModel session, Consumer<String> openEvent) {
         for (boolean today : new boolean[]{true, false}) {
-            final var view = new CampusAgendaView(shell, session, clock.withZone(zone), today, controller::load, id -> {
-                shell.showTab(activities.getViewName());
-                activities.selectEvent(id);
-            });
+            final var view = new CampusAgendaView(shell, session, clock.withZone(zone), today, controller::load,
+                    openEvent);
             shell.addFeatureTab(view.getViewName(), view.getViewName(), view, view::refreshData);
         }
     }

@@ -32,12 +32,13 @@ final class PublicProfilePage extends JPanel {
     }
 
     static void open(Component source, SocialController controller, String id, String backLabel) {
-        open(source, controller, id, backLabel, false);
+        open(source, controller, id, backLabel, false, () -> { });
     }
 
-    static void open(Component source, SocialController controller, String id, String backLabel, boolean reserved) {
+    static void open(Component source, SocialController controller, String id, String backLabel, boolean reserved,
+            Runnable restored) {
         final var page = new PublicProfilePage();
-        MainShellView.containing(source).showDetail(page, backLabel);
+        MainShellView.containing(source).showDetail(page, backLabel, restored);
         page.load(controller, id, reserved);
     }
 

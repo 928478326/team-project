@@ -35,7 +35,10 @@ final class CommunityFeature {
     }
 
     void installAgenda(MainShellView shell, SessionViewModel session, AgendaFeature agenda) {
-        agenda.install(shell, session, communityEventsView);
+        agenda.install(shell, session, id -> {
+            shell.showTab(communityEventsView.getViewName());
+            directory.openEvent(id);
+        });
     }
 
     void enablePublicCards(SocialController social) {

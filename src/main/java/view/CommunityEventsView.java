@@ -198,6 +198,7 @@ public final class CommunityEventsView extends JPanel implements PropertyChangeL
      */
     public void refreshData() {
         final SessionState session = sessionViewModel.getState();
+        synchronizeAccount(session);
         if (session.isLoggedIn() && feedController != null) {
             String filter = filters.selected();
             if (!detailId.isEmpty()) {
@@ -320,9 +321,8 @@ public final class CommunityEventsView extends JPanel implements PropertyChangeL
     private void handleChange(PropertyChangeEvent evt) {
         if (evt.getSource() == sessionViewModel) {
             final SessionState session = (SessionState) evt.getNewValue();
-            if (session != null && !owner.equals(session.getUserId())) {
-                owner = session.getUserId();
-                clearForLogout();
+            if (session != null) {
+                synchronizeAccount(session);
             }
         }
         else if (CommunityEventsViewModel.FEEDBACK_PROPERTY.equals(evt.getPropertyName())) {
@@ -353,7 +353,6 @@ public final class CommunityEventsView extends JPanel implements PropertyChangeL
     }
 
     private void renderList(CommunityEventsState state) {
-        owner = sessionViewModel.getState().getUserId();
         if (tracking != null) {
             tracking.clearDelivery();
         }
@@ -464,6 +463,18 @@ public final class CommunityEventsView extends JPanel implements PropertyChangeL
         }
         else {
             feedbackLabel.setText(message);
+        }
+    }
+
+    private void synchronizeAccount(SessionState session) {
+        if (!owner.equals(session.getUserId())) {
+            final boolean recommended = session.isLoggedIn() && CommunityFeedController.RECOMMENDED.equals(
+                    filters.selected());
+            owner = session.getUserId();
+            clearForLogout();
+            if (recommended) {
+                filters.select(CommunityFeedController.RECOMMENDED);
+            }
         }
     }
 

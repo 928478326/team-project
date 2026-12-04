@@ -99,9 +99,16 @@ public final class MainShellView extends JPanel implements PropertyChangeListene
     }
 
     void showDetail(JPanel page, String backLabel) {
+        showDetail(page, backLabel, () -> { });
+    }
+
+    void showDetail(JPanel page, String backLabel, Runnable restored) {
         if (registration == null && active != null && session.getState().isLoggedIn()) {
             final JPanel screen = CampusStyle.panel(CampusStyle.PAPER, CampusStyle.PAD);
-            final var back = CampusStyle.button(backLabel, this::back, false);
+            final var back = CampusStyle.button(backLabel, () -> {
+                back();
+                restored.run();
+            }, false);
             screen.add(AgendaCards.actions(back), BorderLayout.NORTH);
             screen.add(page, BorderLayout.CENTER);
             screen.putClientProperty(PREVIOUS_FOCUS, KeyboardFocusManager.getCurrentKeyboardFocusManager()
