@@ -2,6 +2,7 @@ package interface_adapter.notifications;
 
 import java.util.List;
 import java.util.Objects;
+import java.util.concurrent.Executor;
 
 import interface_adapter.SessionState;
 import interface_adapter.SessionViewModel;
@@ -11,14 +12,16 @@ import interface_adapter.ViewModel;
 public final class NotificationViewModel extends ViewModel<NotificationState> {
     public static final String VIEW_NAME = "notifications";
     private final SessionViewModel sessionViewModel;
+    private final Executor uiExecutor;
 
-    public NotificationViewModel(SessionViewModel sessionViewModel) {
+    public NotificationViewModel(SessionViewModel sessionViewModel, Executor uiExecutor) {
         super(VIEW_NAME);
         this.sessionViewModel = Objects.requireNonNull(sessionViewModel);
+        this.uiExecutor = Objects.requireNonNull(uiExecutor);
         setState(new NotificationState(currentUserId(), List.of(), ""));
         sessionViewModel.addPropertyChangeListener(event -> {
             if (STATE_PROPERTY.equals(event.getPropertyName())) {
-                clearIfAccountChanged();
+                this.uiExecutor.execute(this::clearIfAccountChanged);
             }
         });
     }
