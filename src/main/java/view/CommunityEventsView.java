@@ -40,7 +40,9 @@ import interface_adapter.social.SocialController;
 public final class CommunityEventsView extends JPanel implements PropertyChangeListener {
 
     public static final String FIND_COMMUNITIES = "findCommunities";
-    public static final String COMMUNITY_SELECTION = "communitySelection";
+    public static final String FILTER_SELECTED = "filterSelected";
+    public static final String COMMUNITY_SHOWN = "communityShown";
+    public static final String EVENT_OPENED = "eventOpened";
     private static final String FEED = "feed";
     private static final String DETAIL = "detail";
     /** A single space keeps an empty label at its normal height. */
@@ -62,6 +64,7 @@ public final class CommunityEventsView extends JPanel implements PropertyChangeL
     private final JLabel count = CampusStyle.label("", CampusStyle.SMALL, false);
     private EventRow selectedRow;
     private String detailId = "";
+    private String owner;
     private final JLabel createFeedback = new JLabel(BLANK_LABEL);
     private final JButton organizer = new JButton("Organizer profile");
     private final JButton joinButton = new JButton(JOIN_TEXT);
@@ -83,6 +86,7 @@ public final class CommunityEventsView extends JPanel implements PropertyChangeL
         this.viewModel = Objects.requireNonNull(viewModel, "viewModel must not be null");
         this.sessionViewModel =
                 Objects.requireNonNull(sessionViewModel, "sessionViewModel must not be null");
+        owner = sessionViewModel.getState().getUserId();
         this.viewModel.addPropertyChangeListener(this);
         this.sessionViewModel.addPropertyChangeListener(this);
 
@@ -138,6 +142,7 @@ public final class CommunityEventsView extends JPanel implements PropertyChangeL
 
     private void openCard(EventRow row) {
         clearCommunityVisit();
+        firePropertyChange(EVENT_OPENED, null, row);
         detailId = row.getEventId();
         selectedRow = row;
         showSelectedEvent();
@@ -193,6 +198,7 @@ public final class CommunityEventsView extends JPanel implements PropertyChangeL
      */
     public void refreshData() {
         final SessionState session = sessionViewModel.getState();
+        synchronizeAccount(session);
         if (session.isLoggedIn() && feedController != null) {
             String filter = filters.selected();
             if (!detailId.isEmpty()) {
@@ -263,7 +269,7 @@ public final class CommunityEventsView extends JPanel implements PropertyChangeL
     }
 
     private void clearCommunityVisit() {
-        firePropertyChange(COMMUNITY_SELECTION, "", null);
+        firePropertyChange(FILTER_SELECTED, null, "");
     }
 
     private void changeFilter() {
@@ -274,13 +280,8 @@ public final class CommunityEventsView extends JPanel implements PropertyChangeL
         pages.show(contents, FEED);
         scroll.getViewport().setViewPosition(new Point());
         showFeedback("", false);
+        firePropertyChange(FILTER_SELECTED, null, filters.selected());
         refreshData();
-        final String id = filters.selected();
-        final var state = viewModel.getState();
-        if (state.getErrorMessage().isEmpty() && id.equals(state.getSelectedCommunityId())
-                && knownCommunities.stream().anyMatch(option -> id.equals(option.getCommunityId()))) {
-            firePropertyChange(COMMUNITY_SELECTION, null, id);
-        }
     }
 
     private void publishEvent() {
@@ -298,8 +299,7 @@ public final class CommunityEventsView extends JPanel implements PropertyChangeL
         final EventRow row = selectedRow;
         if (joinEventController != null && session.isLoggedIn() && row != null) {
             joinEventController.execute(session.getUserId(), row.getEventId());
-            if (CommunityFeedController.RECOMMENDED.equals(filters.selected())
-                    && viewModel.getState().getErrorMessage().isEmpty()) {
+            if (CommunityFeedController.RECOMMENDED.equals(filters.selected())) {
                 openDirectory();
             }
             else {
@@ -321,12 +321,19 @@ public final class CommunityEventsView extends JPanel implements PropertyChangeL
     private void handleChange(PropertyChangeEvent evt) {
         if (evt.getSource() == sessionViewModel) {
             final SessionState session = (SessionState) evt.getNewValue();
-            if (session != null && !session.isLoggedIn()) {
-                clearForLogout();
+            if (session != null) {
+                synchronizeAccount(session);
             }
         }
         else if (CommunityEventsViewModel.FEEDBACK_PROPERTY.equals(evt.getPropertyName())) {
-            renderFeedback((CommunityEventsState) evt.getNewValue());
+            final var state = (CommunityEventsState) evt.getNewValue();
+            if (!state.getErrorMessage().isEmpty() && !rows.isEmpty()
+                    && !rows.get(0).getRecommendationOwner().isEmpty()
+                    && !CommunityFeedController.RECOMMENDED.equals(filters.selected())) {
+                rows = List.of();
+                showRows();
+            }
+            renderFeedback(state);
         }
         else {
             renderList((CommunityEventsState) evt.getNewValue());
@@ -355,12 +362,7 @@ public final class CommunityEventsView extends JPanel implements PropertyChangeL
             filters.setTopics(knownCommunities);
         }
         if (detailId.isEmpty()) {
-            rows = state.getEvents();
-            showRows();
-            renderFeedback(state);
-            if (tracking != null) {
-                tracking.delivered(state.getRecommendationOwner());
-            }
+            renderFeed(state);
         }
         else {
             selectedRow = state.getEvents().stream().filter(row -> detailId.equals(row.getEventId()))
@@ -369,6 +371,24 @@ public final class CommunityEventsView extends JPanel implements PropertyChangeL
             if (selectedRow == null) {
                 showFeedback("This activity is no longer available.", true);
             }
+        }
+    }
+
+    private void renderFeed(CommunityEventsState state) {
+        rows = state.getEvents();
+        final String recipient = rows.stream().findFirst().map(EventRow::getRecommendationOwner).orElse("");
+        if (!recipient.isEmpty() && (!recipient.equals(sessionViewModel.getState().getUserId())
+                || !CommunityFeedController.RECOMMENDED.equals(filters.selected()))) {
+            rows = List.of();
+        }
+        showRows();
+        renderFeedback(state);
+        final String id = state.getSelectedCommunityId();
+        if (knownCommunities.stream().anyMatch(option -> id.equals(option.getCommunityId()))) {
+            firePropertyChange(COMMUNITY_SHOWN, null, id);
+        }
+        if (tracking != null && !rows.isEmpty()) {
+            tracking.delivered(recipient);
         }
     }
 
@@ -443,6 +463,18 @@ public final class CommunityEventsView extends JPanel implements PropertyChangeL
         }
         else {
             feedbackLabel.setText(message);
+        }
+    }
+
+    private void synchronizeAccount(SessionState session) {
+        if (!owner.equals(session.getUserId())) {
+            final boolean recommended = session.isLoggedIn() && CommunityFeedController.RECOMMENDED.equals(
+                    filters.selected());
+            owner = session.getUserId();
+            clearForLogout();
+            if (recommended) {
+                filters.select(CommunityFeedController.RECOMMENDED);
+            }
         }
     }
 

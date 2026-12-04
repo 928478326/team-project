@@ -3,9 +3,11 @@ package view;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static view.SwingTestSupport.awaitControl;
 import static view.SwingTestSupport.find;
 import static view.SwingTestSupport.onEdt;
 
+import java.awt.Container;
 import java.awt.GraphicsEnvironment;
 import java.io.IOException;
 import java.nio.file.Path;
@@ -20,10 +22,16 @@ import java.util.Set;
 import javax.swing.JButton;
 import javax.swing.JFrame;
 import javax.swing.JLabel;
+import javax.swing.JPasswordField;
+import javax.swing.JTabbedPane;
+import javax.swing.JTextField;
+import javax.swing.SwingUtilities;
 
 import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import app.AppBuilder;
 import app.SqliteDataAccessBundle;
@@ -43,6 +51,7 @@ class BuddyIntroductionFlowTest {
     private static final Clock CLOCK = Clock.fixed(NOW, ZoneOffset.UTC);
     private static final String VIEWER = "viewer";
     private static final String EVENT = "sports-meet";
+    private static final String PASSWORD = "campus-study-2026";
 
     @Test
     void savedSportsSignupChangesTheFirstCardAndRefusalClosesIt(@TempDir Path dir) throws Exception {
@@ -53,11 +62,7 @@ class BuddyIntroductionFlowTest {
         add(initial, VIEWER, "study", photo);
         add(initial, "alice", "food", photo);
         add(initial, "zoe", "sports", photo);
-        initial.createEventDataAccess().saveEvent(new Event(EVENT, "sports", VIEWER, "Practice", "", 4,
-                NOW.minusSeconds(60)));
-        for (String id : List.of(VIEWER, "zoe")) {
-            initial.joinEventDataAccess().joinAtomically(id, EVENT, NOW.minusSeconds(3600));
-        }
+        meetup(initial, List.of(VIEWER, "zoe"));
         final var reopened = new SqliteDataAccessBundle(file);
         final var impressions = new ImpressionStore(reopened.socialTransactions());
         final JFrame frame = signedIn(reopened, VIEWER);
@@ -95,11 +100,7 @@ class BuddyIntroductionFlowTest {
         for (String id : List.of(VIEWER, "alice", "zoe")) {
             add(campus, id, "food", photo);
         }
-        campus.createEventDataAccess().saveEvent(new Event(EVENT, "sports", VIEWER, "Practice", "", 4,
-                NOW.minusSeconds(60)));
-        for (String id : List.of(VIEWER, "zoe")) {
-            campus.joinEventDataAccess().joinAtomically(id, EVENT, NOW.minusSeconds(3600));
-        }
+        meetup(campus, List.of(VIEWER, "zoe"));
         final var positive = MeetupFeedback.met(5, MeetupFeedback.MeetAgain.YES,
                 MeetupFeedback.Focus.NO_PREFERENCE, "", "private praise");
         assertTrue(campus.rateBuddyDataAccess().saveIfEligible(new BuddyRating(VIEWER, "zoe", EVENT, positive, NOW)));
@@ -144,12 +145,88 @@ class BuddyIntroductionFlowTest {
         }
     }
 
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    void eitherStudentsRefusalHidesTheReservedCardAndFullProfile(boolean viewerDeclines, @TempDir Path dir)
+            throws Exception {
+        Assumptions.assumeFalse(GraphicsEnvironment.isHeadless());
+        final String file = dir.resolve("consent.db").toString();
+        final var campus = new SqliteDataAccessBundle(file);
+        final String photo = samplePhoto();
+        final List<String> participants = List.of(VIEWER, "alice", "zoe");
+        for (String id : participants) {
+            add(campus, id, "food", photo);
+        }
+        meetup(campus, participants);
+        final JFrame frame = signedIn(campus, VIEWER);
+        try {
+            final var other = new SqliteDataAccessBundle(file);
+            assertEquals(Set.of("alice", "zoe"), other.socialTransactions().transact(false,
+                    rows -> rows.entries("shown", VIEWER).keySet()));
+            decline(other, "alice", viewerDeclines);
+            final DiscoveryDeck deck = showFirst(frame, "zoe");
+            onEdt(() -> {
+                decline(other, "zoe", viewerDeclines);
+                SwingUtilities.invokeLater(() -> {
+                    find(deck, JButton.class, button -> "View profile".equals(button.getText())).doClick();
+                });
+                return null;
+            });
+            awaitControl(() -> {
+                final var page = find(frame, PublicProfilePage.class, item -> item.isShowing());
+                return SwingTestSupport.search(page, JLabel.class,
+                        item -> "This introduction is no longer available.".equals(item.getText())) != null;
+            });
+            onEdt(() -> {
+                find(frame, JButton.class, button -> "Back to introduction".equals(button.getText())).doClick();
+                assertFalse(deck.isShowing());
+                return null;
+            });
+            assertEquals(1, new ImpressionStore(other.socialTransactions()).count(VIEWER, Surface.BUDDY));
+        }
+        finally {
+            close(frame);
+        }
+    }
+
+    private static void meetup(SqliteDataAccessBundle campus, List<String> participants) {
+        campus.createEventDataAccess().saveEvent(new Event(EVENT, "sports", VIEWER, "Practice", "", 4,
+                NOW.minusSeconds(60)));
+        for (String id : participants) {
+            campus.joinEventDataAccess().joinAtomically(id, EVENT, NOW.minusSeconds(3600));
+        }
+    }
+
+    private static void decline(SqliteDataAccessBundle campus, String peer, boolean viewerDeclines) {
+        final var answer = MeetupFeedback.met(5, MeetupFeedback.MeetAgain.NO, MeetupFeedback.Focus.INTERESTS, "", "");
+        final BuddyRating rating;
+        if (viewerDeclines) {
+            rating = new BuddyRating(VIEWER, peer, EVENT, answer, NOW);
+        }
+        else {
+            rating = new BuddyRating(peer, VIEWER, EVENT, answer, NOW);
+        }
+        assertTrue(campus.rateBuddyDataAccess().saveIfEligible(rating));
+    }
+
     private static JFrame signedIn(SqliteDataAccessBundle campus, String actor) throws Exception {
-        return onEdt(() -> {
-            return new AppBuilder(campus, CLOCK, AppBuilder.TORONTO_ZONE)
+        final JFrame frame = onEdt(() -> {
+            final JFrame app = new AppBuilder(campus, CLOCK, AppBuilder.TORONTO_ZONE)
                     .addAccountAndShellViews().addProfileAndRecommendView().addAuthUseCases()
-                    .addProfileAndRecommendUseCases().preAuthenticateDevUser(actor).build();
+                    .addProfileAndRecommendUseCases().build();
+            logIn(app, actor);
+            return app;
         });
+        awaitControl(() -> find(frame, MainShellView.class, shell -> true).isVisible());
+        return frame;
+    }
+
+    private static void logIn(JFrame app, String actor) {
+        final var tabs = find(app, JTabbedPane.class, item -> item.indexOfTab("Login") >= 0);
+        final Container login = (Container) tabs.getSelectedComponent();
+        find(login, JTextField.class, field -> !(field instanceof JPasswordField)).setText(actor);
+        find(login, JPasswordField.class, field -> true).setText(PASSWORD);
+        find(login, JButton.class, button -> "Log In".equals(button.getText())).doClick();
     }
 
     private static DiscoveryDeck showFirst(JFrame frame, String expected) throws Exception {
@@ -179,7 +256,8 @@ class BuddyIntroductionFlowTest {
     }
 
     private static void add(SqliteDataAccessBundle bundle, String id, String topic, String photo) {
-        bundle.signupDataAccess().saveUser(new CommonUserFactory().create(id, id, "hash"));
+        final String hash = bundle.passwordHasher().hash(PASSWORD);
+        bundle.signupDataAccess().saveUser(new CommonUserFactory().create(id, id, hash));
         new CardStore(bundle.socialTransactions()).write(id, new ProfileForm(Set.of("Study together"), Set.of(topic),
                 Set.of("Small group"), ProfileForm.MATCH, "", List.of(photo), new Availability("", "private place")));
     }

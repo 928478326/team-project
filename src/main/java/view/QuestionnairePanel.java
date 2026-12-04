@@ -11,6 +11,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.function.Consumer;
 
 import javax.swing.BorderFactory;
 import javax.swing.JButton;
@@ -23,11 +24,13 @@ import javax.swing.JTabbedPane;
 import javax.swing.JTextArea;
 import javax.swing.JTextField;
 
+import interface_adapter.social.QuestionnaireState;
 import interface_adapter.social.SocialController;
 import interface_adapter.social.SocialController.Answers;
 
 /** Required registration choices followed by optional gallery and private availability. */
 final class QuestionnairePanel extends JPanel {
+    private static final String EMPTY_STATUS = " ";
     private static final int MAX_PHOTOS = 5;
     private final Map<String, JCheckBox> goals = new LinkedHashMap<>();
     private final Map<String, JCheckBox> interests = new LinkedHashMap<>();
@@ -38,25 +41,40 @@ final class QuestionnairePanel extends JPanel {
     private final JTextField place = new JTextField(40);
     private final List<String> photos = new ArrayList<>();
     private final JPanel gallery = new JPanel(new FlowLayout(FlowLayout.LEFT));
-    private final JLabel status = new JLabel(" ");
-    private final SocialController controller;
-    private boolean editingTimes;
+    private final JLabel status = new JLabel(EMPTY_STATUS);
+    private final JButton reload = new JButton("Reload saved answers");
     private final JTabbedPane tabs = new JTabbedPane();
+    private final SocialController controller;
+    private QuestionnaireState original;
 
-    QuestionnairePanel(SocialController controller, Runnable saved) {
+    QuestionnairePanel(SocialController controller, Consumer<QuestionnaireState> saved) {
         super(new BorderLayout());
         this.controller = controller;
         buildTabs();
-        setBorder(BorderFactory.createEmptyBorder(CampusStyle.PAD, CampusStyle.PAD, CampusStyle.PAD, CampusStyle.PAD));
-        add(CampusStyle.label("Your matching profile", CampusStyle.LARGE, true), BorderLayout.NORTH);
         add(tabs, BorderLayout.CENTER);
+        add(footer(saved), BorderLayout.SOUTH);
+        load();
+    }
+
+    private JPanel footer(Consumer<QuestionnaireState> saved) {
         final JButton save = new JButton("Save matching profile");
         save.addActionListener(event -> save(saved));
         final JPanel footer = new JPanel(new BorderLayout());
         footer.add(status, BorderLayout.CENTER);
-        footer.add(save, BorderLayout.EAST);
-        add(footer, BorderLayout.SOUTH);
-        load();
+        final JPanel actions = new JPanel();
+        reload.setVisible(false);
+        reload.addActionListener(event -> {
+            try {
+                load();
+            }
+            catch (IllegalStateException ex) {
+                status.setText(ex.getMessage());
+            }
+        });
+        actions.add(reload);
+        actions.add(save);
+        footer.add(actions, BorderLayout.EAST);
+        return footer;
     }
 
     private void buildTabs() {
@@ -83,23 +101,23 @@ final class QuestionnairePanel extends JPanel {
         tabs.addTab("Free time", new JScrollPane(schedule));
     }
 
-    static void edit(Component parent, SocialController controller, Runnable saved) {
+    static void edit(Component parent, SocialController controller, Consumer<QuestionnaireState> saved) {
         openEditor(parent, controller, saved, false);
     }
 
     static void editTimes(Component parent, SocialController controller, Runnable saved) {
-        openEditor(parent, controller, saved, true);
+        openEditor(parent, controller, form -> saved.run(), true);
     }
 
-    private static void openEditor(Component parent, SocialController controller, Runnable saved, boolean timesFirst) {
+    private static void openEditor(Component parent, SocialController controller,
+            Consumer<QuestionnaireState> saved, boolean timesFirst) {
         final MainShellView shell = MainShellView.containing(parent);
-        final var panel = new QuestionnairePanel(controller, () -> {
+        final var panel = new QuestionnairePanel(controller, form -> {
             shell.back();
-            saved.run();
+            saved.accept(form);
         });
         String back = "Back to my profile";
         if (timesFirst) {
-            panel.editingTimes = true;
             panel.tabs.removeTabAt(0);
             panel.tabs.removeTabAt(0);
             back = "Back to courses & free time";
@@ -119,36 +137,32 @@ final class QuestionnairePanel extends JPanel {
         bio.setText(form.getBio());
         times.setText(form.getTimes());
         place.setText(form.getPlace());
+        photos.clear();
         photos.addAll(form.getPhotos());
+        original = form;
+        reload.setVisible(false);
+        status.setText(EMPTY_STATUS);
         renderPhotos();
     }
 
-    private void save(Runnable saved) {
+    private void save(Consumer<QuestionnaireState> saved) {
+        final Answers answers = new Answers();
+        answers.setGoals(selected(goals));
+        answers.setInterests(selected(interests));
+        answers.setFormats(selected(formats));
+        answers.setVisibility(Objects.toString(visibility.getSelectedItem(), ""));
+        answers.setBio(bio.getText());
+        answers.setTimes(times.getText());
+        answers.setPlace(place.getText());
+        answers.setPhotos(List.copyOf(photos));
         try {
-            final Answers answers = new Answers();
-            if (editingTimes) {
-                final var current = controller.mine();
-                answers.setGoals(current.getGoals());
-                answers.setInterests(current.getInterests());
-                answers.setFormats(current.getFormats());
-                answers.setVisibility(current.getVisibility());
-                answers.setBio(current.getBio());
-                answers.setPhotos(current.getPhotos());
-            }
-            else {
-                answers.setGoals(selected(goals));
-                answers.setInterests(selected(interests));
-                answers.setFormats(selected(formats));
-                answers.setVisibility(Objects.toString(visibility.getSelectedItem(), ""));
-                answers.setBio(bio.getText());
-                answers.setPhotos(List.copyOf(photos));
-            }
-            answers.setTimes(times.getText());
-            answers.setPlace(place.getText());
-            controller.save(answers);
-            saved.run();
+            saved.accept(controller.save(original, answers));
         }
-        catch (IllegalArgumentException | IllegalStateException ex) {
+        catch (IllegalStateException ex) {
+            reload.setVisible(true);
+            status.setText(ex.getMessage());
+        }
+        catch (IllegalArgumentException ex) {
             status.setText(ex.getMessage());
         }
     }
@@ -157,7 +171,7 @@ final class QuestionnairePanel extends JPanel {
         try {
             photos.addAll(ProfilePhotos.choose(this, MAX_PHOTOS - photos.size()));
             renderPhotos();
-            status.setText(" ");
+            status.setText(EMPTY_STATUS);
         }
         catch (IOException ex) {
             status.setText(ex.getMessage());

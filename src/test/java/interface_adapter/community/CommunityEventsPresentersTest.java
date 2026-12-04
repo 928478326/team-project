@@ -48,6 +48,9 @@ class CommunityEventsPresentersTest {
         assertEquals(List.of(CommunityEventsViewModel.STATE_PROPERTY), firedProperties);
         assertEquals("study", state.getSelectedCommunityId());
         assertEquals("Thu Dec 3, 14:00", state.getEvents().get(0).getStartsAtDisplay());
+        assertEquals("Bring notes", state.getEvents().get(0).getDescription());
+        assertEquals("", state.getEvents().get(0).getExplanation());
+        assertEquals("", state.getEvents().get(0).getRecommendationOwner());
         assertTrue(state.getEvents().get(0).isFull());
         assertEquals("Study", state.getCommunities().get(0).toString());
         assertEquals("You joined the event.", state.getStatusMessage());
@@ -57,8 +60,7 @@ class CommunityEventsPresentersTest {
     void browseFailureIsShownAsFeedback() {
         new BrowseEventsPresenter(viewModel, TORONTO).prepareFailView("Unknown community: chess");
 
-        assertEquals(List.of(CommunityEventsViewModel.STATE_PROPERTY, CommunityEventsViewModel.FEEDBACK_PROPERTY),
-                firedProperties);
+        assertEquals(List.of(CommunityEventsViewModel.FEEDBACK_PROPERTY), firedProperties);
         assertEquals("Unknown community: chess", viewModel.getState().getErrorMessage());
     }
 

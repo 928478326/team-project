@@ -2,7 +2,7 @@
 
 **Student story.** I want to find an event I can still join that fits my interests, free time or recent activities.
 
-Open **Activities → For you**, select an event to read its explanation, then choose **Join event**. The feed includes future events in listed communities with a free seat that the student has yet to reserve. A successful reservation removes the event from the feed. **Explore** and individual community filters retain chronological browsing.
+Open **Community → Recommended for you**, select an event to read its explanation, then choose **Join event**. The feed includes future events in listed communities with a free seat that the student has yet to reserve. A successful reservation removes the event from the feed. **All communities** and individual community filters retain chronological browsing.
 
 | Before joining a study event | After signing in again |
 | --- | --- |
@@ -10,13 +10,13 @@ Open **Activities → For you**, select an event to read its explanation, then c
 | 2. Study hall | 2. Game night |
 | 3. Register for review | The registration is saved and the remaining study event rises. |
 
-These three events have equal start times and seats. A fresh account has no declared match and initially sees the stable event-ID order. An independent account retains that original order.
+The automated example uses three events with equal start times and seats. Its account has no matching interest or availability, so the first order follows the event IDs. A second account with the same starting preferences retains that order.
 
 ## What determines the order
 
-Each activity has one published community and a start time. The event earns interest points when the student selected that community. Its start earns availability points inside a stated Toronto weekly free interval, including the start of the interval and excluding its end. The student's latest explicit survey priority can give one of those verified matches an extra ten points. Events carry no structured course, format, goal or location match, so those factors contribute zero. The shared ranker adds the student's recent topic history. The detail panel gives the matching facts or a short topic-history explanation. Feedback text and individual visits stay private.
+Each activity has one published community and a start time. The event earns interest points when the student selected that community. Its start earns availability points inside a stated Toronto weekly free interval, including the start of the interval and excluding its end. The student's latest explicit survey priority can give one of those verified matches an extra ten points. Events carry no structured course, format, goal or location match, so those factors contribute zero. The shared ranker adds the student's recent topic history. Equal scores use the stable event ID. The detail panel gives the matching facts or a short topic-history explanation. Feedback text and individual visits stay private.
 
-Only recommendation cards shown in the foreground viewport generate impressions. Redrawing a visible card reuses its delivery ID. A deliberate mouse or keyboard selection can earn a view after ten active seconds in event details. Automatic reselection after refresh earns no view. Joining writes through the existing atomic seat reservation.
+Only recommendation rows shown in the foreground viewport generate impressions. Redrawing a visible row reuses its delivery ID. A deliberate mouse or keyboard selection can earn a view after ten active seconds in event details. Automatic reselection after refresh earns no view. Joining writes through the existing atomic seat reservation.
 
 ## Clean Architecture
 
@@ -24,32 +24,42 @@ Only recommendation cards shown in the foreground viewport generate impressions.
 classDiagram
     direction LR
     CommunityEventsView --> CommunityFeedController
-    CommunityFeedController --> BrowseEventsController
-    CommunityFeedController --> RecommendEventsController
-    BrowseEventsController --> BrowseEventsInputBoundary
-    BrowseEventsInputBoundary <|.. BrowseEventsInteractor
-    BrowseEventsInteractor --> BrowseEventsOutputBoundary
-    BrowseEventsOutputBoundary <|.. BrowseEventsPresenter
+    CommunityFeedController --> RecommendEventsController : recommended
     RecommendEventsController --> RecommendEventsInputBoundary
     RecommendEventsInputBoundary <|.. RecommendEventsInteractor
-    RecommendEventsInteractor --> ActivityPreferencesGateway
-    ActivityPreferencesGateway <|.. ActivityPreferencesStore
+    RecommendEventsInteractor --> Event : check start and seats
+    RecommendEventsInteractor --> RecommendEventsDataAccessInterface
+    RecommendEventsDataAccessInterface <|.. SqliteEventDataAccess
     RecommendEventsInteractor --> EventRanking
-    EventRanking <|.. ActivityRankingAdapter
+    EventRanking <|.. PreferenceEventRanking
+    PreferenceEventRanking --> ActivityPreferencesGateway
+    ActivityPreferencesGateway <|.. ActivityPreferencesStore
+    PreferenceEventRanking --> ActivityRanking
+    ActivityRanking <|.. ActivityRankingAdapter
     ActivityRankingAdapter --> RankCandidatesInputBoundary
+    RankCandidatesInputBoundary <|.. RankCandidatesInteractor
+    RankCandidatesInteractor --> TopicAffinity
     RecommendEventsInteractor --> RecommendEventsOutputBoundary
     RecommendEventsOutputBoundary <|.. RecommendEventsPresenter
     RecommendEventsPresenter --> CommunityEventsViewModel
-    BrowseEventsPresenter --> CommunityEventsViewModel
     CommunityEventsView ..> CommunityEventsViewModel : observes
 ```
 
-**Single responsibility.** The controller routes the selected filter. Ordinary browsing validates the community and sorts all matching events by start time and ID. The recommendation interactor filters joinable events, reads one preference snapshot and requests their ranked order. The recommendation presenter formats the reasons. Both paths use the same underlying event records and card feed.
+**Team responsibilities.** James (Evier-C) owns the community and event workflows, including browsing, publishing and joining. Gracie connects the shared ranking algorithm to the existing Recommended for you entry point. The activity use case supplies eligible events, and the existing Community table displays the results. [James’s Track B PR #6](https://github.com/928478326/team-project/pull/6)
 
-**Dependency inversion.** The recommendation use case defines the preference and ranking ports. The composition root supplies a storage adapter and an adapter to the shared ranking boundary. Changing the scoring policy requires no change to the browse interactor or Swing view. A ranking outage leaves chronological browsing available.
+**Single responsibility.** The ranking policy reads the student's preferences once and scores the eligible events. The recommendation presenter adds a reason to each personalized row. A Swing observer records visible recommendations and clears personal details when the account changes.
+
+**Dependency inversion.** The use case declares its event, preference and scoring ports. The composition root selects the persistence adapter and the adapter to the shared ranking algorithm. A failed recommendation request leaves ordinary browsing available.
 
 ## Demo and verification
 
-Run `mvn -Dtest=ActivityRecommendationsFeatureTest test` to reproduce the before/after table. The test opens the Activities screen, selects the recommendation filter, joins the third event, and reopens the same SQLite file in a new session. It checks the new order, the on-screen explanation and a second account's results.
+To show the change using only the app, start with an empty SQLite campus and create a student account. Select **chill** as the required interest and leave weekly free time blank.
 
-Run `mvn -Dtest=ActivityPreferencesTest,BrowseEventsInteractorTest,RecommendEventsInteractorTest,ActivityCardExposureTest test` for the weekly-time boundary, survey focus, full and started events, deliberate selections and which cards count as impressions when scrolling. The [shared scoring policy](shared-recommendation-core.md) specifies the decay and weights.
+1. Open **Community → Recommended for you**. The empty feed says “No joinable activities right now.”
+2. Use **Publish event** to create two Food and two Study events with distinct titles. Give all four the same future Toronto start time and leave their capacity at four.
+3. Note the first recommended event’s community. Select an event from the other community and choose **Join event**. The reservation confirmation appears, the joined row disappears, and the remaining event from that community moves to the top. Select it to read “This activity fits topics you have explored.”
+4. Sign out and sign in again to see the saved order. A second fresh account with the same preferences sees all four events in their original order.
+
+Run `mvn -Dtest=ActivityRecommendationsFeatureTest test` to reproduce the before/after table. Run `mvn -Dtest=IntroductionActivityFeedTest test` to verify that tied events keep their order after a profile like and a restart with legacy weights. The activity walkthrough opens the normal Swing Community screen, selects the recommendation filter, joins the third event, and reopens the same SQLite file in a new session. It checks the new order, the on-screen explanation and a second account's results.
+
+Run `mvn -Dtest=ActivityPreferencesTest,BrowseEventsInteractorTest,RecommendEventsInteractorTest,PersonalActivityRankingTest,ActivityTableTrackingTest test` for the weekly-time boundary, survey focus, full and started events, deliberate selections and SQLite impression counts while scrolling a clipped table. The [shared scoring policy](shared-recommendation-core.md) specifies the decay and weights.

@@ -6,6 +6,7 @@ import java.awt.event.ActionEvent;
 import java.util.ArrayDeque;
 import java.util.Deque;
 import java.util.List;
+import java.util.concurrent.Executor;
 
 import javax.swing.AbstractAction;
 import javax.swing.Box;
@@ -38,20 +39,21 @@ final class DiscoveryDeck extends JPanel {
     private final JButton pass = new JButton("Left / Pass");
     private final JButton like = new JButton("Right / Like");
     private final JButton retry = new JButton("Retry");
+    private final OpenerPanel opener;
     private final Runnable changed;
     private final int total;
     private final RecommendationExposure exposure;
-    private final IntroductionOpener opener;
     private String visibleId = "";
 
     DiscoveryDeck(SocialController controller, List<String> batch, Runnable changed, SessionViewModel session,
-            VisibleImpressionController impressions, IcebreakerController openers) {
+            VisibleImpressionController impressions, IcebreakerController openers, Executor worker) {
         super(new BorderLayout());
         this.controller = controller;
         this.changed = changed;
+        opener = new OpenerPanel(openers, session.getState().getUserId(), this::render, worker);
+        status.setName("matchReason");
         remaining.addAll(batch);
         total = batch.size();
-        opener = new IntroductionOpener(openers);
         exposure = new RecommendationExposure(photo, session, impressions, this::visibleCard);
         exposure.delivered(session.getState().getUserId());
         setOpaque(false);
@@ -65,12 +67,13 @@ final class DiscoveryDeck extends JPanel {
         final JPanel footer = CampusStyle.panel(CampusStyle.WHITE, 0);
         footer.add(status, BorderLayout.NORTH);
         CampusStyle.select(like, true);
-        footer.add(AgendaCards.actions(pass, full, like, opener, retry));
+        footer.add(opener, BorderLayout.CENTER);
+        footer.add(AgendaCards.actions(pass, full, like, retry), BorderLayout.SOUTH);
         information.add(footer, BorderLayout.SOUTH);
         card.add(information);
         add(card, BorderLayout.NORTH);
         full.addActionListener(event -> {
-            PublicProfilePage.open(this, controller, remaining.getFirst(), "Back to introduction", true);
+            PublicProfilePage.open(this, controller, remaining.getFirst(), "Back to introduction", true, this::render);
         });
         bind("LEFT", pass, false);
         bind("RIGHT", like, true);
@@ -133,7 +136,6 @@ final class DiscoveryDeck extends JPanel {
 
     void render() {
         visibleId = "";
-        opener.showPeer("");
         status.setText(" ");
         photo.setIcon(null);
         name.setText("");
@@ -155,6 +157,7 @@ final class DiscoveryDeck extends JPanel {
                 retryable = true;
             }
         }
+        opener.showFor(visibleCard().stream().findFirst().orElse(null));
         retry.setVisible(retryable);
         like.setEnabled(loaded);
         pass.setEnabled(loaded);
@@ -174,7 +177,6 @@ final class DiscoveryDeck extends JPanel {
         interests.setText(String.join(", ", card.getInterests()));
         photo.setIcon(ProfilePhotos.icon(card.getPhotos().get(0), PHOTO_EDGE));
         visibleId = card.getId();
-        opener.showPeer(visibleId);
         if (!card.getSharedPreference().isEmpty()) {
             status.setText("You both selected " + card.getSharedPreference() + ".");
         }

@@ -19,6 +19,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import data_access.social.CardStore;
 import data_access.social.IntroductionStore;
@@ -90,18 +91,22 @@ class MeetupRankingTest {
         assertEquals(List.of("alpha", PRIOR), deck(data, START).enter(VIEWER));
     }
 
-    @Test
-    void aNewDeclineClosesAnAlreadyOfferedCard(@TempDir Path folder) throws IOException {
-        final var data = new SqliteDataAccessBundle(folder.resolve("campus.db").toString());
+    @ParameterizedTest
+    @CsvSource({"viewer, prior-buddy", "prior-buddy, viewer"})
+    void aNewDeclineClosesAnAlreadyOfferedCard(String author, String other, @TempDir Path folder) throws IOException {
+        final String file = folder.resolve("campus.db").toString();
+        final var data = new SqliteDataAccessBundle(file);
         final String photo = samplePhoto();
         add(data, VIEWER, "gaming", TIME, photo);
         add(data, PRIOR, "gaming", TIME, photo);
         final var discovery = deck(data, START);
         assertEquals(List.of(PRIOR), discovery.enter(VIEWER));
+        final var profiles = new ProfileInteractor(new CardStore(data.socialTransactions()));
+        assertEquals(List.of(photo), profiles.introduction(VIEWER, PRIOR).getPhotos());
+        assertEquals(PRIOR, profiles.introduction(VIEWER, PRIOR).getName());
         meetup(data, PRIOR);
-        answer(data, PRIOR, VIEWER, "NO", "INTERESTS");
-        final var cards = new CardStore(data.socialTransactions());
-        assertThrows(IllegalArgumentException.class, () -> cards.introduction(VIEWER, PRIOR));
+        answer(new SqliteDataAccessBundle(file), author, other, "NO", "INTERESTS");
+        assertThrows(IllegalArgumentException.class, () -> profiles.introduction(VIEWER, PRIOR));
         assertThrows(IllegalArgumentException.class, () -> discovery.decide(VIEWER, PRIOR, true));
     }
 
@@ -131,6 +136,53 @@ class MeetupRankingTest {
         assertTrue(deck.enter(VIEWER).isEmpty());
     }
 
+    @Test
+    void legacyCardWeightsDoNotBreakAnInterestTie(@TempDir Path folder) throws IOException {
+        final var data = new SqliteDataAccessBundle(folder.resolve("weights.db").toString());
+        final String photo = samplePhoto();
+        add(data, VIEWER, "gaming", TIME, photo);
+        final var cards = new CardStore(data.socialTransactions());
+        final var viewer = cards.read(VIEWER);
+        cards.write(VIEWER, new ProfileForm(viewer.getGoals(), Set.of("gaming", "sports"), viewer.getFormats(),
+                ProfileForm.MATCH, "", viewer.getPhotos(), viewer.getAvailability()));
+        assertTrue(deck(data, START).enter(VIEWER).isEmpty());
+        data.signupDataAccess().saveUser(new CommonUserFactory().create(PRIOR, PRIOR, "hash"));
+        meetup(data, PRIOR);
+        answer(data, VIEWER, PRIOR, "UNSURE", "NO_PREFERENCE");
+        add(data, "alpha", "gaming", TIME, photo);
+        add(data, "zoe", "sports", TIME, photo);
+        data.socialTransactions().transact(true, rows -> {
+            rows.put("weights", VIEWER, "sports", "800");
+            return null;
+        });
+        assertEquals(List.of("alpha", "zoe"), deck(data, START.plus(DiscoveryInteractor.INTERVAL)).enter(VIEWER));
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    void decidingOnOneBuddyKeepsUnrelatedCandidatesTied(boolean like, @TempDir Path folder) throws IOException {
+        final String file = folder.resolve("decisions.db").toString();
+        final var data = new SqliteDataAccessBundle(file);
+        final String photo = samplePhoto();
+        add(data, VIEWER, "gaming", TIME, photo);
+        final var cards = new CardStore(data.socialTransactions());
+        final var viewer = cards.read(VIEWER);
+        cards.write(VIEWER, new ProfileForm(viewer.getGoals(), Set.of("gaming", "sports"), viewer.getFormats(),
+                ProfileForm.MATCH, "", viewer.getPhotos(), viewer.getAvailability()));
+        String topic = "gaming";
+        if (like) {
+            topic = "sports";
+        }
+        add(data, PRIOR, topic, TIME, photo);
+        final var first = deck(data, START);
+        assertEquals(List.of(PRIOR), first.enter(VIEWER));
+        first.decide(VIEWER, PRIOR, like);
+        add(data, "alpha", "gaming", TIME, photo);
+        add(data, "zoe", "sports", TIME, photo);
+        final var reopened = new SqliteDataAccessBundle(file);
+        assertEquals(List.of("alpha", "zoe"), deck(reopened, START.plus(DiscoveryInteractor.INTERVAL)).enter(VIEWER));
+    }
+
     private static String samplePhoto() throws IOException {
         try (var stream = MeetupRankingTest.class.getResourceAsStream("/demo-profiles/coffee.jpg")) {
             return Base64.getEncoder().encodeToString(Objects.requireNonNull(stream).readAllBytes());
@@ -152,8 +204,9 @@ class MeetupRankingTest {
     private static void add(SqliteDataAccessBundle data, String id, String interest, String time, String photo) {
         assertTrue(data.signupDataAccess().saveUser(new CommonUserFactory().create(id, id, "hash")));
         final var profiles = new ProfileInteractor(new CardStore(data.socialTransactions()));
-        profiles.save(id, new ProfileForm(Set.of("Study together"), Set.of(interest), Set.of("Small group"),
-                ProfileForm.MATCH, "", List.of(photo), new Availability(time, "")));
+        final var answers = new ProfileForm(Set.of("Study together"), Set.of(interest), Set.of("Small group"),
+                ProfileForm.MATCH, "", List.of(photo), new Availability(time, ""));
+        profiles.save(id, profiles.edit(id), answers);
     }
 
     private static void answer(SqliteDataAccessBundle data, String owner, String peer, String again, String focus) {

@@ -2,9 +2,7 @@ package data_access.social;
 
 import java.time.Clock;
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.Set;
 import java.util.stream.Stream;
 
@@ -63,25 +61,6 @@ public final class CardStore implements ProfileDataAccessInterface {
         });
     }
 
-    /**
-     * Identifies public common ground on a still-active introduction.
-     * @param actor requesting account
-     * @param peer offered student
-     * @return approved topic codes without any private text
-     */
-    public List<String> offeredTopics(String actor, String peer) {
-        final ProfileCard card = introduction(actor, peer);
-        final String shared = card.getSharedPreference();
-        List<String> topics = List.of();
-        if (card.getFormats().contains(shared)) {
-            topics = List.of("SHARED_FORMAT");
-        }
-        else if (card.getInterests().contains(shared)) {
-            topics = List.of("SHARED_INTERESTS");
-        }
-        return topics;
-    }
-
     private static String sharedPreference(SocialRows rows, String actor, ProfileForm form) {
         final JSONObject own = metadata(rows, actor);
         final var common = Stream.of(list(own.optJSONArray(FORMATS)).stream().filter(form.getFormats()::contains),
@@ -91,6 +70,21 @@ public final class CardStore implements ProfileDataAccessInterface {
     }
 
     @Override
+    public boolean writeIfUnchanged(String id, ProfileForm original, ProfileForm form) {
+        return transactions.transact(true, rows -> {
+            final boolean unchanged = read(rows, id).hasSameAnswers(original);
+            if (unchanged) {
+                write(rows, id, form);
+            }
+            return unchanged;
+        });
+    }
+
+    /**
+     * Populates a profile during demo seeding.
+     * @param id seeded account ID
+     * @param form profile for the account
+     */
     public void write(String id, ProfileForm form) {
         transactions.transact(true, rows -> write(rows, id, form));
     }
@@ -145,12 +139,6 @@ public final class CardStore implements ProfileDataAccessInterface {
         if (array != null) {
             array.forEach(value -> result.add(value.toString()));
         }
-        return result;
-    }
-
-    static Map<String, Integer> weights(SocialRows rows, String actor) {
-        final Map<String, Integer> result = new HashMap<>();
-        rows.entries("weights", actor).forEach((key, value) -> result.put(key, Integer.valueOf(value)));
         return result;
     }
 }

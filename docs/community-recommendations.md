@@ -2,11 +2,11 @@
 
 As a student, I want to find communities that match my interests and the topics I explore so I can decide which group's events to browse next.
 
-Open **Activities → Find communities**, pick a row and choose **Browse events**. The event feed opens with that community selected. The directory includes accessible communities even when they have no events. The current campus catalogue is public to every signed-in student.
+Open **Community → Find communities**, pick a row and choose **Browse events**. The event feed opens with that community selected. The directory includes accessible communities even when they have no events. The current campus catalogue is public to every signed-in student.
 
 ## What changes after browsing
 
-A student starts with no selected interests and no history. These are the first two rows of their directory during the SQLite demonstration.
+The automated SQLite example starts with an account that has no stored interests or history. These are its first two rows. A new student using the app selects at least one interest during sign-up, so their first directory already reflects that choice.
 
 | When the student opens the directory | First | Second |
 | --- | --- | --- |
@@ -25,9 +25,9 @@ With Java 11 and Maven, launch a temporary seeded campus.
 mvn compile org.codehaus.mojo:exec-maven-plugin:3.5.0:java -Dexec.mainClass=app.Main -Dexec.args=--dev-user=gracie
 ```
 
-Open **Activities → Find communities** and follow a suggestion to its events. To see a change after one visit, compare two communities with the same declared-interest status and no prior activity. Open the lower-ranked community and read its feed for ten seconds in the focused window. **Find communities** reloads the order. For a persistent account, launch with `-Dexec.args=--sqlite` and sign in from the same working directory on each launch.
+Open **Community → Find communities** and follow a suggestion to its events. To see a change after one visit, compare two communities with the same declared-interest status and no prior activity. Open the lower-ranked community and read its feed for ten seconds in the focused window. **Find communities** reloads the order. For a persistent account, launch with `-Dexec.args=--sqlite` and sign in from the same working directory on each launch.
 
-Replay the two-day example immediately using a temporary SQLite database. The test drives the Activities tab buttons and table, advances two Toronto dates and supplies controlled foreground time to the production dwell controller. It also verifies the saved order on a third launch.
+Replay the two-day example immediately using a temporary SQLite database. The test drives the Community tab buttons and table, advances two Toronto dates and supplies controlled foreground time to the production dwell controller. It also verifies the saved order on a third launch.
 
 ```sh
 mvn -Dtest=CommunityDirectoryFlowTest test

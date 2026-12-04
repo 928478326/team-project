@@ -62,8 +62,8 @@ final class ActivityDetails extends JPanel {
             host.setText("Hosted by " + row.getCreatorDisplayName() + "    /    " + row.getJoinedCount()
                     + " of " + row.getCapacity() + " going");
             String text = row.getDescription();
-            if (!row.getReason().isEmpty()) {
-                text = text + "\n\n" + row.getReason();
+            if (!row.getExplanation().isEmpty()) {
+                text = text + "\n\n" + row.getExplanation();
             }
             description.setText(text);
         }

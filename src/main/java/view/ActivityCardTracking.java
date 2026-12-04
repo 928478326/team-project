@@ -1,5 +1,7 @@
 package view;
 
+import java.util.function.Predicate;
+
 import javax.swing.JComponent;
 import javax.swing.JScrollPane;
 import javax.swing.SwingUtilities;
@@ -12,17 +14,25 @@ import interface_adapter.recommendation_history.VisibleImpressionController;
 public final class ActivityCardTracking {
     private final ActiveDwellController views;
     private final VisibleImpressionController impressions;
+    private final Predicate<JComponent> foreground;
     private RecommendationExposure exposure;
     private RecommendationTracking detail;
 
     public ActivityCardTracking(ActiveDwellController views, VisibleImpressionController impressions) {
+        this(views, impressions, RecommendationRegion::inForeground);
+    }
+
+    ActivityCardTracking(ActiveDwellController views, VisibleImpressionController impressions,
+            Predicate<JComponent> foreground) {
+        this.foreground = foreground;
         this.views = views;
         this.impressions = impressions;
     }
 
     void bind(ActivityFeed feed, JScrollPane scroll, JComponent details, SessionViewModel session) {
-        exposure = new RecommendationExposure(feed, session, impressions, feed::visibleIds);
-        detail = new RecommendationTracking(details, session, views);
+        exposure = new RecommendationExposure(feed, session, impressions, feed::visibleIds,
+                () -> foreground.test(feed));
+        detail = new RecommendationTracking(details, session, views, () -> foreground.test(details));
         scroll.getViewport().addChangeListener(event -> exposure.refresh());
     }
 

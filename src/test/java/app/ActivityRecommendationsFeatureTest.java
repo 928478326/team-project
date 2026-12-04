@@ -14,6 +14,7 @@ import java.time.Clock;
 import java.time.Instant;
 import java.util.List;
 import java.util.Set;
+import java.util.concurrent.FutureTask;
 import java.util.function.Predicate;
 
 import javax.swing.JButton;
@@ -63,6 +64,22 @@ class ActivityRecommendationsFeatureTest {
     }
 
     @Test
+    void losingTheLastSeatKeepsTheJoinErrorAfterTheRecommendedListRefreshes(@TempDir Path folder)
+            throws Exception {
+        final var campus = accounts(folder.resolve("last-seat.db").toString());
+        campus.createEventDataAccess().saveEvent(new Event("last", "study", OBSERVER, STUDY, "", 1,
+                NOW.plusSeconds(3600)));
+        SwingUtilities.invokeAndWait(() -> {
+            final var first = open(campus, ACTOR);
+            final var second = open(campus, OBSERVER);
+            tryLastSeat(first);
+            tryLastSeat(second);
+            find(first, JLabel.class, label -> label.getText().equals("You joined the event (1/1 spots filled)."));
+            find(second, JLabel.class, label -> label.getText().equals("This event is full (1/1 spots filled)."));
+        });
+    }
+
+    @Test
     void savedAvailabilitySurveyBreaksAnInterestTieAndExplainsOnlyVerifiedFacts(@TempDir Path folder) throws Exception {
         final var campus = accounts(folder.resolve("priority.db").toString());
         new CardStore(campus.socialTransactions()).write(ACTOR, new ProfileForm(Set.of(), Set.of("study"),
@@ -95,7 +112,7 @@ class ActivityRecommendationsFeatureTest {
         seed(campus, "open", "study", STUDY);
         campus.createEventDataAccess().saveEvent(new Event("past", "gaming", OBSERVER, GAMES, "", 4,
                 NOW.minusSeconds(3600)));
-        final var setup = new java.util.concurrent.FutureTask<>(() -> open(campus, ACTOR));
+        final var setup = new FutureTask<>(() -> open(campus, ACTOR));
         SwingUtilities.invokeAndWait(setup);
         final MainShellView shell = setup.get();
         executeSql(file, "ALTER TABLE activity_views RENAME TO unavailable_views");
@@ -116,24 +133,70 @@ class ActivityRecommendationsFeatureTest {
     }
 
     @Test
-    void failedBrowseClearsTilesAndRetryRecovers(@TempDir Path folder) throws Exception {
+    void leavingRecommendationsClearsPersonalRowsIfTheCatalogReadFails(@TempDir Path folder) throws Exception {
         final String file = folder.resolve("catalog.db").toString();
         final var campus = accounts(file);
         seed(campus, "open", "study", STUDY);
-        final var setup = new java.util.concurrent.FutureTask<>(() -> open(campus, ACTOR));
+        final var setup = new FutureTask<>(() -> open(campus, ACTOR));
         SwingUtilities.invokeAndWait(setup);
         final var shell = setup.get();
         executeSql(file, "ALTER TABLE events RENAME TO unavailable_events");
+
         SwingUtilities.invokeAndWait(() -> {
             button(shell, "Explore").doClick();
             assertNull(search(shell, JButton.class, ActivityRecommendationsFeatureTest::isTile));
+            find(shell, JLabel.class, item -> item.getText().contains("Could not load events"));
+        });
+    }
+
+    @Test
+    void switchingBackToBrowsePreservesItsOwnFailureFeedbackAndRows(@TempDir Path folder) throws Exception {
+        final String file = folder.resolve("browse.db").toString();
+        final var campus = accounts(file);
+        seed(campus, "open", "study", STUDY);
+        final var setup = new FutureTask<>(() -> {
+            final var shell = open(campus, ACTOR);
+            button(shell, "Explore").doClick();
+            assertEquals(STUDY, firstEvent(shell));
+            return shell;
+        });
+        SwingUtilities.invokeAndWait(setup);
+        final var shell = setup.get();
+        executeSql(file, "ALTER TABLE events RENAME TO unavailable_events");
+
+        SwingUtilities.invokeAndWait(() -> {
+            find(shell, JButton.class, button -> "Refresh".equals(button.getText())).doClick();
+            assertEquals(STUDY, firstEvent(shell));
             find(shell, JLabel.class, label -> label.getText().contains("Could not load events"));
         });
-        executeSql(file, "ALTER TABLE unavailable_events RENAME TO events");
-        SwingUtilities.invokeAndWait(() -> {
-            button(shell, "Refresh").doClick();
-            assertEquals(STUDY, firstEvent(shell));
-        });
+    }
+
+    @Test
+    void switchingAccountsClearsThePreviousStudentsRecommendationDetails(@TempDir Path folder) throws Exception {
+        final var campus = accounts(folder.resolve("switch.db").toString());
+        seed(campus, "open", "study", STUDY);
+        campus.joinEventDataAccess().joinAtomically(OBSERVER, "open", NOW);
+        SwingUtilities.invokeAndWait(() -> verifyAccountSwitch(campus));
+    }
+
+    private static void tryLastSeat(MainShellView shell) {
+        assertEquals(STUDY, firstEvent(shell));
+        tile(shell, STUDY).doClick();
+        find(shell, JButton.class, button -> "Join event".equals(button.getText())).doClick();
+        assertNull(search(shell, JButton.class, ActivityRecommendationsFeatureTest::isTile));
+    }
+
+    private static void verifyAccountSwitch(DataAccessBundle campus) {
+        final var session = new SessionViewModel();
+        session.setState(SessionState.loggedIn(ACTOR, ACTOR, ACTOR));
+        final var shell = open(campus, session);
+        tile(shell, STUDY).doClick();
+        find(shell, JTextArea.class, area -> area.getText().contains("Open event in"));
+
+        session.setState(SessionState.loggedIn(OBSERVER, OBSERVER, OBSERVER));
+        session.firePropertyChanged();
+        assertNull(search(shell, JButton.class, ActivityRecommendationsFeatureTest::isTile));
+        assertNull(search(shell, JTextArea.class, area -> area.getText().contains("Open event in")));
     }
 
     private static void executeSql(String file, String sql) throws SQLException {
@@ -154,7 +217,7 @@ class ActivityRecommendationsFeatureTest {
         assertTrue(campus.rateBuddyDataAccess().saveIfEligible(new BuddyRating(ACTOR, OBSERVER, "past", answer, NOW)));
     }
 
-    private static DataAccessBundle accounts(String file) {
+    static DataAccessBundle accounts(String file) {
         final var campus = new SqliteDataAccessBundle(file);
         for (String actor : List.of(ACTOR, OBSERVER)) {
             assertTrue(campus.signupDataAccess().saveUser(new CommonUserFactory().create(actor, actor, "hash")));
@@ -174,7 +237,7 @@ class ActivityRecommendationsFeatureTest {
         find(shell, JTextArea.class, area -> area.getText().contains("fits topics you have explored"));
     }
 
-    private static String firstEvent(MainShellView shell) {
+    static String firstEvent(MainShellView shell) {
         final var first = find(shell, JButton.class, ActivityRecommendationsFeatureTest::isTile);
         return accessibleName(first).substring(tileName("").length());
     }
@@ -195,13 +258,17 @@ class ActivityRecommendationsFeatureTest {
         return find(shell, JButton.class, value -> tileName(title).equals(accessibleName(value)));
     }
 
-    private static void seed(DataAccessBundle campus, String id, String topic, String title) {
+    static void seed(DataAccessBundle campus, String id, String topic, String title) {
         campus.createEventDataAccess().saveEvent(new Event(id, topic, OBSERVER, title, "", 4, NOW.plusSeconds(3600)));
     }
 
-    private static MainShellView open(DataAccessBundle campus, String actor) {
+    static MainShellView open(DataAccessBundle campus, String actor) {
         final var session = new SessionViewModel();
         session.setState(SessionState.loggedIn(actor, actor, actor));
+        return open(campus, session);
+    }
+
+    private static MainShellView open(DataAccessBundle campus, SessionViewModel session) {
         final var shell = new MainShellView(session);
         final var feature = new CommunityFeature(shell, session);
         feature.wire(campus, CLOCK, AppBuilder.TORONTO_ZONE);

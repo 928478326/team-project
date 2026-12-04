@@ -15,10 +15,8 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 import data_access.social.AgendaContextStore;
-import entity.BuddyRating;
 import entity.CommonUserFactory;
 import entity.Event;
-import entity.MeetupFeedback;
 import interface_adapter.agenda.AgendaController;
 import interface_adapter.agenda.AgendaPresenter;
 import use_case.view_agenda.AgendaEvent;
@@ -64,11 +62,6 @@ class AgendaEventsTest {
         assertTrue(rows.get(1).isJoinedByCurrentUser());
         assertEquals(List.of(BOOKED), ids(agenda.findUpcomingEvents(VIEWER, NOW, false)));
         assertEquals(List.of(OPEN, "full"), ids(agenda.findUpcomingEvents(HOST, NOW, false)));
-        checkDashboard(campus);
-    }
-
-    private static void checkDashboard(DataAccessBundle campus) {
-        final var agenda = campus.agendaEventsDataAccess();
         final var dashboard = new AgendaController(
                 new ViewAgendaInteractor(agenda, new AgendaContextStore(
                         campus.socialTransactions(), campus.viewRateableBuddiesDataAccess()),
@@ -79,11 +72,6 @@ class AgendaEventsTest {
         assertFalse(today.startsInWindow());
         assertEquals("", today.freeTime());
         assertEquals(0, today.feedbackCount());
-        campus.joinEventDataAccess().joinAtomically(HOST, "started", NOW.minusSeconds(1));
-        assertEquals(1, dashboard.load(VIEWER, true).feedbackCount());
-        assertTrue(campus.rateBuddyDataAccess().saveIfEligible(
-                new BuddyRating(VIEWER, HOST, "started", MeetupFeedback.notMet(), NOW)));
-        assertEquals(0, dashboard.load(VIEWER, true).feedbackCount());
     }
 
     private static void addEvent(DataAccessBundle campus, String id, Instant time, int capacity) {

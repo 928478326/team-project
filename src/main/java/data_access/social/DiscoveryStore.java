@@ -4,7 +4,7 @@ import java.time.Instant;
 import java.util.Set;
 import java.util.function.ToIntBiFunction;
 
-import entity.DiscoveryPreferences;
+import entity.MatchFactors;
 import entity.WeeklyTimes;
 
 /** Reads the existing event feed's per-account category and schedule preferences. */
@@ -24,9 +24,12 @@ public final class DiscoveryStore {
     public ToIntBiFunction<String, Instant> eventScorer(String actor) {
         return transactions.transact(false, rows -> {
             final Set<String> interests = rows.interests(actor);
-            final DiscoveryPreferences model = new DiscoveryPreferences(CardStore.weights(rows, actor));
             final String times = CardStore.metadata(rows, actor).optString(TIMES);
-            return (category, starts) -> model.score(interests, Set.of(category)) + WeeklyTimes.bonus(times, starts);
+            return (category, starts) -> {
+                final int interest = Boolean.compare(interests.contains(category), false);
+                final int available = Boolean.compare(WeeklyTimes.includes(times, starts), false);
+                return (int) new MatchFactors(interest, 0, available, 0, false).withHistory(0);
+            };
         });
     }
 }

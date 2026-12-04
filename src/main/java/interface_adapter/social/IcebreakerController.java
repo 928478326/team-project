@@ -2,35 +2,35 @@ package interface_adapter.social;
 
 import java.util.function.Supplier;
 
-import use_case.suggest_icebreaker.IntroductionOpenerInputBoundary;
+import use_case.discover_people.IcebreakerInputBoundary;
 
-/** Captures the account used by an asynchronous introduction request. */
+/** Binds a deferred suggestion to the account that clicked the button. */
 public final class IcebreakerController {
-    private final Supplier<String> user;
-    private final IntroductionOpenerInputBoundary openers;
+    private final Supplier<String> currentStudent;
+    private final IcebreakerInputBoundary openers;
 
-    public IcebreakerController(Supplier<String> user, IntroductionOpenerInputBoundary openers) {
-        this.user = user;
+    public IcebreakerController(Supplier<String> currentStudent, IcebreakerInputBoundary openers) {
+        this.currentStudent = currentStudent;
         this.openers = openers;
     }
 
     /**
-     * Captures a request for the current account.
-     * @param peer offered card
-     * @return task for the background worker
+     * Invokes the provider from the worker and returns the final consent check for the view.
+     * @param viewer account that opened the deck
+     * @param peer student on the selected card
+     * @return the question reader for the display callback
      */
-    public Supplier<String> forPeer(String peer) {
-        final String actor = user.get();
+    public Supplier<String> prepare(String viewer, String peer) {
+        requireViewer(viewer);
+        final var question = openers.prepare(viewer, peer);
         return () -> {
-            checkActor(actor);
-            final String result = openers.suggest(actor, peer);
-            checkActor(actor);
-            return result;
+            requireViewer(viewer);
+            return question.get();
         };
     }
 
-    private void checkActor(String actor) {
-        if (actor.isBlank() || !actor.equals(user.get())) {
+    private void requireViewer(String viewer) {
+        if (!viewer.equals(currentStudent.get())) {
             throw new IllegalArgumentException("The signed-in student has changed.");
         }
     }

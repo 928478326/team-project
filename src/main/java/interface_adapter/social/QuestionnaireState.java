@@ -7,55 +7,50 @@ import use_case.social_profile.ProfileForm;
 
 /** Display data for the signed-in student’s editable questionnaire. */
 public final class QuestionnaireState {
-    private final Set<String> goals;
-    private final Set<String> interests;
-    private final Set<String> formats;
-    private final String visibility;
-    private final String bio;
-    private final List<String> photos;
-    private final String times;
-    private final String place;
+    private final String owner;
+    private final ProfileForm answers;
 
-    QuestionnaireState(ProfileForm data) {
-        goals = data.getGoals();
-        interests = data.getInterests();
-        formats = data.getFormats();
-        visibility = data.getVisibility();
-        bio = data.getBio();
-        photos = data.getPhotos();
-        times = data.getAvailability().getTimes();
-        place = data.getAvailability().getPlace();
+    QuestionnaireState(String owner, ProfileForm answers) {
+        this.owner = owner;
+        this.answers = answers;
+    }
+
+    ProfileForm originalFor(String actor) {
+        if (!owner.equals(actor)) {
+            throw new IllegalStateException("This questionnaire belongs to a different account.");
+        }
+        return answers;
     }
 
     public Set<String> getGoals() {
-        return goals;
+        return answers.getGoals();
     }
 
     public Set<String> getInterests() {
-        return interests;
+        return answers.getInterests();
     }
 
     public Set<String> getFormats() {
-        return formats;
+        return answers.getFormats();
     }
 
     public String getVisibility() {
-        return visibility;
+        return answers.getVisibility();
     }
 
     public String getBio() {
-        return bio;
+        return answers.getBio();
     }
 
     public List<String> getPhotos() {
-        return photos;
+        return answers.getPhotos();
     }
 
     public String getTimes() {
-        return times;
+        return answers.getAvailability().getTimes();
     }
 
     public String getPlace() {
-        return place;
+        return answers.getAvailability().getPlace();
     }
 }

@@ -7,6 +7,7 @@ import java.util.Collection;
 import java.util.List;
 import java.util.TreeSet;
 import java.util.concurrent.CompletableFuture;
+import java.util.function.Supplier;
 
 import javax.swing.BorderFactory;
 import javax.swing.Box;
@@ -15,6 +16,7 @@ import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.SwingUtilities;
 
+import interface_adapter.social.PublicCardState;
 import interface_adapter.social.SocialController;
 
 /** A student's public profile, shown within the feature from which the visitor arrived. */
@@ -30,18 +32,23 @@ final class PublicProfilePage extends JPanel {
     }
 
     static void open(Component source, SocialController controller, String id, String backLabel) {
-        open(source, controller, id, backLabel, false);
+        open(source, controller, id, backLabel, false, () -> { });
     }
 
-    static void open(Component source, SocialController controller, String id, String backLabel, boolean reserved) {
+    static void open(Component source, SocialController controller, String id, String backLabel, boolean reserved,
+            Runnable restored) {
         final var page = new PublicProfilePage();
-        MainShellView.containing(source).showDetail(page, backLabel);
+        MainShellView.containing(source).showDetail(page, backLabel, restored);
         page.load(controller, id, reserved);
     }
 
     private void load(SocialController controller, String id, boolean reserved) {
         showMessage("Loading profile...", null);
-        CompletableFuture.supplyAsync(() -> controller.card(id, reserved)).whenCompleteAsync((card, failure) -> {
+        Supplier<PublicCardState> lookup = () -> controller.card(id);
+        if (reserved) {
+            lookup = () -> controller.introduction(id);
+        }
+        CompletableFuture.supplyAsync(lookup).whenCompleteAsync((card, failure) -> {
             if (MainShellView.containing(this) != null && failure == null) {
                 render(card.getName(), card.getBio(), card.getPhotos(), card.getInterests(), card.getGoals(),
                         card.getFormats());

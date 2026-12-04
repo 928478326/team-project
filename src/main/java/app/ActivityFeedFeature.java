@@ -14,6 +14,7 @@ import interface_adapter.community.RecommendEventsPresenter;
 import interface_adapter.recommendation_history.ActiveDwellController;
 import interface_adapter.recommendation_history.VisibleImpressionController;
 import use_case.browse_events.BrowseEventsInteractor;
+import use_case.recommend_events.PreferenceEventRanking;
 import use_case.recommend_events.RecommendEventsInteractor;
 import use_case.recommendation_history.ImpressionInputBoundary.Surface;
 import view.ActivityCardTracking;
@@ -32,10 +33,10 @@ final class ActivityFeedFeature {
         final var history = new RecommendationHistoryFeature(dataAccessBundle, clock);
         view.enableTracking(new ActivityCardTracking(new ActiveDwellController(history.views()),
                 new VisibleImpressionController(history.impressions(), Surface.EVENT)));
-        final var ranking = new ActivityRankingAdapter(history::rankerAt);
         final var preferences = new ActivityPreferencesStore(dataAccessBundle.socialTransactions());
+        final var ranking = new PreferenceEventRanking(preferences, new ActivityRankingAdapter(history::ranker));
         final var recommendations = new RecommendEventsInteractor(dataAccessBundle.recommendEventsDataAccess(), ranking,
-                preferences, new RecommendEventsPresenter(model, zoneId), clock);
+                new RecommendEventsPresenter(model, zoneId), clock);
         view.setFeedController(new CommunityFeedController(new BrowseEventsController(browseInteractor),
                 new RecommendEventsController(recommendations)));
     }

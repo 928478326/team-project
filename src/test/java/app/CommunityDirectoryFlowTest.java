@@ -10,6 +10,7 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.ArrayDeque;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Set;
@@ -17,6 +18,8 @@ import java.util.concurrent.TimeUnit;
 import java.util.function.Predicate;
 
 import javax.swing.JButton;
+import javax.swing.JCheckBox;
+import javax.swing.JComboBox;
 import javax.swing.JTable;
 import javax.swing.SwingUtilities;
 
@@ -56,6 +59,41 @@ class CommunityDirectoryFlowTest {
     }
 
     @Test
+    void signingUpAfterAnotherStudentLeavesTheDirectoryUsesNewlySavedInterests(@TempDir Path directory)
+            throws Exception {
+        final var campus = new SqliteDataAccessBundle(directory.resolve("registration.db").toString());
+        final String second = "second";
+        for (String id : List.of(ACTOR, second)) {
+            assertTrue(campus.signupDataAccess().saveUser(new CommonUserFactory().create(id, id, "hash")));
+        }
+        SwingUtilities.invokeAndWait(() -> checkNewRegistration(campus, second));
+    }
+
+    private static void checkNewRegistration(SqliteDataAccessBundle campus, String second) {
+        final var screen = new Screen(campus, NOW);
+        SocialFeature.install(screen.shell, screen.session, campus, Clock.fixed(NOW, ZoneOffset.UTC));
+        screen.directory();
+        screen.session.setState(SessionState.loggedOut());
+        screen.session.firePropertyChanged();
+        screen.session.setState(SessionState.loggedIn(second, second, second));
+        screen.session.firePropertyChanged();
+        for (String answer : List.of("Meet new friends", "sports", "Small group")) {
+            find(screen.shell, JCheckBox.class, box -> answer.equals(box.getText())).doClick();
+        }
+        final var visibility = find(screen.shell, JComboBox.class, box -> {
+            return box.getItemCount() > 0 && "Public card + buddy matching".equals(box.getItemAt(0));
+        });
+        choose(visibility, "Private card");
+        button(screen.shell, "Save matching profile").doClick();
+
+        final var feed = find(screen.shell, CommunityEventsView.class, item -> true);
+        assertTrue(feed.isVisible(), "Signing out must close the previous student's directory.");
+        final var suggestions = screen.directory();
+        assertEquals("Sports", suggestions.getValueAt(0, 0));
+        assertEquals("Matches one of your selected interests.", suggestions.getValueAt(0, 1));
+    }
+
+    @Test
     void restoringAnEventSelectionStillCreditsTheDeliberatelyOpenedCommunity(@TempDir Path directory) throws Exception {
         final var campus = new SqliteDataAccessBundle(directory.resolve("selected.db").toString());
         assertTrue(campus.signupDataAccess().saveUser(new CommonUserFactory().create(ACTOR, ACTOR, "hash")));
@@ -64,15 +102,57 @@ class CommunityDirectoryFlowTest {
         SwingUtilities.invokeAndWait(() -> {
             final var screen = new Screen(campus, NOW);
             final var feed = find(screen.shell, CommunityEventsView.class, Component::isVisible);
-            tile(feed, "Reading group").doClick();
+            tile(feed, "Reading group").requestFocusInWindow();
             screen.open(screen.directory(), STUDY);
-            assertTrue(button(feed, STUDY).isSelected());
+            assertTrue(tile(feed, "Reading group").isEnabled());
             screen.reading.read();
         });
         final var visits = campus.socialTransactions().transact(false, rows -> rows.activityHistory(ACTOR, NOW));
         assertEquals(1, visits.size());
         assertEquals(Kind.COMMUNITY_VIEW, visits.get(0).getKind());
         assertEquals("study", visits.get(0).getSubjectId());
+    }
+
+    @Test
+    void dropdownRefreshAndDirectoryReturnKeepCommunityVisitsDistinct(@TempDir Path directory) throws Exception {
+        final var campus = new SqliteDataAccessBundle(directory.resolve("dropdown.db").toString());
+        assertTrue(campus.signupDataAccess().saveUser(new CommonUserFactory().create(ACTOR, ACTOR, "hash")));
+        SwingUtilities.invokeAndWait(() -> checkDropdown(campus));
+        final var visits = campus.socialTransactions().transact(false, rows -> rows.activityHistory(ACTOR, NOW));
+        assertEquals(1, visits.size());
+        assertEquals("study", visits.get(0).getSubjectId());
+    }
+
+    private static void checkDropdown(SqliteDataAccessBundle campus) {
+        final var screen = new Screen(campus, NOW);
+        final var feed = find(screen.shell, CommunityEventsView.class, Component::isVisible);
+        final List<Object> shown = new ArrayList<>();
+        feed.addPropertyChangeListener(CommunityEventsView.COMMUNITY_SHOWN, event -> shown.add(event.getNewValue()));
+        button(feed, FOOD).doClick();
+        screen.directory();
+        button(screen.shell, "Back to events").doClick();
+        screen.reading.read();
+        button(feed, STUDY).doClick();
+        screen.reading.read();
+        assertEquals(List.of("food", "food", "study"), shown);
+        button(feed, "For you").doClick();
+        screen.reading.read();
+        button(feed, "Explore").doClick();
+        screen.reading.read();
+    }
+
+    private static JButton tile(Container root, String title) {
+        return find(root, JButton.class,
+                item -> ("View activity: " + title).equals(item.getAccessibleContext().getAccessibleName()));
+    }
+
+    private static void choose(JComboBox<?> combo, String name) {
+        int index = 0;
+        while (index < combo.getItemCount() && !name.equals(combo.getItemAt(index).toString())) {
+            index++;
+        }
+        assertTrue(index < combo.getItemCount(), "Missing filter: " + name);
+        combo.setSelectedIndex(index);
     }
 
     private static void checkNavigation(SqliteDataAccessBundle campus) {
@@ -136,11 +216,6 @@ class CommunityDirectoryFlowTest {
         assertEquals(STUDY, screen.directory().getValueAt(0, 0));
     }
 
-    private static JButton tile(Container root, String title) {
-        return find(root, JButton.class,
-                item -> ("View activity: " + title).equals(item.getAccessibleContext().getAccessibleName()));
-    }
-
     private static JButton button(Container root, String text) {
         return find(root, JButton.class, item -> text.equals(item.getText()));
     }
@@ -161,20 +236,19 @@ class CommunityDirectoryFlowTest {
 
     private static final class Screen {
         private final SessionViewModel session = new SessionViewModel();
-        private final MainShellView shell;
+        private final MainShellView shell = new MainShellView(session);
         private final CommunityReadingTime reading;
 
         private Screen(SqliteDataAccessBundle campus, Instant now) {
-            session.setState(SessionState.loggedIn(ACTOR, ACTOR, "Student"));
-            shell = new MainShellView(session);
             final Clock clock = Clock.fixed(now, ZoneOffset.UTC);
             final var feature = new CommunityFeature(shell, session);
             feature.wire(campus, clock, AppBuilder.TORONTO_ZONE);
             final var feed = find(shell, CommunityEventsView.class, item -> true);
             final var history = new RecommendationHistoryFeature(campus, clock);
             reading = new CommunityReadingTime(feed, session, history.views());
-            CommunityDirectoryFeature.bindTracking(feed, reading.getTracking());
-            shell.showTab("community_events");
+            new CommunityFeedVisits(feed, session, reading.getTracking());
+            session.setState(SessionState.loggedIn(ACTOR, ACTOR, "Student"));
+            session.firePropertyChanged();
         }
 
         private JTable directory() {

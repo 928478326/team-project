@@ -17,7 +17,7 @@ import okhttp3.OkHttpClient;
 import okhttp3.Request;
 import okhttp3.RequestBody;
 import okhttp3.Response;
-import use_case.suggest_icebreaker.IcebreakerGateway;
+import use_case.discover_people.IcebreakerGateway;
 
 /** Lets Gemini select one eligible opener ID without receiving profile text or identifiers. */
 public final class GeminiIcebreakerGateway implements IcebreakerGateway {

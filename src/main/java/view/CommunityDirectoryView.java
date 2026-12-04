@@ -90,6 +90,9 @@ public final class CommunityDirectoryView extends JPanel {
                 if (!actor.equals(session.getState().getUserId())) {
                     clear();
                 }
+                if (!session.getState().isLoggedIn() && isVisible()) {
+                    back.run();
+                }
             });
         });
     }

@@ -1,6 +1,7 @@
 package view;
 
 import java.awt.BorderLayout;
+import java.util.concurrent.ForkJoinPool;
 
 import javax.swing.JButton;
 import javax.swing.JLabel;
@@ -43,8 +44,14 @@ public final class SocialSession {
         shell.addFeatureTab(CampusRoute.INTRO.key(), "Introductions", introPage, this::updateIntroductions);
         presenter.addPropertyChangeListener(event -> {
             deck = new DiscoveryDeck(controller, presenter.getState(), this::updateIntroductions,
-                    session, impressions, openers);
+                    session, impressions, openers, ForkJoinPool.commonPool());
             updateIntroductions();
+        });
+        controller.addMatchingListener(event -> {
+            if (Boolean.FALSE.equals(event.getNewValue())) {
+                deck = null;
+                updateIntroductions();
+            }
         });
         session.addPropertyChangeListener(event -> {
             if (SwingUtilities.isEventDispatchThread()) {
@@ -76,7 +83,7 @@ public final class SocialSession {
     private void enterOrRegister() {
         try {
             if (controller.mine().getVisibility().isEmpty()) {
-                shell.setRegistration(new QuestionnairePanel(controller, this::finishRegistration));
+                shell.setRegistration(new QuestionnairePanel(controller, form -> finishRegistration()));
             }
             else {
                 finishRegistration();

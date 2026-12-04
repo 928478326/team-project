@@ -24,14 +24,14 @@ import org.junit.jupiter.api.Test;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
 import okhttp3.OkHttpClient;
-import use_case.suggest_icebreaker.IcebreakerInteractor;
+import use_case.discover_people.IcebreakerGateway.Topic;
+import use_case.discover_people.IcebreakerInteractor;
 
 /** Exercises the real Gemini adapter over loopback using synthetic credentials. */
 class GeminiIcebreakerGatewayTest {
     private static final String LOCAL = "Which topic would you like to study together?";
     private static final String OTHER = "What kind of meetup would you enjoy?";
-    private static final List<String> REASONS = List.of("SHARED_COURSE", "SHARED_FORMAT", "PRIVATE-NAME",
-            "POSITIVE_MEETUP", "FRI 19:00", "someone@example.com");
+    private static final List<Topic> REASONS = List.of(Topic.SHARED_COURSE, Topic.SHARED_FORMAT);
     private final AtomicReference<String> response = new AtomicReference<>(candidate("STOP", "\"SHARED_FORMAT\""));
     private final AtomicReference<JSONObject> request = new AtomicReference<>();
     private final AtomicReference<String> header = new AtomicReference<>();
@@ -100,7 +100,8 @@ class GeminiIcebreakerGatewayTest {
         });
         final var gateway = new GeminiIcebreakerGateway("synthetic-key", endpoint + "/slow", client);
         try {
-            assertEquals(LOCAL, new IcebreakerInteractor(gateway).suggest(REASONS));
+            final var openers = new IcebreakerInteractor(gateway, (viewer, peer) -> REASONS);
+            assertEquals(LOCAL, openers.prepare("viewer", "peer").get());
             assertEquals(0, arrived.getCount());
         }
         finally {
@@ -110,7 +111,7 @@ class GeminiIcebreakerGatewayTest {
 
     private String suggest(String key) {
         final var gateway = new GeminiIcebreakerGateway(key, endpoint, new OkHttpClient());
-        return new IcebreakerInteractor(gateway).suggest(REASONS);
+        return new IcebreakerInteractor(gateway, (viewer, peer) -> REASONS).prepare("viewer", "peer").get();
     }
 
     private static String candidate(String finish, String text) {

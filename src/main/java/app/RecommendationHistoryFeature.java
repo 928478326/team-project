@@ -1,7 +1,6 @@
 package app;
 
 import java.time.Clock;
-import java.time.Instant;
 
 import data_access.social.BehaviorHistoryStore;
 import data_access.social.ImpressionStore;
@@ -48,9 +47,5 @@ public final class RecommendationHistoryFeature {
      */
     public RankCandidatesInputBoundary ranker(RankCandidatesOutputBoundary presenter) {
         return new RankCandidatesInteractor(store, clock, presenter);
-    }
-
-    RankCandidatesInputBoundary rankerAt(Instant asOf, RankCandidatesOutputBoundary presenter) {
-        return new RankCandidatesInteractor(store, Clock.fixed(asOf, clock.getZone()), presenter);
     }
 }

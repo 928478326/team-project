@@ -26,7 +26,7 @@ public final class ActivityPreferences {
      */
     public Match match(String community, Instant start) {
         final boolean topic = interests.contains(community);
-        final boolean time = WeeklyTimes.bonus(weeklyTimes, start) > 0;
+        final boolean time = WeeklyTimes.includes(weeklyTimes, start);
         return new Match(topic, time, focus == Focus.INTERESTS && topic || focus == Focus.AVAILABILITY && time);
     }
 

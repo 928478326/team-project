@@ -15,5 +15,5 @@ public interface EventRanking {
      * @param candidates eligible activities
      * @return ranked activities
      */
-    List<EventItem> rank(String actor, Instant now, List<EventItem> candidates);
+    List<RankedActivity> rank(String actor, Instant now, List<EventItem> candidates);
 }
