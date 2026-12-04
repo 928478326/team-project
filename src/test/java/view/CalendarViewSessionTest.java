@@ -1,6 +1,8 @@
 package view;
 
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.awt.Component;
@@ -14,7 +16,6 @@ import java.util.concurrent.TimeUnit;
 import java.util.function.BooleanSupplier;
 
 import javax.swing.JButton;
-import javax.swing.JTextArea;
 import javax.swing.SwingUtilities;
 
 import org.junit.jupiter.api.Test;
@@ -55,7 +56,6 @@ class CalendarViewSessionTest {
                     new ViewCalendarPresenter(calendarViewModel, session, SwingUtilities::invokeLater), TORONTO)));
         });
         final CalendarView view = holder[0];
-        final JTextArea agenda = find(view, JTextArea.class);
         final JButton nextMonth = findButton(view, "Next >");
 
         signIn(ALICE);
@@ -70,7 +70,7 @@ class CalendarViewSessionTest {
             session.firePropertyChanged();
             view.refreshData();
         });
-        waitUntil(() -> agenda.getText().contains("Bob's review"));
+        waitUntil(() -> findButton(view, "Bob's review") != null);
 
         releaseAlice.countDown();
         assertTrue(aliceFinished.await(TIMEOUT_MS, TimeUnit.MILLISECONDS));
@@ -78,8 +78,8 @@ class CalendarViewSessionTest {
         Thread.sleep(300);
         flushEventQueue();
 
-        assertTrue(agenda.getText().contains("Bob's review"), agenda.getText());
-        assertFalse(agenda.getText().contains("Alice"), agenda.getText());
+        assertNotNull(findButton(view, "Bob's review"));
+        assertNull(findButton(view, "Alice's private study session"));
         assertTrue(nextMonth.isEnabled());
     }
 
@@ -105,7 +105,7 @@ class CalendarViewSessionTest {
         finally {
             releaseAlice.countDown();
         }
-        waitUntil(() -> nextMonth.isEnabled() && find(calendar[0], JTextArea.class).getText().contains("Alice"));
+        waitUntil(() -> nextMonth.isEnabled() && findButton(calendar[0], "Alice's private study session") != null);
     }
 
     private void signIn(String userId) throws Exception {
@@ -132,19 +132,6 @@ class CalendarViewSessionTest {
         // Twice: once for queued updates, once for anything those updates queued.
         SwingUtilities.invokeAndWait(() -> { });
         SwingUtilities.invokeAndWait(() -> { });
-    }
-
-    private static <T extends Component> T find(Container root, Class<T> type) {
-        T found = null;
-        for (Component child : root.getComponents()) {
-            if (found == null && type.isInstance(child)) {
-                found = type.cast(child);
-            }
-            else if (found == null && child instanceof Container) {
-                found = find((Container) child, type);
-            }
-        }
-        return found;
     }
 
     private static JButton findButton(Container root, String text) {

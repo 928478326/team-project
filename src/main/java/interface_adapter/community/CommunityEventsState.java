@@ -1,11 +1,14 @@
 package interface_adapter.community;
 
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
 
 import use_case.browse_events.BrowseEventsOutputData.EventItem;
+import use_case.recommend_events.RecommendEventsOutputData;
+import use_case.view_agenda.AgendaEvent;
 
 /**
  * UI state for the Community Events view.
@@ -19,6 +22,7 @@ public final class CommunityEventsState {
     private List<CommunityOption> communities = Collections.emptyList();
     private String statusMessage = "";
     private String errorMessage = "";
+    private boolean recommendationLoadError;
     private boolean clearCreateForm;
 
     public String getSelectedCommunityId() {
@@ -59,8 +63,26 @@ public final class CommunityEventsState {
         return errorMessage;
     }
 
+    /**
+     * Replaces the active feedback when a community action reports its result.
+     * @param errorMessage action error, or empty for success
+     */
     public void setErrorMessage(String errorMessage) {
         this.errorMessage = Objects.requireNonNullElse(errorMessage, "");
+        recommendationLoadError = false;
+    }
+
+    void setRecommendationLoadError(String message) {
+        setErrorMessage(message);
+        recommendationLoadError = true;
+    }
+
+    /**
+     * Identifies feedback that a successful recommendation reload can dismiss.
+     * @return whether the active error came from loading recommendations
+     */
+    public boolean hasRecommendationLoadError() {
+        return recommendationLoadError;
     }
 
     public boolean isClearCreateForm() {
@@ -107,10 +129,14 @@ public final class CommunityEventsState {
         private final String eventId;
         private final String communityId;
         private final String communityName;
+        private final String creatorId;
         private final String creatorDisplayName;
         private final String title;
         private final String description;
+        private final Instant startsAt;
         private final String startsAtDisplay;
+        private final String recommendationOwner;
+        private final String explanation;
         private final int joinedCount;
         private final int capacity;
         private final boolean joinedByCurrentUser;
@@ -120,14 +146,54 @@ public final class CommunityEventsState {
             this.eventId = item.getEventId();
             this.communityId = item.getCommunityId();
             this.communityName = item.getCommunityName();
+            this.creatorId = item.getCreatorId();
             this.creatorDisplayName = item.getCreatorDisplayName();
             this.title = item.getTitle();
             this.description = item.getDescription();
+            this.startsAt = item.getStartsAt();
+            this.startsAtDisplay = startsAtDisplay;
+            this.joinedCount = item.getJoinedCount();
+            this.capacity = item.getCapacity();
+            this.recommendationOwner = "";
+            this.explanation = "";
+            this.joinedByCurrentUser = item.isJoinedByCurrentUser();
+            this.openForJoin = item.isOpenForJoin();
+        }
+
+        public EventRow(AgendaEvent item, String startsAtDisplay) {
+            this.recommendationOwner = "";
+            this.explanation = "";
+            this.eventId = item.getEventId();
+            this.communityId = item.getCommunityId();
+            this.communityName = item.getCommunityName();
+            this.creatorId = item.getCreatorId();
+            this.creatorDisplayName = item.getCreatorDisplayName();
+            this.title = item.getTitle();
+            this.description = item.getDescription();
+            this.startsAt = item.getStartsAt();
             this.startsAtDisplay = startsAtDisplay;
             this.joinedCount = item.getJoinedCount();
             this.capacity = item.getCapacity();
             this.joinedByCurrentUser = item.isJoinedByCurrentUser();
             this.openForJoin = item.isOpenForJoin();
+        }
+
+        EventRow(RecommendEventsOutputData.EventItem item, String startsAtDisplay, String owner, String explanation) {
+            this.recommendationOwner = owner;
+            this.explanation = explanation;
+            this.eventId = item.getEventId();
+            this.communityId = item.getCommunityId();
+            this.communityName = item.getCommunityName();
+            this.creatorId = item.getCreatorId();
+            this.creatorDisplayName = item.getCreatorDisplayName();
+            this.title = item.getTitle();
+            this.description = item.getDescription();
+            this.startsAt = item.getStartsAt();
+            this.startsAtDisplay = startsAtDisplay;
+            this.joinedCount = item.getJoinedCount();
+            this.capacity = item.getCapacity();
+            this.joinedByCurrentUser = false;
+            this.openForJoin = true;
         }
 
         public String getEventId() {
@@ -142,6 +208,10 @@ public final class CommunityEventsState {
             return communityName;
         }
 
+        public String getCreatorId() {
+            return creatorId;
+        }
+
         public String getCreatorDisplayName() {
             return creatorDisplayName;
         }
@@ -152,6 +222,18 @@ public final class CommunityEventsState {
 
         public String getDescription() {
             return description;
+        }
+
+        public String getExplanation() {
+            return explanation;
+        }
+
+        public String getRecommendationOwner() {
+            return recommendationOwner;
+        }
+
+        public Instant getStartsAt() {
+            return startsAt;
         }
 
         public String getStartsAtDisplay() {

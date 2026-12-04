@@ -25,6 +25,7 @@ import interface_adapter.recommendation.EditProfileController;
 import interface_adapter.recommendation.RecommendBuddiesController;
 import interface_adapter.recommendation.RecommendationState;
 import interface_adapter.recommendation.RecommendationViewModel;
+import interface_adapter.social.SocialController;
 
 /** Signed-in profile editor with an owner-only settings section and a saved match card preview. */
 public final class ProfileAndRecommendView extends JPanel implements PropertyChangeListener {
@@ -36,6 +37,7 @@ public final class ProfileAndRecommendView extends JPanel implements PropertyCha
     private final ProfileEditorPanel editor = new ProfileEditorPanel();
     private final ProfilePreviewPanel preview = new ProfilePreviewPanel();
     private final JButton save = new JButton("Save Profile");
+    private final JButton matching = new JButton("Edit matching profile");
     private final JButton retry = new JButton(RETRY_LOAD);
     private final JLabel feedback = new JLabel(" ");
     private final Set<String> busyOwners = new HashSet<>();
@@ -91,6 +93,8 @@ public final class ProfileAndRecommendView extends JPanel implements PropertyCha
         save.setBackground(ProfileLayout.TEAL);
         save.setContentAreaFilled(false);
         save.setOpaque(true);
+        matching.setVisible(false);
+        buttons.add(matching);
         buttons.add(retry);
         buttons.add(save);
         feedback.putClientProperty("html.disable", true);
@@ -101,6 +105,21 @@ public final class ProfileAndRecommendView extends JPanel implements PropertyCha
 
     public String getViewName() {
         return viewModel.getViewName();
+    }
+
+    /**
+     * Opens the matching questionnaire from the profile actions.
+     * @param social signed-in profile controller
+     */
+    public void enableMatchingProfile(SocialController social) {
+        matching.setVisible(true);
+        matching.addActionListener(event -> {
+            QuestionnairePanel.edit(this, social, form -> {
+                final RecommendationState state = viewModel.getState();
+                editor.applyMatchingChanges(state, form.getBio(), form.getInterests());
+                preview.populate(state);
+            });
+        });
     }
 
     public void setEditProfileController(EditProfileController controller) {
@@ -182,6 +201,7 @@ public final class ProfileAndRecommendView extends JPanel implements PropertyCha
         final boolean editable = loaded && !busyOwners.contains(owner);
         editor.allowEditing(editable);
         save.setEnabled(editable);
+        matching.setEnabled(editable);
         retry.setEnabled(!owner.isEmpty() && !busyOwners.contains(owner));
     }
 

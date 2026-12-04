@@ -3,6 +3,8 @@ package architecture;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
+import java.io.PrintWriter;
+import java.io.StringWriter;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -11,6 +13,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.spi.ToolProvider;
 import java.util.stream.Stream;
 
 import org.junit.jupiter.api.Test;
@@ -27,6 +30,21 @@ class CleanArchitectureDependencyTest {
     private static final Path MAIN_JAVA_ROOT = Paths.get("src", "main", "java");
     private static final Pattern IMPORT_PATTERN =
             Pattern.compile("^\\s*import\\s+(?:static\\s+)?([\\w.]+);\\s*$");
+
+    @Test
+    void swingUsesAdapterTypesForInferredMethodResults() throws Exception {
+        final String classes = Paths.get(view.CommunityEventsView.class.getProtectionDomain()
+                .getCodeSource().getLocation().toURI()).toString();
+        final StringWriter report = new StringWriter();
+        final PrintWriter writer = new PrintWriter(report);
+        final int exit = ToolProvider.findFirst("jdeps").orElseThrow().run(writer, writer,
+                "-verbose:class", "-filter:none", "-include", "view[.].*", classes);
+        assertTrue(exit == 0, report::toString);
+        final String violation = report.toString().lines().filter(line -> {
+            return line.matches(".* -> (use_case|entity|data_access|app)[.].*");
+        }).findFirst().orElse("");
+        assertTrue(violation.isEmpty(), violation);
+    }
 
     @Test
     void testDependencyRuleAcrossAllMainSourceFiles() throws IOException {

@@ -61,7 +61,7 @@ class MatchCourseBuddiesInteractorTest {
         interactor = new MatchCourseBuddiesInteractor(
             dataAccess,
             new DefaultCourseMatchStrategy(),
-            presenter);
+            presenter, (actor, peer) -> true);
     }
 
     private static User createTestUser(
@@ -76,6 +76,16 @@ class MatchCourseBuddiesInteractorTest {
                 "contact-" + userId,
                 WeekendStyle.STUDY_FOCUS,
                 Set.of()));
+    }
+
+    @Test
+    void courseMatchesRespectBothStudentsDiscoveryConsent() {
+        final var gated = new MatchCourseBuddiesInteractor(new InMemoryScheduleDataAccess(store),
+                new DefaultCourseMatchStrategy(), presenter, (actor, id) -> "u-henry".equals(id));
+        gated.execute(new MatchCourseBuddiesInputData("u-henry", "ALL"));
+        assertTrue(presenter.output.getMatches().isEmpty());
+        gated.execute(new MatchCourseBuddiesInputData("u-gracie", "ALL"));
+        assertTrue(presenter.output.getInfoMessage().contains("Enable matching"));
     }
 
     @Test
@@ -262,7 +272,7 @@ class MatchCourseBuddiesInteractorTest {
         interactor = new MatchCourseBuddiesInteractor(
                 unavailableStorage,
                 new DefaultCourseMatchStrategy(),
-                presenter);
+                presenter, (actor, peer) -> true);
 
         interactor.execute(new MatchCourseBuddiesInputData(
                 "u-henry", "ALL"));

@@ -32,7 +32,7 @@ final class RatingsFeature {
     void wire(DataAccessBundle dataAccessBundle, ZoneId zoneId, Clock clock) {
         final var rateablePresenter = new ViewRateableBuddiesPresenter(buddyRatingViewModel, zoneId);
         final var rateableInteractor = new ViewRateableBuddiesInteractor(
-                dataAccessBundle.viewRateableBuddiesDataAccess(), rateablePresenter);
+                dataAccessBundle.viewRateableBuddiesDataAccess(), rateablePresenter, clock);
         buddyRatingView.setViewRateableBuddiesController(
                 new ViewRateableBuddiesController(rateableInteractor));
         final var ratePresenter = new RateBuddyPresenter(buddyRatingViewModel);

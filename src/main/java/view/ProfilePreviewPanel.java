@@ -26,7 +26,7 @@ final class ProfilePreviewPanel extends JPanel {
         final JPanel stack = ProfileLayout.column();
         ProfileLayout.append(stack, profileCard());
         final JTextArea empty = ProfileLayout.wrappingText();
-        empty.setText("Buddy matches will appear here when recommendations are available.");
+        empty.setText("Eligible introductions open when you sign in with buddy matching enabled.");
         ProfileLayout.append(stack, ProfileLayout.card("Buddy recommendations", empty));
         add(stack, BorderLayout.NORTH);
     }

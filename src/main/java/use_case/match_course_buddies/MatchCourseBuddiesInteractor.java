@@ -8,6 +8,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.function.BiPredicate;
 
 import entity.CourseEnrollment;
 import entity.CourseMatchScore;
@@ -22,14 +23,14 @@ public final class MatchCourseBuddiesInteractor
     implements MatchCourseBuddiesInputBoundary {
 
     private final MatchCourseBuddiesDataAccessInterface dataAccess;
+    private final BiPredicate<String, String> acceptsMatches;
     private final CourseMatchStrategy scoringStrategy;
     private final MatchCourseBuddiesOutputBoundary outputBoundary;
 
-    public MatchCourseBuddiesInteractor(
-        MatchCourseBuddiesDataAccessInterface dataAccess,
-        CourseMatchStrategy scoringStrategy,
-        MatchCourseBuddiesOutputBoundary outputBoundary) {
-
+    public MatchCourseBuddiesInteractor(MatchCourseBuddiesDataAccessInterface dataAccess,
+            CourseMatchStrategy scoringStrategy, MatchCourseBuddiesOutputBoundary outputBoundary,
+            BiPredicate<String, String> acceptsMatches) {
+        this.acceptsMatches = acceptsMatches;
         this.dataAccess = Objects.requireNonNull(dataAccess);
         this.scoringStrategy = Objects.requireNonNull(scoringStrategy);
         this.outputBoundary = Objects.requireNonNull(outputBoundary);
@@ -68,7 +69,11 @@ public final class MatchCourseBuddiesInteractor
         final List<CourseEnrollment> myEnrollments =
             dataAccess.findEnrollmentsByUser(userId);
 
-        if (myEnrollments.isEmpty()) {
+        if (!acceptsMatches.test(userId, userId)) {
+            outputBoundary.prepareSuccessView(new MatchCourseBuddiesOutputData(filterMode, List.of(),
+                    "Enable matching on your card to discover course buddies."));
+        }
+        else if (myEnrollments.isEmpty()) {
             outputBoundary.prepareSuccessView(
                 new MatchCourseBuddiesOutputData(
                     filterMode,
@@ -98,7 +103,7 @@ public final class MatchCourseBuddiesInteractor
 
         for (CourseEnrollment enrollment : allEnrollments) {
 
-            if (userId.equals(enrollment.getUserId())) {
+            if (userId.equals(enrollment.getUserId()) || !acceptsMatches.test(userId, enrollment.getUserId())) {
                 continue;
             }
 
@@ -138,12 +143,17 @@ public final class MatchCourseBuddiesInteractor
                 .thenComparing(
                     score -> score.getCandidate().getUserId()));
 
-        // Convert domain results into output data.
+        presentEligibleScores(userId, filterMode, scores);
+    }
+
+    private void presentEligibleScores(String userId, String filterMode, List<CourseMatchScore> scores) {
         final List<MatchCourseBuddiesOutputData.MatchItem> matches =
             new ArrayList<>();
 
         for (CourseMatchScore score : scores) {
-            matches.add(toMatchItem(score));
+            if (acceptsMatches.test(userId, score.getCandidate().getUserId())) {
+                matches.add(toMatchItem(score));
+            }
         }
 
         final String message;

@@ -12,6 +12,7 @@ import java.util.stream.Collectors;
 import org.junit.jupiter.api.Test;
 
 import entity.BuddyRating;
+import entity.MeetupFeedback;
 import use_case.view_rateable_buddies.ViewRateableBuddiesOutputData.RateableBuddyItem;
 
 class InMemoryBuddyRatingTest {
@@ -32,6 +33,19 @@ class InMemoryBuddyRatingTest {
         assertEquals(Set.of(HENRY, "u-alex"),
                 peers.stream().map(RateableBuddyItem::getBuddyUserId).collect(Collectors.toSet()));
         assertTrue(peers.stream().noneMatch(RateableBuddyItem::isAlreadyRated));
+    }
+
+    @Test
+    void noMeetingCompletesOnlyMySurveyAndRemovesMyPriorScore() {
+        final InMemoryRecommendationDataAccess history = new InMemoryRecommendationDataAccess(store);
+        assertTrue(ratings.saveIfEligible(new BuddyRating(GRACIE, HENRY, EVENT, 4, true, "Met", start)));
+        assertTrue(ratings.saveIfEligible(new BuddyRating(GRACIE, HENRY, EVENT, MeetupFeedback.notMet(), start)));
+        final RateableBuddyItem answer = ratings.findRateableBuddies(GRACIE, start).stream()
+                .filter(peer -> HENRY.equals(peer.getBuddyUserId())).findFirst().orElseThrow();
+        assertTrue(answer.isAnswered());
+        assertFalse(answer.hasMet());
+        assertFalse(history.findAllRatings().stream().anyMatch(rating -> GRACIE.equals(rating.getRaterId())));
+        assertTrue(history.findAllRatings().stream().anyMatch(rating -> HENRY.equals(rating.getRaterId())));
     }
 
     @Test
