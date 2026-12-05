@@ -48,6 +48,8 @@ public final class CommunityEventsView extends JPanel implements PropertyChangeL
     /** A single space keeps an empty label at its normal height. */
     private static final String BLANK_LABEL = " ";
     private static final String JOIN_TEXT = "Join event";
+    private static final String EMPTY_HINT = "Try a different community or include past activities.";
+    private static final String NOTHING_JOINABLE = "No joinable activities right now.";
     private static final int GAP = 8;
     private static final int OUTER_MARGIN = 12;
 
@@ -61,7 +63,10 @@ public final class CommunityEventsView extends JPanel implements PropertyChangeL
     private final JScrollPane scroll = new JScrollPane(feed);
     private final ActivityFilters filters = new ActivityFilters(this::changeFilter, this::showRows, this::refreshData);
     private final JPanel empty = CampusStyle.panel(CampusStyle.PAPER, CampusStyle.PAD);
+    private final JLabel emptyHint = CampusStyle.label(EMPTY_HINT, CampusStyle.BODY, false);
     private final JLabel count = CampusStyle.label("", CampusStyle.SMALL, false);
+    /** Recommendations loaded without an error and found nothing the student can join. */
+    private boolean noSuggestions;
     private EventRow selectedRow;
     private String detailId = "";
     private String owner;
@@ -223,8 +228,7 @@ public final class CommunityEventsView extends JPanel implements PropertyChangeL
         scroll.setBorder(BorderFactory.createEmptyBorder());
         scroll.getViewport().setBackground(CampusStyle.PAPER);
         directory.add(scroll);
-        final JPanel message = AgendaCards.section("No activities here yet",
-                CampusStyle.label("Try a different community or include past activities.", CampusStyle.BODY, false));
+        final JPanel message = AgendaCards.section("No activities here yet", emptyHint);
         message.add(AgendaCards.actions(CampusStyle.button("Show all activities", () -> {
             filters.reset(1);
             changeFilter();
@@ -381,6 +385,9 @@ public final class CommunityEventsView extends JPanel implements PropertyChangeL
                 || !CommunityFeedController.RECOMMENDED.equals(filters.selected()))) {
             rows = List.of();
         }
+        noSuggestions = state.getEvents().isEmpty() && !state.hasRecommendationLoadError()
+                && CommunityFeedController.RECOMMENDED.equals(state.getSelectedCommunityId())
+                && CommunityFeedController.RECOMMENDED.equals(filters.selected());
         showRows();
         renderFeedback(state);
         final String id = state.getSelectedCommunityId();
@@ -395,6 +402,12 @@ public final class CommunityEventsView extends JPanel implements PropertyChangeL
     private void showRows() {
         final List<EventRow> visible = rows.stream().filter(filters::includes).collect(Collectors.toList());
         feed.display(visible);
+        if (rows.isEmpty() && noSuggestions) {
+            emptyHint.setText(NOTHING_JOINABLE);
+        }
+        else {
+            emptyHint.setText(EMPTY_HINT);
+        }
         if (visible.isEmpty()) {
             scroll.setViewportView(empty);
         }
@@ -484,6 +497,7 @@ public final class CommunityEventsView extends JPanel implements PropertyChangeL
             tracking.closeDetail();
         }
         rows = Collections.emptyList();
+        noSuggestions = false;
         createFeedback.setText(BLANK_LABEL);
         closeDetail();
         detailId = "";
