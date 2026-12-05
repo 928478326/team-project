@@ -2,6 +2,8 @@ package app;
 
 import java.time.Clock;
 import java.time.ZoneId;
+import java.util.concurrent.Executor;
+import java.util.concurrent.Executors;
 
 import javax.swing.SwingUtilities;
 
@@ -24,14 +26,19 @@ import view.NotificationPanel;
 final class NotificationFeature {
     NotificationFeature(MainShellView shell, SessionViewModel session, DataAccessBundle bundle,
             ZoneId zoneId, Clock clock) {
-        final NotificationViewModel model = new NotificationViewModel(session);
+        final NotificationViewModel model = new NotificationViewModel(session, NotificationFeature::runOnEdt);
+        final Executor worker = Executors.newSingleThreadExecutor(task -> {
+            final Thread thread = new Thread(task, "notification-worker");
+            thread.setDaemon(true);
+            return thread;
+        });
         final ViewNotificationsController viewController = new ViewNotificationsController(
                 new ViewNotificationsInteractor(bundle.viewNotificationsDataAccess(),
                         new ViewNotificationsPresenter(model, zoneId)));
         final MarkNotificationReadController readController = new MarkNotificationReadController(
                 new MarkNotificationReadInteractor(bundle.markNotificationReadDataAccess(),
                         new MarkNotificationReadPresenter(model)));
-        final NotificationPanel panel = new NotificationPanel(model, viewController, readController);
+        final NotificationPanel panel = new NotificationPanel(model, viewController, readController, worker);
         configureReminders(panel, model, viewController, bundle, clock);
         panel.setOpenAction(new NotificationRoutes(shell)::open);
         shell.addFeatureTab(NotificationViewModel.VIEW_NAME, "Notifications", panel, panel::refreshData);
@@ -42,7 +49,7 @@ final class NotificationFeature {
         shell.addHeaderAction(bell);
         session.addPropertyChangeListener(event -> {
             if (SessionViewModel.STATE_PROPERTY.equals(event.getPropertyName())) {
-                SwingUtilities.invokeLater(panel::refreshData);
+                panel.refreshData();
             }
         });
         panel.refreshData();
@@ -56,5 +63,14 @@ final class NotificationFeature {
         final RemindEventsController controller = new RemindEventsController(new RemindEventsInteractor(
                 sources, sources, bundle.reminderNotificationStore(), presenter, clock));
         panel.setRefreshAction(controller::execute);
+    }
+
+    private static void runOnEdt(Runnable task) {
+        if (SwingUtilities.isEventDispatchThread()) {
+            task.run();
+        }
+        else {
+            SwingUtilities.invokeLater(task);
+        }
     }
 }

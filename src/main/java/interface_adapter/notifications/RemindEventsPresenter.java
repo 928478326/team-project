@@ -5,7 +5,7 @@ import java.util.function.Consumer;
 
 import use_case.remind_events.RemindEventsOutputBoundary;
 
-/** Refreshes the list after synchronization and preserves any reminder error. */
+/** Refreshes the list on the worker and publishes reminder errors on the UI thread. */
 public final class RemindEventsPresenter implements RemindEventsOutputBoundary {
     private final NotificationViewModel model;
     private final Consumer<String> reload;
@@ -17,19 +17,17 @@ public final class RemindEventsPresenter implements RemindEventsOutputBoundary {
 
     @Override
     public void prepareSuccessView(String userId) {
-        if (model.currentUserId().equals(userId)) {
-            reload.accept(userId);
-        }
+        reload.accept(userId);
     }
 
     @Override
     public void prepareFailView(String userId, String errorMessage) {
-        if (model.currentUserId().equals(userId)) {
-            reload.accept(userId);
+        reload.accept(userId);
+        model.executeOnUiThread(() -> {
             final NotificationState current = model.getState();
-            if (current.getOwnerUserId().equals(userId)) {
+            if (model.currentUserId().equals(userId) && current.getOwnerUserId().equals(userId)) {
                 model.publish(new NotificationState(userId, current.getRows(), errorMessage));
             }
-        }
+        });
     }
 }
