@@ -75,7 +75,21 @@ class CancelEventInteractorTest {
     void cancellingAnEventNobodyJoinedSendsNoNotice() {
         interactorAt(NOW).execute(new CancelEventInputData(ORGANIZER, EVENT_ID));
 
-        assertEquals("You cancelled CSC207 Review. Nobody had joined yet.", presenter.success.getMessage());
+        assertEquals("You cancelled CSC207 Review. No other participants to notify.",
+                presenter.success.getMessage());
+        assertEquals(0, presenter.success.getNotifiedCount());
+        assertTrue(events.cancelled.contains(EVENT_ID));
+        assertNull(notifier.event);
+    }
+
+    @Test
+    void anOrganizerWhoIsTheOnlyParticipantIsNotToldThatNobodyJoined() {
+        events.participants.add(ORGANIZER);
+
+        interactorAt(NOW).execute(new CancelEventInputData(ORGANIZER, EVENT_ID));
+
+        assertEquals("You cancelled CSC207 Review. No other participants to notify.",
+                presenter.success.getMessage());
         assertEquals(0, presenter.success.getNotifiedCount());
         assertTrue(events.cancelled.contains(EVENT_ID));
         assertNull(notifier.event);

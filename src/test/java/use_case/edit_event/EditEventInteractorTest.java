@@ -3,6 +3,7 @@ package use_case.edit_event;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.time.Clock;
@@ -179,6 +180,23 @@ class EditEventInteractorTest {
     }
 
     @Test
+    void aNewStartThatArrivesWhileSavingIsRejectedWithoutNotice() {
+        final Instant noon = ZonedDateTime.of(2026, 12, 3, 12, 0, 0, 0, TORONTO).toInstant();
+        final Event original = events.byId.get(EVENT_ID);
+        final TickingClock clock = new TickingClock(noon.minusMillis(1));
+
+        new EditEventInteractor(events, presenter, notifier, clock, TORONTO)
+                .execute(new EditEventInputData(ORGANIZER, EVENT_ID, TITLE, NOTES, "4", "2026-12-03 12:00"));
+
+        assertEquals(List.of(noon.minusMillis(1), noon), clock.readings);
+        assertNull(presenter.success);
+        assertEquals("The start time must be in the future.", presenter.error);
+        assertSame(original, events.byId.get(EVENT_ID));
+        assertEquals(0, events.updates);
+        assertTrue(notifier.recipients.isEmpty());
+    }
+
+    @Test
     void onlyTheOrganizerCanEdit() {
         edit(NOW, GRACIE, NEW_TITLE, "6", NEW_START_TEXT);
 
@@ -305,6 +323,9 @@ class EditEventInteractorTest {
             else if (stored.hasStartedAt(now)) {
                 outcome = Outcome.ALREADY_STARTED;
             }
+            else if (!edited.getStartsAt().isAfter(now)) {
+                outcome = Outcome.START_NOT_IN_FUTURE;
+            }
             else if (stored.hasSameDetailsAs(edited)) {
                 outcome = Outcome.UNCHANGED;
             }
@@ -319,6 +340,34 @@ class EditEventInteractorTest {
                 outcome = Outcome.UPDATED;
             }
             return new EditAttemptResult(outcome, participants.size(), joined);
+        }
+    }
+
+    /** Moves forward by one millisecond after every reading, like a real clock between two calls. */
+    private static final class TickingClock extends Clock {
+        private final List<Instant> readings = new ArrayList<>();
+        private Instant next;
+
+        TickingClock(Instant first) {
+            next = first;
+        }
+
+        @Override
+        public ZoneId getZone() {
+            return TORONTO;
+        }
+
+        @Override
+        public Clock withZone(ZoneId zone) {
+            return this;
+        }
+
+        @Override
+        public Instant instant() {
+            final Instant reading = next;
+            readings.add(reading);
+            next = next.plusMillis(1);
+            return reading;
         }
     }
 

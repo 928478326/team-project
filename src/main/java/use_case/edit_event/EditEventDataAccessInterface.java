@@ -13,7 +13,8 @@ import entity.Event;
  * <p>Implementations (both SQLite and InMemory) MUST make {@link #updateAtomically(Event, Instant)}
  * one atomic step, like joining (LSP). Otherwise a student could join after the capacity check and
  * the event would end up with more participants than its new capacity, or two identical saves could
- * both count as a change and notify the participants twice.
+ * both count as a change and notify the participants twice. The new start is also judged at the
+ * instant of the save, so an edit cannot move the event to a time that has already arrived.
  */
 public interface EditEventDataAccessInterface {
 
@@ -30,12 +31,14 @@ public interface EditEventDataAccessInterface {
      *
      * <p>Inside that step the stored event with {@code edited}'s ID is read again. A missing event
      * gives {@code EVENT_NOT_FOUND}, a cancelled one gives {@code CANCELLED} and one that has started
-     * at {@code now} gives {@code ALREADY_STARTED}. If the stored event already has {@code edited}'s
-     * details ({@link Event#hasSameDetailsAs(Event)}), nothing is written and the result is
-     * {@code UNCHANGED}. If {@code edited}'s capacity is lower than the number of students who joined
-     * at that moment, the result is {@code BELOW_JOINED}. Otherwise the stored details are replaced
-     * and the result is {@code UPDATED} with everyone who had joined. Only the call that returns
-     * {@code UPDATED} changed the event. Every result carries the participant count at that moment.
+     * at {@code now} gives {@code ALREADY_STARTED}. If {@code edited} starts at or before {@code now},
+     * the result is {@code START_NOT_IN_FUTURE}. In all of these cases the stored event is kept. If
+     * the stored event already has {@code edited}'s details ({@link Event#hasSameDetailsAs(Event)}),
+     * nothing is written and the result is {@code UNCHANGED}. If {@code edited}'s capacity is lower
+     * than the number of students who joined at that moment, the result is {@code BELOW_JOINED}.
+     * Otherwise the stored details are replaced and the result is {@code UPDATED} with everyone who
+     * had joined. Only the call that returns {@code UPDATED} changed the event. Every result carries
+     * the participant count at that moment.
      *
      * @param edited edited event with the same ID, community and organizer
      * @param now current instant from the injected clock
@@ -52,6 +55,7 @@ public interface EditEventDataAccessInterface {
         BELOW_JOINED,
         CANCELLED,
         ALREADY_STARTED,
+        START_NOT_IN_FUTURE,
         EVENT_NOT_FOUND
     }
 

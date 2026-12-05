@@ -24,11 +24,13 @@ import use_case.edit_event.EditEventDataAccessInterface.Outcome;
  * of students who already joined, and participants are told about the change. Saving the same
  * details again changes nothing and sends no notice.
  *
- * <p>The form fields are checked here. Whether the event is still open, whether the details differ
- * from the stored ones, and the capacity against the current participants are checked by the atomic
- * storage step ({@link EditEventDataAccessInterface#updateAtomically}) in the same operation that
- * saves the edit. So a student who joins at the same moment cannot push the event over its new
- * capacity, and two identical saves notify the participants only once.
+ * <p>The form fields are checked here. Whether the event is still open, whether the new start is
+ * still in the future, whether the details differ from the stored ones, and the capacity against the
+ * current participants are checked by the atomic storage step
+ * ({@link EditEventDataAccessInterface#updateAtomically}) in the same operation that saves the edit,
+ * at the instant of the save. So a student who joins at the same moment cannot push the event over
+ * its new capacity, two identical saves notify the participants only once, and a start that arrives
+ * while the edit is being saved is rejected.
  *
  * <p><b>Owner: James (events and communities)</b>
  */
@@ -48,6 +50,7 @@ public final class EditEventInteractor implements EditEventInputBoundary {
     private static final String CANCELLED = "A cancelled event cannot be edited.";
     private static final String ALREADY_STARTED =
             "This event has already started, so it can no longer be edited.";
+    private static final String FUTURE_START = "The start time must be in the future.";
 
     private final EditEventDataAccessInterface dataAccess;
     private final EditEventOutputBoundary outputBoundary;
@@ -106,20 +109,21 @@ public final class EditEventInteractor implements EditEventInputBoundary {
      * @return user-facing problem, or an empty string when the edit is allowed
      */
     private String check(Event event, EditEventInputData inputData) {
+        final Instant now = clock.instant();
         String problem = "";
         if (!event.isOrganizer(inputData.getUserId())) {
             problem = "Only the organizer can edit this event.";
         }
         if (problem.isEmpty()) {
-            problem = problemFor(stateOf(event, clock.instant()), 0);
+            problem = problemFor(stateOf(event, now), 0);
         }
         if (problem.isEmpty()) {
-            problem = validateFields(inputData);
+            problem = validateFields(inputData, now);
         }
         return problem;
     }
 
-    private String validateFields(EditEventInputData inputData) {
+    private String validateFields(EditEventInputData inputData, Instant now) {
         String error = "";
         if (inputData.getTitle().isBlank()) {
             error = "Enter an event title.";
@@ -128,7 +132,7 @@ public final class EditEventInteractor implements EditEventInputBoundary {
             error = validateCapacity(inputData.getCapacityText());
         }
         if (error.isEmpty()) {
-            error = validateStartTime(inputData.getStartsAtLocalText());
+            error = validateStartTime(inputData.getStartsAtLocalText(), now);
         }
         return error;
     }
@@ -152,7 +156,7 @@ public final class EditEventInteractor implements EditEventInputBoundary {
         return error;
     }
 
-    private String validateStartTime(String startsAtLocalText) {
+    private String validateStartTime(String startsAtLocalText, Instant now) {
         final Optional<LocalDateTime> local = parseLocalStart(startsAtLocalText);
         final String error;
         if (local.isEmpty()) {
@@ -162,8 +166,8 @@ public final class EditEventInteractor implements EditEventInputBoundary {
             error = "That time does not exist in Toronto because the clocks move forward for "
                     + "daylight saving. Choose a different start time.";
         }
-        else if (!toInstant(local.get()).isAfter(clock.instant())) {
-            error = "The start time must be in the future.";
+        else if (!toInstant(local.get()).isAfter(now)) {
+            error = FUTURE_START;
         }
         else {
             error = "";
@@ -253,6 +257,9 @@ public final class EditEventInteractor implements EditEventInputBoundary {
         }
         else if (outcome == Outcome.ALREADY_STARTED) {
             problem = ALREADY_STARTED;
+        }
+        else if (outcome == Outcome.START_NOT_IN_FUTURE) {
+            problem = FUTURE_START;
         }
         else if (outcome == Outcome.BELOW_JOINED) {
             problem = "Capacity cannot be lower than the " + joinedCount + " student(s) who already joined.";

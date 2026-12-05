@@ -190,10 +190,17 @@ public final class CancelEventInteractor implements CancelEventInputBoundary {
         return problem;
     }
 
+    /**
+     * Describes the notice in the organizer's confirmation.
+     *
+     * @param participantCount students to tell, without the organizer
+     * @param delivered whether the notice was sent
+     * @return the sentence to append, starting with a space
+     */
     private static String noticeSummary(int participantCount, boolean delivered) {
         final String summary;
         if (participantCount == 0) {
-            summary = " Nobody had joined yet.";
+            summary = " No other participants to notify.";
         }
         else if (delivered) {
             summary = " " + participantCount + " participant(s) will be notified.";
