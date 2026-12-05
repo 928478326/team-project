@@ -4,6 +4,7 @@ import java.awt.BorderLayout;
 import java.awt.FlowLayout;
 import java.util.List;
 import java.util.Objects;
+import java.util.concurrent.Executor;
 
 import javax.swing.BorderFactory;
 import javax.swing.JButton;
@@ -12,6 +13,7 @@ import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.JTable;
 import javax.swing.ListSelectionModel;
+import javax.swing.SwingUtilities;
 import javax.swing.table.DefaultTableModel;
 
 import interface_adapter.notifications.MarkNotificationReadController;
@@ -28,6 +30,7 @@ public final class NotificationPanel extends JPanel {
     private final NotificationViewModel viewModel;
     private final ViewNotificationsController viewController;
     private final MarkNotificationReadController readController;
+    private final Executor worker;
     private final JLabel summary = new JLabel();
     private final JLabel status = new JLabel();
     private final JButton refreshButton = new JButton("Refresh");
@@ -40,12 +43,14 @@ public final class NotificationPanel extends JPanel {
         }
     };
     private final JTable table = new JTable(tableModel);
+    private boolean readPending;
 
     public NotificationPanel(NotificationViewModel viewModel, ViewNotificationsController viewController,
-            MarkNotificationReadController readController) {
+            MarkNotificationReadController readController, Executor worker) {
         this.viewModel = Objects.requireNonNull(viewModel);
         this.viewController = Objects.requireNonNull(viewController);
         this.readController = Objects.requireNonNull(readController);
+        this.worker = Objects.requireNonNull(worker);
         buildLayout();
         bindActions();
         render();
@@ -86,22 +91,52 @@ public final class NotificationPanel extends JPanel {
         });
     }
 
-    /** Reloads notifications for the active account. */
+    /** Reloads notifications for the active account without blocking the UI. */
     public void refreshData() {
-        if (!viewModel.currentUserId().isEmpty()) {
-            viewController.execute(viewModel.currentUserId());
+        if (SwingUtilities.isEventDispatchThread()) {
+            submitRefresh();
+        }
+        else {
+            SwingUtilities.invokeLater(this::submitRefresh);
+        }
+    }
+
+    private void submitRefresh() {
+        final String userId = viewModel.currentUserId();
+        if (!userId.isEmpty()) {
+            worker.execute(() -> {
+                viewController.execute(userId);
+            });
         }
     }
 
     private void markSelectedRead() {
         final int selected = table.getSelectedRow();
         final NotificationState state = viewModel.getState();
-        if (hasActiveOwner() && selected >= 0 && selected < state.getRows().size()) {
+        if (!readPending && hasActiveOwner() && selected >= 0 && selected < state.getRows().size()) {
             final NotificationState.NotificationRow row = state.getRows().get(selected);
             if (!row.isRead()) {
-                readController.execute(viewModel.currentUserId(), row.getNotificationId());
+                submitRead(state.getOwnerUserId(), row.getNotificationId());
             }
         }
+    }
+
+    private void submitRead(String userId, String notificationId) {
+        readPending = true;
+        updateActions();
+        worker.execute(() -> {
+            try {
+                readController.execute(userId, notificationId);
+            }
+            finally {
+                SwingUtilities.invokeLater(this::finishRead);
+            }
+        });
+    }
+
+    private void finishRead() {
+        readPending = false;
+        updateActions();
     }
 
     private boolean hasActiveOwner() {
@@ -139,7 +174,7 @@ public final class NotificationPanel extends JPanel {
         final List<NotificationState.NotificationRow> rows = viewModel.getState().getRows();
         final int selected = table.getSelectedRow();
         refreshButton.setEnabled(!viewModel.currentUserId().isEmpty());
-        readButton.setEnabled(hasActiveOwner() && selected >= 0 && selected < rows.size()
+        readButton.setEnabled(!readPending && hasActiveOwner() && selected >= 0 && selected < rows.size()
                 && !rows.get(selected).isRead());
     }
 }

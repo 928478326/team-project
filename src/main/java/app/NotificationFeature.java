@@ -1,6 +1,10 @@
 package app;
 
 import java.time.ZoneId;
+import java.util.concurrent.Executor;
+import java.util.concurrent.Executors;
+
+import javax.swing.SwingUtilities;
 
 import interface_adapter.SessionViewModel;
 import interface_adapter.notifications.MarkNotificationReadController;
@@ -17,14 +21,19 @@ import view.NotificationPanel;
 /** Composition root for the notification center. */
 final class NotificationFeature {
     NotificationFeature(MainShellView shell, SessionViewModel session, DataAccessBundle bundle, ZoneId zoneId) {
-        final NotificationViewModel model = new NotificationViewModel(session);
+        final NotificationViewModel model = new NotificationViewModel(session, NotificationFeature::runOnEdt);
+        final Executor worker = Executors.newSingleThreadExecutor(task -> {
+            final Thread thread = new Thread(task, "notification-worker");
+            thread.setDaemon(true);
+            return thread;
+        });
         final ViewNotificationsController viewController = new ViewNotificationsController(
                 new ViewNotificationsInteractor(bundle.viewNotificationsDataAccess(),
                         new ViewNotificationsPresenter(model, zoneId)));
         final MarkNotificationReadController readController = new MarkNotificationReadController(
                 new MarkNotificationReadInteractor(bundle.markNotificationReadDataAccess(),
                         new MarkNotificationReadPresenter(model)));
-        final NotificationPanel panel = new NotificationPanel(model, viewController, readController);
+        final NotificationPanel panel = new NotificationPanel(model, viewController, readController, worker);
         shell.addFeatureTab(NotificationViewModel.VIEW_NAME, "Notifications", panel, panel::refreshData);
         final NotificationBell bell = new NotificationBell(model,
                 () -> {
@@ -37,5 +46,14 @@ final class NotificationFeature {
             }
         });
         panel.refreshData();
+    }
+
+    private static void runOnEdt(Runnable task) {
+        if (SwingUtilities.isEventDispatchThread()) {
+            task.run();
+        }
+        else {
+            SwingUtilities.invokeLater(task);
+        }
     }
 }

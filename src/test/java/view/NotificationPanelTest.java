@@ -73,7 +73,7 @@ class NotificationPanelTest {
         assertFalse(fixture.bell.isEnabled());
     }
 
-    private static Component find(Component component, String name) {
+    static Component find(Component component, String name) {
         Component found = null;
         if (name.equals(component.getName())) {
             found = component;
@@ -91,7 +91,7 @@ class NotificationPanelTest {
     private static final class Fixture {
         private final SessionViewModel session = new SessionViewModel();
         private final InMemoryNotificationDataAccess dao = new InMemoryNotificationDataAccess();
-        private final NotificationViewModel model = new NotificationViewModel(session);
+        private final NotificationViewModel model = new NotificationViewModel(session, Runnable::run);
         private final NotificationPanel panel;
         private final NotificationBell bell;
 
@@ -102,7 +102,7 @@ class NotificationPanelTest {
                     new ViewNotificationsInteractor(dao, new ViewNotificationsPresenter(model, ZoneId.of("UTC"))));
             final MarkNotificationReadController readController = new MarkNotificationReadController(
                     new MarkNotificationReadInteractor(dao, new MarkNotificationReadPresenter(model)));
-            panel = new NotificationPanel(model, viewController, readController);
+            panel = new NotificationPanel(model, viewController, readController, Runnable::run);
             bell = new NotificationBell(model, panel::refreshData);
         }
 
