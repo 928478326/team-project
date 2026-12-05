@@ -20,8 +20,8 @@ jobs:
           distribution: 'temurin'
           cache: 'maven'
 
-      - name: Run JUnit 5 & Clean Architecture tests (with JaCoCo coverage)
-        run: xvfb-run -a mvn -B test
+      - name: Run JUnit, architecture tests and course line-coverage check
+        run: xvfb-run -a mvn -B verify
 
       - name: Run CSC207 Checkstyle audit (mystyle.xml)
         run: mvn -B checkstyle:check

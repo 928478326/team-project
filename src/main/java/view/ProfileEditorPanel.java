@@ -114,10 +114,7 @@ final class ProfileEditorPanel extends JPanel {
         bio.setCaretPosition(0);
         contact.setText(state.getContactInfo());
         weekend.setSelectedItem(styleLabel(state.getWeekendStyleCode()));
-        otherCommunities.clear();
-        otherCommunities.addAll(state.getInterestedCommunityIds());
-        otherCommunities.removeAll(communities.keySet());
-        communities.forEach((id, box) -> box.setSelected(state.getInterestedCommunityIds().contains(id)));
+        showCommunities(state.getInterestedCommunityIds());
         utorid.setText(state.getUtorid());
         share.setSelected(state.isShareContactInfo());
         String status = "No UTORid recorded";
@@ -128,6 +125,23 @@ final class ProfileEditorPanel extends JPanel {
             status = "Recorded - pending verification";
         }
         identity.setText(status);
+    }
+
+    void applyMatchingChanges(RecommendationState state, String savedBio, Set<String> savedInterests) {
+        if (!state.getBio().equals(savedBio)) {
+            bio.setText(savedBio);
+        }
+        if (!state.getInterestedCommunityIds().equals(savedInterests)) {
+            showCommunities(savedInterests);
+        }
+        state.applyMatchingAnswers(savedBio, savedInterests);
+    }
+
+    private void showCommunities(Set<String> interests) {
+        otherCommunities.clear();
+        otherCommunities.addAll(interests);
+        otherCommunities.removeAll(communities.keySet());
+        communities.forEach((id, box) -> box.setSelected(interests.contains(id)));
     }
 
     void clear() {

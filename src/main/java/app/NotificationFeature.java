@@ -20,7 +20,10 @@ import view.NotificationPanel;
 
 /** Composition root for the notification center. */
 final class NotificationFeature {
-    NotificationFeature(MainShellView shell, SessionViewModel session, DataAccessBundle bundle, ZoneId zoneId) {
+    private NotificationFeature() {
+    }
+
+    static void install(MainShellView shell, SessionViewModel session, DataAccessBundle bundle, ZoneId zoneId) {
         final NotificationViewModel model = new NotificationViewModel(session, NotificationFeature::runOnEdt);
         final Executor worker = Executors.newSingleThreadExecutor(task -> {
             final Thread thread = new Thread(task, "notification-worker");
@@ -39,7 +42,7 @@ final class NotificationFeature {
                 () -> {
                     shell.showTab(NotificationViewModel.VIEW_NAME);
                 });
-        shell.addHeaderAction(bell);
+        shell.addHeaderAction(NotificationViewModel.VIEW_NAME, bell);
         session.addPropertyChangeListener(event -> {
             if (SessionViewModel.STATE_PROPERTY.equals(event.getPropertyName())) {
                 panel.refreshData();

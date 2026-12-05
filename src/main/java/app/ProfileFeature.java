@@ -12,6 +12,7 @@ import interface_adapter.recommendation.EditProfilePresenter;
 import interface_adapter.recommendation.RecommendBuddiesController;
 import interface_adapter.recommendation.RecommendBuddiesPresenter;
 import interface_adapter.recommendation.RecommendationViewModel;
+import interface_adapter.social.SocialController;
 import use_case.edit_profile.EditProfileInteractor;
 import use_case.recommend_buddies.RecommendBuddiesInteractor;
 import view.MainShellView;
@@ -28,9 +29,13 @@ final class ProfileFeature {
                 new ProfileAndRecommendView(recommendationViewModel, sessionViewModel);
         mainShellView.addFeatureTab(
                 profileAndRecommendView.getViewName(),
-                "Profile & Recommend",
+                "Profile",
                 profileAndRecommendView,
                 profileAndRecommendView::refreshData);
+    }
+
+    void enableMatchingProfile(SocialController controller) {
+        profileAndRecommendView.enableMatchingProfile(controller);
     }
 
     void wire(DataAccessBundle dataAccessBundle, SessionViewModel sessionViewModel, Clock clock, ZoneId zoneId) {

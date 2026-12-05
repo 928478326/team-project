@@ -1,5 +1,6 @@
 package app;
 
+import data_access.social.SocialTransactions;
 import entity.PasswordHasher;
 import use_case.browse_events.BrowseEventsDataAccessInterface;
 import use_case.create_event.CreateEventDataAccessInterface;
@@ -14,8 +15,11 @@ import use_case.match_course_buddies.MatchCourseBuddiesDataAccessInterface;
 import use_case.rate_buddy.RateBuddyDataAccessInterface;
 import use_case.recommend_buddies.LlmRecommendationGateway;
 import use_case.recommend_buddies.RecommendBuddiesDataAccessInterface;
+import use_case.recommend_events.RecommendEventsDataAccessInterface;
 import use_case.signup.SignupDataAccessInterface;
+import use_case.view_agenda.AgendaEventsDataAccessInterface;
 import use_case.view_calendar.CalendarExportGateway;
+import use_case.view_calendar.CalendarPeopleDataAccessInterface;
 import use_case.view_calendar.PublicHolidayGateway;
 import use_case.view_calendar.ViewCalendarDataAccessInterface;
 import use_case.view_notifications.ViewNotificationsDataAccessInterface;
@@ -38,6 +42,12 @@ public interface DataAccessBundle {
     PasswordHasher passwordHasher();
 
     /**
+     * Supplies storage shared by social features.
+     * @return the social transaction provider
+     */
+    SocialTransactions socialTransactions();
+
+    /**
      * Supports registering a new account.
      * @return the account registration store
      */
@@ -56,6 +66,12 @@ public interface DataAccessBundle {
     BrowseEventsDataAccessInterface browseEventsDataAccess();
 
     /**
+     * Provides event and participation reads for personalized activities.
+     * @return recommendation data access
+     */
+    RecommendEventsDataAccessInterface recommendEventsDataAccess();
+
+    /**
      * Publishes events with a capacity and start time.
      * @return the store used to publish community events
      */
@@ -72,6 +88,18 @@ public interface DataAccessBundle {
      * @return the personal calendar query port
      */
     ViewCalendarDataAccessInterface viewCalendarDataAccess();
+
+    /**
+     * Supplies the organizer and registered participants of a calendar activity.
+     * @return activity roster queries
+     */
+    CalendarPeopleDataAccessInterface calendarPeopleDataAccess();
+
+    /**
+     * Reads personal agenda rows.
+     * @return upcoming events query
+     */
+    AgendaEventsDataAccessInterface agendaEventsDataAccess();
 
     /**
      * Looks up holidays for the calendar.

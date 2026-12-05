@@ -10,6 +10,7 @@ import java.sql.SQLException;
 import java.sql.Statement;
 import java.util.LinkedHashSet;
 import java.util.Objects;
+import java.util.Properties;
 import java.util.Set;
 
 import entity.PasswordHasher;
@@ -19,7 +20,8 @@ import entity.PasswordHasher;
  *
  * <p><b>Owner: Track A (Data Platform &amp; Auth Lead)</b>
  *
- * <p>Every opened JDBC connection MUST enable:
+ * <p>Connections enable foreign keys. Ordinary operations use the following defaults.
+ * Display-time consent checks use a zero busy timeout so they can defer a locked read.
  * <pre>
  *   PRAGMA foreign_keys = ON;
  *   PRAGMA busy_timeout = 5000;
@@ -27,6 +29,7 @@ import entity.PasswordHasher;
  */
 public final class SqliteDatabase {
 
+    private static final int DEFAULT_BUSY_TIMEOUT_MS = 5000;
     private final Path file;
 
     /**
@@ -46,10 +49,15 @@ public final class SqliteDatabase {
      * @throws SQLException if connecting fails
      */
     public Connection openConnection() throws SQLException {
-        final Connection connection = DriverManager.getConnection("jdbc:sqlite:" + file);
+        return openConnection(DEFAULT_BUSY_TIMEOUT_MS);
+    }
+
+    Connection openConnection(int busyTimeoutMillis) throws SQLException {
+        final Properties config = new Properties();
+        config.setProperty("busy_timeout", Integer.toString(busyTimeoutMillis));
+        final Connection connection = DriverManager.getConnection("jdbc:sqlite:" + file, config);
         try (Statement stmt = connection.createStatement()) {
             stmt.execute("PRAGMA foreign_keys = ON;");
-            stmt.execute("PRAGMA busy_timeout = 5000;");
         }
         catch (SQLException ex) {
             connection.close();
@@ -82,6 +90,13 @@ public final class SqliteDatabase {
         try {
             initializeUsers(sql);
             createMeetupTables(sql);
+            SqliteBehaviorRows.initialize(sql);
+            sql.execute("CREATE TABLE IF NOT EXISTS course_enrollments ("
+                    + "user_id TEXT NOT NULL REFERENCES users(user_id), course_code TEXT NOT NULL, "
+                    + "lec_section TEXT NOT NULL, tut_section TEXT NOT NULL, PRIMARY KEY (user_id, course_code))");
+            sql.execute("CREATE INDEX IF NOT EXISTS enrollments_by_course ON course_enrollments (course_code)");
+            sql.execute("CREATE TABLE IF NOT EXISTS social_data (bucket TEXT NOT NULL, owner TEXT NOT NULL, "
+                    + "item TEXT NOT NULL, value TEXT NOT NULL, PRIMARY KEY(bucket,owner,item))");
             createNotificationTable(sql);
             sql.execute("COMMIT");
         }
@@ -124,13 +139,38 @@ public final class SqliteDatabase {
                 + "event_id TEXT NOT NULL REFERENCES events(event_id), joined_at_ms INTEGER NOT NULL, "
                 + "PRIMARY KEY (user_id, event_id))");
         sql.execute("CREATE INDEX IF NOT EXISTS participants_by_event ON participations (event_id, user_id)");
+        initializeRatings(sql);
+        sql.execute("CREATE INDEX IF NOT EXISTS ratings_by_ratee ON buddy_ratings (ratee_id)");
+    }
+
+    private static void initializeRatings(Statement sql) throws SQLException {
+        final boolean legacy = tableColumns(sql, "buddy_ratings").contains("would_meet_again");
+        if (legacy) {
+            sql.execute("ALTER TABLE buddy_ratings RENAME TO legacy_buddy_ratings");
+        }
         sql.execute("CREATE TABLE IF NOT EXISTS buddy_ratings (rater_id TEXT NOT NULL, ratee_id TEXT NOT NULL, "
-                + "event_id TEXT NOT NULL, score INTEGER NOT NULL CHECK (score BETWEEN 1 AND 5), "
-                + "would_meet_again INTEGER NOT NULL CHECK (would_meet_again IN (0, 1)), comment TEXT NOT NULL, "
+                + "event_id TEXT NOT NULL, has_met INTEGER NOT NULL CHECK (has_met IN (0,1)), "
+                + "score INTEGER CHECK (score BETWEEN 1 AND 5), "
+                + "meet_again TEXT CHECK (meet_again IN ('YES','UNSURE','NO','UNANSWERED')), "
+                + "focus TEXT CHECK (focus IN ('INTERESTS','MAJOR_OR_COURSES','AVAILABILITY','ACTIVITY_STYLE',"
+                + "'OTHER','NO_PREFERENCE')), other_focus TEXT NOT NULL, comment TEXT NOT NULL, "
                 + "rated_at_ms INTEGER NOT NULL, PRIMARY KEY (rater_id, ratee_id, event_id), "
                 + "CHECK (rater_id <> ratee_id), "
+                + "CHECK ((has_met = 0 AND score IS NULL AND meet_again IS NULL AND focus IS NULL AND comment = '') "
+                + "OR (has_met = 1 AND score IS NOT NULL AND meet_again IS NOT NULL)), "
+                + "CHECK (CASE WHEN focus IS NULL THEN meet_again IS NULL OR meet_again IN ('YES','UNANSWERED') "
+                + "ELSE meet_again <> 'UNANSWERED' END), "
+                + "CHECK (CASE WHEN focus = 'OTHER' THEN length(trim(other_focus)) BETWEEN 1 AND 120 "
+                + "ELSE other_focus = '' END), "
                 + "FOREIGN KEY (rater_id, event_id) REFERENCES participations(user_id, event_id), "
                 + "FOREIGN KEY (ratee_id, event_id) REFERENCES participations(user_id, event_id))");
+        if (legacy) {
+            sql.execute("INSERT INTO buddy_ratings "
+                    + "(rater_id, ratee_id, event_id, has_met, score, meet_again, other_focus, comment, rated_at_ms) "
+                    + "SELECT rater_id, ratee_id, event_id, 1, score, CASE would_meet_again "
+                    + "WHEN 1 THEN 'YES' ELSE 'UNANSWERED' END, '', comment, rated_at_ms FROM legacy_buddy_ratings");
+            sql.execute("DROP TABLE legacy_buddy_ratings");
+        }
     }
 
     /**
@@ -146,16 +186,21 @@ public final class SqliteDatabase {
     }
 
     private static void migrateUsersColumns(Statement sql) throws SQLException {
-        final Set<String> columns = new LinkedHashSet<>();
-        try (ResultSet info = sql.executeQuery("PRAGMA table_info(users)")) {
-            while (info.next()) {
-                columns.add(info.getString("name"));
-            }
-        }
+        final Set<String> columns = tableColumns(sql, "users");
         addColumnIfMissing(sql, columns, "utorid", "TEXT NOT NULL DEFAULT ''");
         addColumnIfMissing(sql, columns, "share_contact_info", "INTEGER NOT NULL DEFAULT 1");
         addColumnIfMissing(sql, columns, "uoft_verified", "INTEGER NOT NULL DEFAULT 0");
         addColumnIfMissing(sql, columns, "llm_persona", "TEXT NOT NULL DEFAULT ''");
+    }
+
+    private static Set<String> tableColumns(Statement sql, String table) throws SQLException {
+        final Set<String> columns = new LinkedHashSet<>();
+        try (ResultSet info = sql.executeQuery("PRAGMA table_info(" + table + ")")) {
+            while (info.next()) {
+                columns.add(info.getString("name"));
+            }
+        }
+        return columns;
     }
 
     private static void addColumnIfMissing(

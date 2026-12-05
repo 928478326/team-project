@@ -1,5 +1,6 @@
 package interface_adapter.community;
 
+import java.time.Instant;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
@@ -39,7 +40,7 @@ public final class BrowseEventsPresenter implements BrowseEventsOutputBoundary {
         final List<CommunityEventsState.EventRow> rows = new ArrayList<>();
         for (BrowseEventsOutputData.EventItem item : outputData.getEvents()) {
             final String formattedTime =
-                    item.getStartsAt().atZone(displayZone).format(DISPLAY_FORMATTER);
+                    formatTime(item.getStartsAt(), displayZone);
             rows.add(
                     new CommunityEventsState.EventRow(item, formattedTime));
         }
@@ -53,6 +54,16 @@ public final class BrowseEventsPresenter implements BrowseEventsOutputBoundary {
         state.setCommunities(options);
         state.setClearCreateForm(false);
         viewModel.firePropertyChanged();
+    }
+
+    /**
+     * Formats an activity start in the display time zone.
+     * @param start event time
+     * @param zone display time zone
+     * @return local display text
+     */
+    public static String formatTime(Instant start, ZoneId zone) {
+        return start.atZone(zone).format(DISPLAY_FORMATTER);
     }
 
     @Override

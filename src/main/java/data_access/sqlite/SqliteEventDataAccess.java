@@ -7,19 +7,19 @@ import java.sql.SQLException;
 import java.sql.Statement;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 
+import data_access.EventDataAccess;
 import entity.Community;
 import entity.Event;
 import entity.User;
-import use_case.browse_events.BrowseEventsDataAccessInterface;
 import use_case.browse_events.BrowseEventsInputData;
-import use_case.create_event.CreateEventDataAccessInterface;
-import use_case.join_event.JoinEventDataAccessInterface;
-import use_case.view_calendar.ViewCalendarDataAccessInterface;
+import use_case.view_agenda.AgendaEvent;
 
 /**
  * SQLite implementation of the community event, atomic participation, and calendar DAIs.
@@ -29,10 +29,7 @@ import use_case.view_calendar.ViewCalendarDataAccessInterface;
  * tables on first launch and inserts the default communities.
  */
 public final class SqliteEventDataAccess
-        implements BrowseEventsDataAccessInterface,
-                CreateEventDataAccessInterface,
-                JoinEventDataAccessInterface,
-                ViewCalendarDataAccessInterface {
+        implements EventDataAccess {
 
     private static final String EVENT_COLUMNS = "e.event_id, e.community_id, e.creator_id, e.title, "
             + "e.description, e.capacity, e.starts_at_ms";
@@ -40,6 +37,12 @@ public final class SqliteEventDataAccess
     private static final String SELECT_EVENTS = "SELECT " + EVENT_COLUMNS + " FROM events e";
 
     private static final String EVENT_ORDER = " ORDER BY e.starts_at_ms, e.event_id";
+
+    private static final String AGENDA_COLUMNS = "SELECT " + EVENT_COLUMNS
+            + ", c.name AS community_name, u.display_name AS organizer, mine.user_id IS NOT NULL AS joined,"
+            + " (SELECT COUNT(*) FROM participations p WHERE p.event_id=e.event_id) AS joined_count"
+            + " FROM events e JOIN communities c ON c.community_id=e.community_id"
+            + " JOIN users u ON u.user_id=e.creator_id ";
 
     private static final String COUNT_PARTICIPANTS =
             "SELECT COUNT(*) FROM participations WHERE event_id = ?";
@@ -140,6 +143,54 @@ public final class SqliteEventDataAccess
                     communityId.trim().toLowerCase(Locale.ROOT));
         }
         return result;
+    }
+
+    @Override
+    public List<AgendaEvent> findUpcomingEvents(String owner, Instant now, boolean includeSuggestions) {
+        String membershipJoin = "JOIN";
+        if (includeSuggestions) {
+            membershipJoin = "LEFT JOIN";
+        }
+        final String upcoming = AGENDA_COLUMNS + membershipJoin
+                + " participations mine ON mine.event_id=e.event_id AND mine.user_id=? WHERE e.starts_at_ms>?";
+        final String query = "SELECT * FROM (" + upcoming + ") WHERE joined OR joined_count < capacity"
+                + " ORDER BY starts_at_ms, event_id";
+        final List<AgendaEvent> result = new ArrayList<>();
+        try (Connection connection = database.openConnection();
+                PreparedStatement sql = connection.prepareStatement(query)) {
+            sql.setString(1, owner);
+            sql.setLong(2, now.toEpochMilli());
+            try (ResultSet rows = sql.executeQuery()) {
+                while (rows.next()) {
+                    result.add(new AgendaEvent(readEvent(rows), rows.getString("community_name"),
+                            rows.getString("organizer"), rows.getInt("joined_count"), rows.getBoolean("joined")));
+                }
+            }
+        }
+        catch (SQLException ex) {
+            throw new IllegalStateException("Could not read upcoming activities.", ex);
+        }
+        return result;
+    }
+
+    @Override
+    public Map<String, String> participantNames(String eventId) {
+        final Map<String, String> names = new HashMap<>();
+        final String query = "SELECT u.user_id, u.display_name FROM participations p "
+                + "JOIN users u ON u.user_id = p.user_id WHERE p.event_id = ?";
+        try (Connection connection = database.openConnection();
+                PreparedStatement statement = connection.prepareStatement(query)) {
+            statement.setString(1, eventId);
+            try (ResultSet rows = statement.executeQuery()) {
+                while (rows.next()) {
+                    names.put(rows.getString("user_id"), rows.getString("display_name"));
+                }
+            }
+        }
+        catch (SQLException ex) {
+            throw new IllegalStateException("Could not read participants.", ex);
+        }
+        return names;
     }
 
     @Override
@@ -316,16 +367,15 @@ public final class SqliteEventDataAccess
     private static void readEvents(PreparedStatement sql, List<Event> into) throws SQLException {
         try (ResultSet rows = sql.executeQuery()) {
             while (rows.next()) {
-                into.add(new Event(
-                        rows.getString("event_id"),
-                        rows.getString("community_id"),
-                        rows.getString("creator_id"),
-                        rows.getString("title"),
-                        rows.getString("description"),
-                        rows.getInt("capacity"),
-                        Instant.ofEpochMilli(rows.getLong("starts_at_ms"))));
+                into.add(readEvent(rows));
             }
         }
+    }
+
+    private static Event readEvent(ResultSet rows) throws SQLException {
+        return new Event(rows.getString("event_id"), rows.getString("community_id"), rows.getString("creator_id"),
+                rows.getString("title"), rows.getString("description"), rows.getInt("capacity"),
+                Instant.ofEpochMilli(rows.getLong("starts_at_ms")));
     }
 
     private int countRows(String query, String... parameters) {
