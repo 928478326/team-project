@@ -21,7 +21,7 @@ public final class ClassTimesInteractor implements ClassTimesInputBoundary {
                 output.present(userId, dataAccess.load(userId), "", false);
             }
             catch (IllegalStateException exception) {
-                output.present(userId, "", "Could not load your class times.", true);
+                output.present(userId, null, "Could not load your class times. Reload before saving.", true);
             }
         }
     }

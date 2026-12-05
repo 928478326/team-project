@@ -17,6 +17,12 @@ public final class MarkNotificationReadPresenter implements MarkNotificationRead
 
     @Override
     public void prepareSuccessView(MarkNotificationReadOutputData outputData) {
+        viewModel.executeOnUiThread(() -> {
+            applyReadResult(outputData);
+        });
+    }
+
+    private void applyReadResult(MarkNotificationReadOutputData outputData) {
         final String userId = outputData.getUserId();
         if (isCurrentOwner(userId)) {
             final List<NotificationState.NotificationRow> rows = new ArrayList<>();
@@ -34,9 +40,11 @@ public final class MarkNotificationReadPresenter implements MarkNotificationRead
 
     @Override
     public void prepareFailView(String userId, String errorMessage) {
-        if (isCurrentOwner(userId)) {
-            viewModel.publish(new NotificationState(userId, viewModel.getState().getRows(), errorMessage));
-        }
+        viewModel.executeOnUiThread(() -> {
+            if (isCurrentOwner(userId)) {
+                viewModel.publish(new NotificationState(userId, viewModel.getState().getRows(), errorMessage));
+            }
+        });
     }
 
     private boolean isCurrentOwner(String userId) {

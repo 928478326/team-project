@@ -1,9 +1,12 @@
 package entity;
 
 import java.time.DayOfWeek;
+import java.time.Instant;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.time.ZoneId;
+import java.time.zone.ZoneOffsetTransition;
 
 /** A user-confirmed weekly lecture, tutorial or practical, within an explicit date range. */
 public final class WeeklyClassTime {
@@ -58,12 +61,32 @@ public final class WeeklyClassTime {
         boolean collision = false;
         while (!date.isAfter(through) && !collision) {
             if (date.getDayOfWeek() == day) {
-                collision = event.overlaps(new TimeWindow(date.atTime(start).atZone(zone).toInstant(),
-                        date.atTime(end).atZone(zone).toInstant()));
+                collision = overlapsOccurrence(event, date, zone);
             }
             date = date.plusDays(1);
         }
         return collision;
+    }
+
+    private boolean overlapsOccurrence(TimeWindow event, LocalDate date, ZoneId zone) {
+        final Instant occurrenceStart = resolve(date.atTime(start), zone);
+        final Instant occurrenceEnd = resolve(date.atTime(end), zone);
+        return occurrenceEnd.isAfter(occurrenceStart)
+                && event.overlaps(new TimeWindow(occurrenceStart, occurrenceEnd));
+    }
+
+    // Clip endpoints in a spring-forward gap to the transition instant instead of shifting them forward.
+    // A class entirely inside the skipped hour has no real occurrence on that date.
+    private static Instant resolve(LocalDateTime localTime, ZoneId zone) {
+        final ZoneOffsetTransition transition = zone.getRules().getTransition(localTime);
+        final Instant instant;
+        if (transition != null && transition.isGap()) {
+            instant = transition.getInstant();
+        }
+        else {
+            instant = localTime.atZone(zone).toInstant();
+        }
+        return instant;
     }
 
     /**

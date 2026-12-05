@@ -31,7 +31,7 @@ class NotificationAdaptersTest {
     void setUp() {
         session = new SessionViewModel();
         session.setState(SessionState.loggedIn("u1", "user1", "User 1"));
-        model = new NotificationViewModel(session);
+        model = new NotificationViewModel(session, Runnable::run);
         final InMemoryNotificationDataAccess dao = new InMemoryNotificationDataAccess();
         notification = new Notification("n1", "u1", NotificationType.NEW_MESSAGE,
                 "Hello", "m1", Instant.parse("2026-12-01T15:00:00Z"), false);

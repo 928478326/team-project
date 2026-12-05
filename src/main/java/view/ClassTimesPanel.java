@@ -3,6 +3,7 @@ package view;
 import java.awt.BorderLayout;
 import java.awt.FlowLayout;
 import java.util.Objects;
+import java.util.concurrent.Executor;
 
 import javax.swing.BorderFactory;
 import javax.swing.JButton;
@@ -31,16 +32,21 @@ public final class ClassTimesPanel extends JPanel {
     private final ClassTimesViewModel viewModel;
     private final SessionViewModel session;
     private final ClassTimesController controller;
+    private final Executor worker;
     private final JTextArea editor = new JTextArea(TEXT_ROWS, TEXT_COLUMNS);
     private final JButton saveButton = new JButton("Save class times");
     private final JButton loadButton = new JButton("Reload saved times");
     private final JLabel status = new JLabel(" ");
     private String owner = "";
+    private boolean loaded;
+    private Object pending;
 
-    public ClassTimesPanel(ClassTimesViewModel viewModel, SessionViewModel session, ClassTimesController controller) {
+    public ClassTimesPanel(ClassTimesViewModel viewModel, SessionViewModel session, ClassTimesController controller,
+            Executor worker) {
         this.viewModel = Objects.requireNonNull(viewModel);
         this.session = Objects.requireNonNull(session);
         this.controller = Objects.requireNonNull(controller);
+        this.worker = Objects.requireNonNull(worker);
         buildLayout();
         bindActions();
         syncAccount();
@@ -54,6 +60,9 @@ public final class ClassTimesPanel extends JPanel {
         add(new JScrollPane(editor), BorderLayout.CENTER);
         final JPanel footer = new JPanel(new BorderLayout());
         final JPanel buttons = new JPanel(new FlowLayout(FlowLayout.RIGHT));
+        loadButton.setName("reloadClassTimes");
+        saveButton.setName("saveClassTimes");
+        status.setName("classTimesStatus");
         buttons.add(loadButton);
         buttons.add(saveButton);
         footer.add(status, BorderLayout.CENTER);
@@ -63,11 +72,11 @@ public final class ClassTimesPanel extends JPanel {
 
     private void bindActions() {
         saveButton.addActionListener(event -> {
-            if (!owner.isEmpty() && owner.equals(activeUser())) {
-                controller.save(owner, editor.getText());
-            }
+            saveDraft();
         });
-        loadButton.addActionListener(event -> refreshData());
+        loadButton.addActionListener(event -> {
+            refreshData();
+        });
         session.addPropertyChangeListener(event -> {
             if (SwingUtilities.isEventDispatchThread()) {
                 syncAccount();
@@ -81,14 +90,24 @@ public final class ClassTimesPanel extends JPanel {
         });
     }
 
-    /** Reloads saved class times, discarding unsaved edits only on an explicit reload. */
+    private void saveDraft() {
+        if (loaded && pending == null && hasActiveOwner()) {
+            final String userId = owner;
+            final String text = editor.getText();
+            submit(() -> {
+                controller.save(userId, text);
+            });
+        }
+    }
+
+    /** Reloads saved class times, discarding unsaved edits only after a successful explicit reload. */
     public void refreshData() {
         final String active = activeUser();
         if (!owner.equals(active)) {
             syncAccount();
         }
-        else if (!active.isEmpty()) {
-            controller.load(active);
+        else if (!active.isEmpty() && pending == null) {
+            loadSaved(active);
         }
     }
 
@@ -101,16 +120,46 @@ public final class ClassTimesPanel extends JPanel {
         final String active = activeUser();
         if (!owner.equals(active)) {
             owner = active;
+            pending = null;
+            loaded = false;
             editor.setText("");
             status.setText(" ");
             viewModel.setState(new ClassTimesState(owner, "", "", false));
             if (!owner.isEmpty()) {
-                controller.load(owner);
+                loadSaved(owner);
             }
         }
-        editor.setEnabled(!owner.isEmpty());
-        saveButton.setEnabled(!owner.isEmpty());
-        loadButton.setEnabled(!owner.isEmpty());
+        updateActions();
+    }
+
+    private void loadSaved(String userId) {
+        loaded = false;
+        submit(() -> {
+            controller.load(userId);
+        });
+    }
+
+    private void submit(Runnable operation) {
+        final Object request = new Object();
+        pending = request;
+        updateActions();
+        worker.execute(() -> {
+            try {
+                operation.run();
+            }
+            finally {
+                SwingUtilities.invokeLater(() -> {
+                    finish(request);
+                });
+            }
+        });
+    }
+
+    private void finish(Object request) {
+        if (pending == request) {
+            pending = null;
+            updateActions();
+        }
     }
 
     private String activeUser() {
@@ -122,13 +171,26 @@ public final class ClassTimesPanel extends JPanel {
         return userId;
     }
 
+    private boolean hasActiveOwner() {
+        return !owner.isEmpty() && owner.equals(activeUser());
+    }
+
+    private void updateActions() {
+        final boolean ready = hasActiveOwner() && pending == null;
+        editor.setEnabled(ready);
+        loadButton.setEnabled(ready);
+        saveButton.setEnabled(ready && loaded);
+    }
+
     private void render() {
         final ClassTimesState state = viewModel.getState();
-        if (owner.equals(state.getUserId()) && owner.equals(activeUser())) {
-            if (!editor.getText().equals(state.getText())) {
+        if (hasActiveOwner() && owner.equals(state.getUserId())) {
+            loaded = state.getText() != null;
+            if (loaded && !editor.getText().equals(state.getText())) {
                 editor.setText(state.getText());
             }
             status.setText(state.getMessage());
+            updateActions();
         }
     }
 }

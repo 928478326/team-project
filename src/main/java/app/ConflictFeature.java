@@ -1,6 +1,10 @@
 package app;
 
 import java.time.ZoneId;
+import java.util.concurrent.Executor;
+import java.util.concurrent.Executors;
+
+import javax.swing.SwingUtilities;
 
 import interface_adapter.SessionViewModel;
 import interface_adapter.check_conflicts.CheckConflictsController;
@@ -35,8 +39,13 @@ final class ConflictFeature {
     private static void installEditor(MainShellView shell, SessionViewModel session, DataAccessBundle bundle) {
         final ClassTimesViewModel model = new ClassTimesViewModel();
         final ClassTimesInteractor interactor = new ClassTimesInteractor(bundle.classTimesDataAccess(),
-                new ClassTimesPresenter(model, session));
-        final ClassTimesPanel panel = new ClassTimesPanel(model, session, new ClassTimesController(interactor));
+                new ClassTimesPresenter(model, session, SwingUtilities::invokeLater));
+        final Executor worker = Executors.newSingleThreadExecutor(task -> {
+            final Thread thread = new Thread(task, "class-times-worker");
+            thread.setDaemon(true);
+            return thread;
+        });
+        final ClassTimesPanel panel = new ClassTimesPanel(model, session, new ClassTimesController(interactor), worker);
         shell.addFeatureTab(ClassTimesViewModel.VIEW_NAME, "Course Times", panel, panel::onActivated);
     }
 }
