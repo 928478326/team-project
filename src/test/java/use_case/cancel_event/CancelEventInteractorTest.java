@@ -110,6 +110,24 @@ class CancelEventInteractorTest {
     }
 
     @Test
+    void theNoticeDescribesTheEventAsItWasCancelled() {
+        events.participants.add(GRACIE);
+        final Instant movedStart = STARTS_AT.plusSeconds(3600);
+        events.beforeCancel = () -> {
+            events.put(events.byId.get(EVENT_ID).withDetails("Final review", "", 4, movedStart));
+        };
+
+        interactorAt(NOW).execute(new CancelEventInputData(ORGANIZER, EVENT_ID));
+
+        assertEquals("Final review", presenter.success.getTitle());
+        assertEquals("You cancelled Final review. 1 participant(s) will be notified.",
+                presenter.success.getMessage());
+        assertEquals("Final review", notifier.event.getTitle());
+        assertEquals(movedStart, notifier.event.getStartsAt());
+        assertTrue(notifier.event.isCancelled());
+    }
+
+    @Test
     void onlyTheOrganizerCanCancel() {
         interactorAt(NOW).execute(new CancelEventInputData(GRACIE, EVENT_ID));
 
@@ -223,7 +241,7 @@ class CancelEventInteractorTest {
             final Runnable interleaved = beforeCancel;
             beforeCancel = () -> { };
             interleaved.run();
-            final Event event = byId.get(eventId);
+            Event event = byId.get(eventId);
             final Outcome outcome;
             List<String> joined = List.of();
             if (event == null) {
@@ -236,13 +254,14 @@ class CancelEventInteractorTest {
                 outcome = Outcome.ALREADY_STARTED;
             }
             else {
-                put(event.cancel());
+                event = event.cancel();
+                put(event);
                 cancelled.add(eventId);
                 cancellations++;
                 joined = List.copyOf(participants);
                 outcome = Outcome.CANCELLED;
             }
-            return new CancelAttemptResult(outcome, joined);
+            return new CancelAttemptResult(outcome, event, joined);
         }
     }
 

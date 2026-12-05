@@ -31,13 +31,14 @@ public interface CancelEventDataAccessInterface {
      * <p>Inside that step the stored event is read again. A missing event gives
      * {@code EVENT_NOT_FOUND}, a cancelled one gives {@code ALREADY_CANCELLED} and one that has
      * started at {@code now} gives {@code ALREADY_STARTED}. Otherwise the event is marked cancelled,
-     * which also closes joining, and the result is {@code CANCELLED} with everyone who had joined at
-     * that moment. Participations are kept so the record of who joined stays. Only the call that
-     * returns {@code CANCELLED} changed the event.
+     * which also closes joining, and the result is {@code CANCELLED} with the cancelled event as
+     * saved and everyone who had joined at that moment. Participations are kept so the record of who
+     * joined stays. Only the call that returns {@code CANCELLED} changed the event.
      *
      * @param eventId target event ID
      * @param now current instant from the injected clock
-     * @return the outcome and, for {@code CANCELLED}, the IDs of the students who had joined
+     * @return the outcome, the event as stored in that step and, for {@code CANCELLED}, the IDs of
+     *     the students who had joined
      */
     CancelAttemptResult cancelAtomically(String eventId, Instant now);
 
@@ -57,15 +58,29 @@ public interface CancelEventDataAccessInterface {
     final class CancelAttemptResult {
 
         private final Outcome outcome;
+        private final Event event;
         private final List<String> participantIds;
 
-        public CancelAttemptResult(Outcome outcome, List<String> participantIds) {
+        /**
+         * Creates a result.
+         *
+         * @param outcome what the atomic step decided
+         * @param event the event as stored in that step (cancelled for {@code CANCELLED}), or null
+         *     for {@code EVENT_NOT_FOUND}
+         * @param participantIds students who had joined, for {@code CANCELLED}
+         */
+        public CancelAttemptResult(Outcome outcome, Event event, List<String> participantIds) {
             this.outcome = Objects.requireNonNull(outcome, "outcome must not be null");
+            this.event = event;
             this.participantIds = List.copyOf(participantIds);
         }
 
         public Outcome getOutcome() {
             return outcome;
+        }
+
+        public Optional<Event> getEvent() {
+            return Optional.ofNullable(event);
         }
 
         public List<String> getParticipantIds() {

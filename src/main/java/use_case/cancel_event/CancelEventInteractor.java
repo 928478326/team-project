@@ -20,8 +20,8 @@ import use_case.cancel_event.CancelEventDataAccessInterface.Outcome;
  *
  * <p>The cancellation itself is one atomic storage step
  * ({@link CancelEventDataAccessInterface#cancelAtomically}). The checks here give quick feedback,
- * but the storage step decides: the participant list comes from that step, and only the request
- * that actually cancelled the event sends the notice.
+ * but the storage step decides: the cancelled event and the participant list come from that step,
+ * and only the request that actually cancelled the event sends the notice.
  *
  * <p><b>Owner: James (events and communities)</b>
  */
@@ -67,7 +67,7 @@ public final class CancelEventInteractor implements CancelEventInputBoundary {
             final Optional<Event> event = dataAccess.findEventById(eventId);
             final String problem = event.map(found -> check(found, userId)).orElse(NOT_FOUND);
             if (problem.isEmpty()) {
-                apply(event.get());
+                apply(eventId);
             }
             else {
                 outputBoundary.prepareFailView(problem);
@@ -97,18 +97,20 @@ public final class CancelEventInteractor implements CancelEventInputBoundary {
     }
 
     /**
-     * Cancels the event in storage and reports what that step decided.
+     * Cancels the event in storage and reports what that step decided. The notice and the
+     * confirmation describe the event as it was cancelled, even if it was edited after it was read.
      *
-     * @param event event as read before the storage step
+     * @param eventId event to cancel
      */
-    private void apply(Event event) {
-        final CancelAttemptResult result = dataAccess.cancelAtomically(event.getEventId(), clock.instant());
+    private void apply(String eventId) {
+        final CancelAttemptResult result = dataAccess.cancelAtomically(eventId, clock.instant());
         final String problem = problemFor(result.getOutcome());
         if (problem.isEmpty()) {
+            final Event cancelled = result.getEvent().orElseThrow();
             final List<String> participants = result.getParticipantIds().stream()
-                    .filter(id -> !event.isOrganizer(id))
+                    .filter(id -> !cancelled.isOrganizer(id))
                     .collect(Collectors.toList());
-            announce(event.cancel(), participants);
+            announce(cancelled, participants);
         }
         else {
             outputBoundary.prepareFailView(problem);
