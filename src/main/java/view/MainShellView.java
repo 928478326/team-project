@@ -12,6 +12,7 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Objects;
 
+import javax.swing.JButton;
 import javax.swing.JPanel;
 import javax.swing.SwingUtilities;
 
@@ -75,6 +76,16 @@ public final class MainShellView extends JPanel implements PropertyChangeListene
             active = key;
             layout.show(content, key);
         }
+        updateNavigation();
+    }
+
+    /**
+     * Uses a feature's header button to open its registered destination.
+     * @param key route key
+     * @param button header action for the route
+     */
+    public void addHeaderAction(String key, JButton button) {
+        navigation.registerHeaderAction(key, button);
         updateNavigation();
     }
 

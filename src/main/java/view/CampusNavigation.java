@@ -21,6 +21,7 @@ final class CampusNavigation extends JPanel {
     private final JPanel primary = new JPanel(new FlowLayout(FlowLayout.LEFT, 4, 0));
     private final JPanel secondary = new JPanel(new FlowLayout(FlowLayout.LEFT, 4, 0));
     private final JPanel actions = new JPanel(new FlowLayout(FlowLayout.RIGHT, 4, 0));
+    private final JPanel featureActions = new JPanel(new FlowLayout(FlowLayout.RIGHT, 4, 0));
     private final JPanel top = new JPanel(new BorderLayout());
     private final JButton logout;
     private final Consumer<String> open;
@@ -42,7 +43,10 @@ final class CampusNavigation extends JPanel {
         top.add(primary, BorderLayout.CENTER);
         top.add(actions, BorderLayout.EAST);
         add(top, BorderLayout.NORTH);
-        add(secondary, BorderLayout.SOUTH);
+        final JPanel context = new JPanel(new BorderLayout());
+        context.add(secondary, BorderLayout.CENTER);
+        context.add(featureActions, BorderLayout.EAST);
+        add(context, BorderLayout.SOUTH);
         setBorder(BorderFactory.createCompoundBorder(BorderFactory.createMatteBorder(0, 0, 1, 0, CampusStyle.LINE),
                 BorderFactory.createEmptyBorder(MARGIN, MARGIN, CampusStyle.GAP, MARGIN)));
     }
@@ -60,6 +64,11 @@ final class CampusNavigation extends JPanel {
         }
     }
 
+    void registerHeaderAction(String key, JButton button) {
+        extra.remove(key);
+        featureActions.add(button);
+    }
+
     void update(String key, String displayName, boolean registering) {
         selected = key;
         student = displayName;
@@ -72,6 +81,7 @@ final class CampusNavigation extends JPanel {
         });
         updateActions(registering);
         primary.setVisible(!registering);
+        featureActions.setVisible(!registering && featureActions.getComponentCount() > 0);
         secondary.setVisible(!registering && secondary.getComponentCount() > 1);
         revalidate();
         repaint();

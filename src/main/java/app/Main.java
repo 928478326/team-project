@@ -69,6 +69,7 @@ public final class Main {
                 .addCommunityAndCalendarUseCases()
                 .addCourseMatchAndRatingUseCases()
                 .addProfileAndRecommendUseCases()
+                .addNotificationUseCases()
                 .preAuthenticateDevUser(preAuthUser)
                 .build();
         application.pack();
