@@ -19,10 +19,14 @@ import view.MainShellView;
 
 /** Assembles the Community screen and its use cases. */
 final class CommunityFeature {
+    private final MainShellView shell;
+    private final SessionViewModel session;
     private final CommunityEventsViewModel communityEventsViewModel;
     private final CommunityEventsView communityEventsView;
 
     CommunityFeature(MainShellView mainShellView, SessionViewModel sessionViewModel) {
+        shell = mainShellView;
+        session = sessionViewModel;
         communityEventsViewModel = new CommunityEventsViewModel();
         communityEventsView = new CommunityEventsView(communityEventsViewModel, sessionViewModel);
         mainShellView.addFeatureTab(
@@ -45,5 +49,6 @@ final class CommunityFeature {
         final var joinInteractor = new JoinEventInteractor(
                 dataAccessBundle.joinEventDataAccess(), joinPresenter, clock);
         communityEventsView.setJoinEventController(new JoinEventController(joinInteractor));
+        ConflictFeature.install(shell, session, communityEventsView, dataAccessBundle, zoneId);
     }
 }

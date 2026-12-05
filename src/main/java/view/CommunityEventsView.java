@@ -90,6 +90,7 @@ public final class CommunityEventsView extends JPanel implements PropertyChangeL
     private BrowseEventsController browseEventsController;
     private CreateEventController createEventController;
     private JoinEventController joinEventController;
+    private ConflictJoinPrompt conflictJoinPrompt;
 
     public CommunityEventsView(
             CommunityEventsViewModel viewModel, SessionViewModel sessionViewModel) {
@@ -126,6 +127,10 @@ public final class CommunityEventsView extends JPanel implements PropertyChangeL
 
     public void setJoinEventController(JoinEventController joinEventController) {
         this.joinEventController = joinEventController;
+    }
+
+    public void setConflictJoinPrompt(ConflictJoinPrompt conflictJoinPrompt) {
+        this.conflictJoinPrompt = conflictJoinPrompt;
     }
 
     /**
@@ -198,10 +203,17 @@ public final class CommunityEventsView extends JPanel implements PropertyChangeL
     private void joinSelectedEvent() {
         final SessionState session = sessionViewModel.getState();
         final EventRow row = selectedRow();
-        if (joinEventController != null && session.isLoggedIn() && row != null) {
+        if (joinEventController != null && session.isLoggedIn() && row != null && confirmJoin(session, row)) {
             joinEventController.execute(session.getUserId(), row.getEventId());
             refreshData();
         }
+    }
+
+    private boolean confirmJoin(SessionState session, EventRow row) {
+        final boolean approved = conflictJoinPrompt == null
+                || conflictJoinPrompt.confirm(this, session.getUserId(), row.getEventId());
+        final SessionState current = sessionViewModel.getState();
+        return approved && current.isLoggedIn() && current.getUserId().equals(session.getUserId());
     }
 
     @Override
