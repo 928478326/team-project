@@ -44,6 +44,7 @@ class ActivityRecommendationsFeatureTest {
     private static final String STUDY = "Study hall";
     private static final String REGISTER = "Register for review";
     private static final String RECOMMENDED = "For you";
+    private static final String NOTHING_JOINABLE = "No joinable activities right now.";
     private static final Instant NOW = Instant.parse("2026-12-01T15:00:00Z");
     private static final Clock CLOCK = Clock.fixed(NOW, AppBuilder.TORONTO_ZONE);
 
@@ -123,12 +124,31 @@ class ActivityRecommendationsFeatureTest {
             assertNull(search(shell, JButton.class, ActivityRecommendationsFeatureTest::isTile));
             assertTrue(button(shell, RECOMMENDED).isSelected());
             find(shell, JLabel.class, label -> label.getText().contains("Could not load"));
+            assertNull(search(shell, JLabel.class, label -> NOTHING_JOINABLE.equals(label.getText())));
         });
         executeSql(file, "ALTER TABLE unavailable_views RENAME TO activity_views");
         SwingUtilities.invokeAndWait(() -> {
             button(shell, "Refresh").doClick();
-            assertEquals(STUDY, firstEvent(shell));
+            assertTrue(button(shell, RECOMMENDED).isSelected());
+            assertEquals(1, tileCount(shell));
             assertNull(search(shell, JLabel.class, item -> item.getText().contains("Could not load")));
+            tile(shell, STUDY).doClick();
+            find(shell, JTextArea.class, area -> area.getText().contains("Open event in Study"));
+        });
+    }
+
+    @Test
+    void anEmptyForYouListSaysNothingIsJoinableRightNow(@TempDir Path folder) throws Exception {
+        final var campus = accounts(folder.resolve("empty.db").toString());
+        campus.createEventDataAccess().saveEvent(new Event("past", "gaming", OBSERVER, GAMES, "", 4,
+                NOW.minusSeconds(3600)));
+        SwingUtilities.invokeAndWait(() -> {
+            final var shell = open(campus, ACTOR);
+            assertEquals(0, tileCount(shell));
+            find(shell, JLabel.class, label -> NOTHING_JOINABLE.equals(label.getText()));
+            button(shell, "Explore").doClick();
+            assertEquals(0, tileCount(shell));
+            assertNull(search(shell, JLabel.class, label -> NOTHING_JOINABLE.equals(label.getText())));
         });
     }
 
@@ -166,6 +186,7 @@ class ActivityRecommendationsFeatureTest {
 
         SwingUtilities.invokeAndWait(() -> {
             find(shell, JButton.class, button -> "Refresh".equals(button.getText())).doClick();
+            assertEquals(1, tileCount(shell));
             assertEquals(STUDY, firstEvent(shell));
             find(shell, JLabel.class, label -> label.getText().contains("Could not load events"));
         });
@@ -177,6 +198,31 @@ class ActivityRecommendationsFeatureTest {
         seed(campus, "open", "study", STUDY);
         campus.joinEventDataAccess().joinAtomically(OBSERVER, "open", NOW);
         SwingUtilities.invokeAndWait(() -> verifyAccountSwitch(campus));
+    }
+
+    @Test
+    void theNextAccountSeesItsOwnForYouListAfterTheOpenActivityCloses(@TempDir Path folder) throws Exception {
+        final var campus = accounts(folder.resolve("next-account.db").toString());
+        final String host = "host";
+        assertTrue(campus.signupDataAccess().saveUser(new CommonUserFactory().create(host, host, "hash")));
+        campus.createEventDataAccess().saveEvent(new Event("open", "study", host, STUDY, "", 4, NOW.plusSeconds(3600)));
+        SwingUtilities.invokeAndWait(() -> verifyNextAccountList(campus));
+    }
+
+    private static void verifyNextAccountList(DataAccessBundle campus) {
+        final var session = new SessionViewModel();
+        session.setState(SessionState.loggedIn(ACTOR, ACTOR, ACTOR));
+        final var shell = open(campus, session);
+        tile(shell, STUDY).doClick();
+        find(shell, JTextArea.class, area -> area.getText().contains("Open event in"));
+
+        session.setState(SessionState.loggedIn(OBSERVER, OBSERVER, OBSERVER));
+        session.firePropertyChanged();
+        assertNull(search(shell, JTextArea.class, area -> area.getText().contains("Open event in")));
+        assertTrue(button(shell, RECOMMENDED).isSelected());
+        assertEquals(1, tileCount(shell));
+        tile(shell, STUDY).doClick();
+        find(shell, JTextArea.class, area -> area.getText().contains("Open event in Study"));
     }
 
     private static void tryLastSeat(MainShellView shell) {
@@ -232,6 +278,7 @@ class ActivityRecommendationsFeatureTest {
         find(shell, JTextArea.class, area -> area.getText().contains("Open event in Study"));
         button(shell, "Join event").doClick();
         assertNull(search(shell, JButton.class, value -> tileName(REGISTER).equals(accessibleName(value))));
+        assertEquals(2, tileCount(shell));
         assertEquals(STUDY, firstEvent(shell));
         tile(shell, STUDY).doClick();
         find(shell, JTextArea.class, area -> area.getText().contains("fits topics you have explored"));
@@ -252,6 +299,19 @@ class ActivityRecommendationsFeatureTest {
 
     private static boolean isTile(JButton button) {
         return accessibleName(button).startsWith(tileName(""));
+    }
+
+    private static int tileCount(Container root) {
+        int count = 0;
+        for (Component child : root.getComponents()) {
+            if (child instanceof JButton && isTile((JButton) child)) {
+                count++;
+            }
+            else if (child instanceof Container) {
+                count += tileCount((Container) child);
+            }
+        }
+        return count;
     }
 
     private static JButton tile(MainShellView shell, String title) {
