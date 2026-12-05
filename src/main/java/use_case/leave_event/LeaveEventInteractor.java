@@ -11,7 +11,9 @@ import use_case.leave_event.LeaveEventDataAccessInterface.Outcome;
  * Interactor implementing the Leave Event use case.
  *
  * <p>A student can leave an event they joined until it starts. Leaving frees the spot at once and
- * tells the organizer. A cancelled event cannot be left because it no longer takes place.
+ * tells the organizer. If that notice cannot be sent, the student still leaves and is asked to tell
+ * the organizer directly, as with editing and cancelling. A cancelled event cannot be left because it
+ * no longer takes place.
  *
  * <p>Whether the student may leave is decided by one atomic storage step
  * ({@link LeaveEventDataAccessInterface#leaveAtomically}). A cancellation saved at the same moment
@@ -57,11 +59,12 @@ public final class LeaveEventInteractor implements LeaveEventInputBoundary {
             final String problem = problemFor(result.getOutcome());
             if (problem.isEmpty()) {
                 final Event event = result.getEvent().orElseThrow();
-                notifyOrganizer(event, userId);
+                final boolean delivered = notifyOrganizer(event, userId);
                 outputBoundary.prepareSuccessView(new LeaveEventOutputData(
                         event.getEventId(),
                         event.getTitle(),
-                        "You left " + event.getTitle() + ". Your spot is open for someone else."));
+                        "You left " + event.getTitle() + ". Your spot is open for someone else."
+                                + noticeSummary(delivered)));
             }
             else {
                 outputBoundary.prepareFailView(problem);
@@ -98,14 +101,41 @@ public final class LeaveEventInteractor implements LeaveEventInputBoundary {
         return problem;
     }
 
-    private void notifyOrganizer(Event event, String userId) {
+    /**
+     * Tells the organizer that the student left.
+     *
+     * @param event the event as stored when the student left
+     * @param userId student who left
+     * @return false only when the organizer had to be told and the notice could not be sent
+     */
+    private boolean notifyOrganizer(Event event, String userId) {
+        boolean delivered = true;
         if (!event.isOrganizer(userId)) {
             try {
                 notifier.participantLeft(event, userId);
             }
             catch (IllegalStateException ex) {
-                // The spot is already free, so a missed notice must not report the leave as failed.
+                // The spot is already free, so a missed notice is reported but does not undo the leave.
+                delivered = false;
             }
         }
+        return delivered;
+    }
+
+    /**
+     * Describes a missed notice in the student's confirmation.
+     *
+     * @param delivered whether the organizer was told, or did not need to be
+     * @return the sentence to append, starting with a space, or an empty string
+     */
+    private static String noticeSummary(boolean delivered) {
+        final String summary;
+        if (delivered) {
+            summary = "";
+        }
+        else {
+            summary = " Could not notify the organizer, so please let them know directly.";
+        }
+        return summary;
     }
 }

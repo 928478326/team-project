@@ -34,6 +34,7 @@ class LeaveEventInteractorTest {
     private static final String EVENT_ID = "e-review";
     private static final String ORGANIZER = "u-james";
     private static final String STUDENT = "u-gracie";
+    private static final String LEFT = "You left CSC207 Review. Your spot is open for someone else.";
 
     private final FakeEvents events = new FakeEvents();
     private final RecordingPresenter presenter = new RecordingPresenter();
@@ -55,7 +56,7 @@ class LeaveEventInteractorTest {
         assertNull(presenter.error);
         assertEquals(EVENT_ID, presenter.success.getEventId());
         assertEquals("CSC207 Review", presenter.success.getTitle());
-        assertTrue(presenter.success.getMessage().startsWith("You left CSC207 Review."));
+        assertEquals(LEFT, presenter.success.getMessage());
         assertFalse(events.hasJoined(STUDENT, EVENT_ID));
         assertEquals(List.of(STUDENT), notifier.leavers);
         assertEquals(EVENT_ID, notifier.event.getEventId());
@@ -67,7 +68,7 @@ class LeaveEventInteractorTest {
 
         interactorAt(NOW).execute(new LeaveEventInputData(ORGANIZER, EVENT_ID));
 
-        assertNotNull(presenter.success);
+        assertEquals(LEFT, presenter.success.getMessage());
         assertFalse(events.hasJoined(ORGANIZER, EVENT_ID));
         assertTrue(notifier.leavers.isEmpty());
     }
@@ -158,7 +159,8 @@ class LeaveEventInteractorTest {
         interactorAt(NOW).execute(new LeaveEventInputData(STUDENT, EVENT_ID));
 
         assertNull(presenter.error);
-        assertNotNull(presenter.success);
+        assertEquals(LEFT + " Could not notify the organizer, so please let them know directly.",
+                presenter.success.getMessage());
         assertFalse(events.hasJoined(STUDENT, EVENT_ID));
     }
 
