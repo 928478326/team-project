@@ -78,6 +78,28 @@ class SqliteNotificationDataAccessTest {
         assertFalse(dao.markAsRead(OWNER, NOTICE));
     }
 
+    @Test
+    void duplicateDeliveryDoesNotResetReadFlagAfterReopening() {
+        assertTrue(dao.saveIfAbsent(notification(NOTICE, OWNER)));
+        assertTrue(dao.markAsRead(OWNER, NOTICE));
+        final SqliteDatabase reopened = new SqliteDatabase(directory.resolve(DB_NAME).toString());
+        reopened.initializeSchema();
+        final SqliteNotificationDataAccess second = new SqliteNotificationDataAccess(reopened);
+        assertFalse(second.saveIfAbsent(notification(NOTICE, OWNER)));
+        assertEquals(1, second.findNotificationsByUser(OWNER).size());
+        assertTrue(second.findNotificationsByUser(OWNER).get(0).isRead());
+    }
+
+    @Test
+    void deletionIsRecipientScopedAndIdempotent() {
+        assertTrue(dao.saveIfAbsent(notification(NOTICE, OWNER)));
+        dao.deleteOwned(OTHER, NOTICE);
+        assertEquals(1, dao.findNotificationsByUser(OWNER).size());
+        dao.deleteOwned(OWNER, NOTICE);
+        dao.deleteOwned(OWNER, NOTICE);
+        assertTrue(dao.findNotificationsByUser(OWNER).isEmpty());
+    }
+
     private static Notification notification(String noticeId, String userId) {
         return new Notification(noticeId, userId, NotificationType.EVENT_REMINDER,
                 "Review starts soon", "event-one", NOW, false);
