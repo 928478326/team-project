@@ -47,6 +47,14 @@ public final class NotificationViewModel extends ViewModel<NotificationState> {
     }
 
     /**
+     * Schedules presentation work on the configured UI executor.
+     * @param task UI state update to execute
+     */
+    public void executeOnUiThread(Runnable task) {
+        uiExecutor.execute(task);
+    }
+
+    /**
      * Publishes new state and notifies observers. Call on the UI thread.
      * @param state the new notification state
      */
