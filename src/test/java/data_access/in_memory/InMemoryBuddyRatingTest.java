@@ -36,6 +36,16 @@ class InMemoryBuddyRatingTest {
     }
 
     @Test
+    void aCancelledMeetupIsNeverRateable() {
+        store.putEvent(store.eventsById().get(EVENT).cancel());
+
+        for (Instant asOf : List.of(start.minusSeconds(3600), start, start.plusSeconds(3600))) {
+            assertTrue(ratings.findRateableBuddies(GRACIE, asOf).isEmpty());
+            assertFalse(ratings.saveIfEligible(new BuddyRating(GRACIE, HENRY, EVENT, 4, true, "", asOf)));
+        }
+    }
+
+    @Test
     void noMeetingCompletesOnlyMySurveyAndRemovesMyPriorScore() {
         final InMemoryRecommendationDataAccess history = new InMemoryRecommendationDataAccess(store);
         assertTrue(ratings.saveIfEligible(new BuddyRating(GRACIE, HENRY, EVENT, 4, true, "Met", start)));

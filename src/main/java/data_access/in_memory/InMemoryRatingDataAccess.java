@@ -55,9 +55,19 @@ public final class InMemoryRatingDataAccess
         }
     }
 
+    /**
+     * Checks that {@code userId} took part in {@code event}: it has started, it was not cancelled
+     * and the student had joined.
+     *
+     * @param userId student to check
+     * @param event shared event, or null when it no longer exists
+     * @param asOf instant of the listing or the rating
+     * @return true when the student can rate others from this event
+     */
     private boolean joinedBy(String userId, Event event, Instant asOf) {
-        return event != null && !event.isOpenAt(asOf) && store.participationsByKey().containsKey(
-                InMemoryCampusBuddyStore.participationKey(userId, event.getEventId()));
+        return event != null && event.hasStartedAt(asOf) && !event.isCancelled()
+                && store.participationsByKey().containsKey(
+                        InMemoryCampusBuddyStore.participationKey(userId, event.getEventId()));
     }
 
     private RateableBuddyItem toItem(Event event, User buddy, BuddyRating prior) {
