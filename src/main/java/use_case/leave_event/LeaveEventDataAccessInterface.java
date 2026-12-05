@@ -1,29 +1,73 @@
 package use_case.leave_event;
 
+import java.time.Instant;
+import java.util.Objects;
 import java.util.Optional;
 
 import entity.Event;
 
 /**
  * Narrow Data Access Interface for leaving an event (ISP).
+ *
+ * <p>Implementations (both SQLite and InMemory) MUST make
+ * {@link #leaveAtomically(String, String, Instant)} one atomic step, like joining (LSP). Otherwise
+ * a cancellation saved between the check and the removal would still lose the student's place on
+ * the cancelled event and tell the organizer that the student left.
  */
 public interface LeaveEventDataAccessInterface {
 
     /**
-     * Finds an event by ID.
+     * Removes a student's participation in one atomic step.
      *
-     * @param eventId target event ID
-     * @return event if found
-     */
-    Optional<Event> findEventById(String eventId);
-
-    /**
-     * Removes the participation of {@code userId} in {@code eventId} in one step, so the freed spot
-     * can be taken by someone else right away.
+     * <p>Inside that step the stored event is read. A missing event gives {@code EVENT_NOT_FOUND},
+     * a cancelled one gives {@code CANCELLED} and one that has started at {@code now} gives
+     * {@code ALREADY_STARTED}; in those cases the participation is kept. A student who had not
+     * joined gives {@code NOT_JOINED}. Otherwise the participation is removed, so the spot can be
+     * taken right away, and the result is {@code LEFT}.
      *
      * @param userId student leaving the event
      * @param eventId target event ID
-     * @return {@code true} if the student had joined and the spot was removed
+     * @param now current instant from the injected clock
+     * @return the outcome and the event as stored in that step
      */
-    boolean removeParticipation(String userId, String eventId);
+    LeaveAttemptResult leaveAtomically(String userId, String eventId, Instant now);
+
+    /**
+     * Enumerates all outcomes of {@link #leaveAtomically(String, String, Instant)}.
+     */
+    enum Outcome {
+        LEFT,
+        NOT_JOINED,
+        CANCELLED,
+        ALREADY_STARTED,
+        EVENT_NOT_FOUND
+    }
+
+    /**
+     * Immutable result returned by {@link #leaveAtomically(String, String, Instant)}.
+     */
+    final class LeaveAttemptResult {
+
+        private final Outcome outcome;
+        private final Event event;
+
+        /**
+         * Creates a result.
+         *
+         * @param outcome what the atomic step decided
+         * @param event the event as stored in that step, or null for {@code EVENT_NOT_FOUND}
+         */
+        public LeaveAttemptResult(Outcome outcome, Event event) {
+            this.outcome = Objects.requireNonNull(outcome, "outcome must not be null");
+            this.event = event;
+        }
+
+        public Outcome getOutcome() {
+            return outcome;
+        }
+
+        public Optional<Event> getEvent() {
+            return Optional.ofNullable(event);
+        }
+    }
 }

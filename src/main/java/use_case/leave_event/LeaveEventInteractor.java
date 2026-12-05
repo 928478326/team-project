@@ -2,9 +2,10 @@ package use_case.leave_event;
 
 import java.time.Clock;
 import java.util.Objects;
-import java.util.Optional;
 
 import entity.Event;
+import use_case.leave_event.LeaveEventDataAccessInterface.LeaveAttemptResult;
+import use_case.leave_event.LeaveEventDataAccessInterface.Outcome;
 
 /**
  * Interactor implementing the Leave Event use case.
@@ -12,11 +13,13 @@ import entity.Event;
  * <p>A student can leave an event they joined until it starts. Leaving frees the spot at once and
  * tells the organizer. A cancelled event cannot be left because it no longer takes place.
  *
+ * <p>Whether the student may leave is decided by one atomic storage step
+ * ({@link LeaveEventDataAccessInterface#leaveAtomically}). A cancellation saved at the same moment
+ * either keeps the student on the roster or comes after they left.
+ *
  * <p><b>Owner: James (events and communities)</b>
  */
 public final class LeaveEventInteractor implements LeaveEventInputBoundary {
-
-    private static final String NOT_FOUND = "This event no longer exists.";
 
     private final LeaveEventDataAccessInterface dataAccess;
     private final LeaveEventOutputBoundary outputBoundary;
@@ -50,10 +53,15 @@ public final class LeaveEventInteractor implements LeaveEventInputBoundary {
 
     private void leave(String userId, String eventId) {
         try {
-            final Optional<Event> event = dataAccess.findEventById(eventId);
-            final String problem = event.map(this::check).orElse(NOT_FOUND);
+            final LeaveAttemptResult result = dataAccess.leaveAtomically(userId, eventId, clock.instant());
+            final String problem = problemFor(result.getOutcome());
             if (problem.isEmpty()) {
-                removeSpot(userId, event.get());
+                final Event event = result.getEvent().orElseThrow();
+                notifyOrganizer(event, userId);
+                outputBoundary.prepareSuccessView(new LeaveEventOutputData(
+                        event.getEventId(),
+                        event.getTitle(),
+                        "You left " + event.getTitle() + ". Your spot is open for someone else."));
             }
             else {
                 outputBoundary.prepareFailView(problem);
@@ -65,36 +73,29 @@ public final class LeaveEventInteractor implements LeaveEventInputBoundary {
     }
 
     /**
-     * Checks the rules that depend only on the event itself.
+     * Turns the outcome of the atomic storage step into a message for the student.
      *
-     * @param event event the student wants to leave
-     * @return user-facing problem, or an empty string when leaving is allowed
+     * @param outcome what the storage step decided
+     * @return user-facing problem, or an empty string when the student left
      */
-    private String check(Event event) {
+    private static String problemFor(Outcome outcome) {
         final String problem;
-        if (event.isCancelled()) {
+        if (outcome == Outcome.CANCELLED) {
             problem = "This event was cancelled.";
         }
-        else if (event.hasStartedAt(clock.instant())) {
+        else if (outcome == Outcome.ALREADY_STARTED) {
             problem = "This event has already started, so you can no longer leave it.";
+        }
+        else if (outcome == Outcome.NOT_JOINED) {
+            problem = "You have not joined this event.";
+        }
+        else if (outcome == Outcome.EVENT_NOT_FOUND) {
+            problem = "This event no longer exists.";
         }
         else {
             problem = "";
         }
         return problem;
-    }
-
-    private void removeSpot(String userId, Event event) {
-        if (dataAccess.removeParticipation(userId, event.getEventId())) {
-            notifyOrganizer(event, userId);
-            outputBoundary.prepareSuccessView(new LeaveEventOutputData(
-                    event.getEventId(),
-                    event.getTitle(),
-                    "You left " + event.getTitle() + ". Your spot is open for someone else."));
-        }
-        else {
-            outputBoundary.prepareFailView("You have not joined this event.");
-        }
     }
 
     private void notifyOrganizer(Event event, String userId) {

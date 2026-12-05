@@ -15,7 +15,6 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 import java.util.Set;
 
 import org.junit.jupiter.api.Test;
@@ -24,6 +23,8 @@ import org.junit.jupiter.params.provider.CsvSource;
 
 import entity.Community;
 import entity.Event;
+import use_case.leave_event.LeaveEventDataAccessInterface.LeaveAttemptResult;
+import use_case.leave_event.LeaveEventDataAccessInterface.Outcome;
 
 class LeaveEventInteractorTest {
 
@@ -100,6 +101,30 @@ class LeaveEventInteractorTest {
     }
 
     @Test
+    void aCancellationSavedFirstKeepsTheStudentOnTheRoster() {
+        events.beforeLeave = () -> events.put(events.find(EVENT_ID).cancel());
+
+        interactorAt(NOW).execute(new LeaveEventInputData(STUDENT, EVENT_ID));
+
+        assertNull(presenter.success);
+        assertEquals("This event was cancelled.", presenter.error);
+        assertTrue(events.hasJoined(STUDENT, EVENT_ID));
+        assertTrue(notifier.leavers.isEmpty());
+    }
+
+    @Test
+    void theOrganizerIsToldAboutTheEventAsStoredWhenTheStudentLeft() {
+        final Event moved = events.find(EVENT_ID).withDetails("Final review", "", 2, STARTS_AT.plusSeconds(3600));
+        events.beforeLeave = () -> events.put(moved);
+
+        interactorAt(NOW).execute(new LeaveEventInputData(STUDENT, EVENT_ID));
+
+        assertEquals("Final review", presenter.success.getTitle());
+        assertEquals(moved.getStartsAt(), notifier.event.getStartsAt());
+        assertFalse(events.hasJoined(STUDENT, EVENT_ID));
+    }
+
+    @Test
     void anUnknownEventIsRejected() {
         interactorAt(NOW).execute(new LeaveEventInputData(STUDENT, "e-missing"));
 
@@ -137,10 +162,16 @@ class LeaveEventInteractorTest {
         assertFalse(events.hasJoined(STUDENT, EVENT_ID));
     }
 
-    /** In-memory events and participations for this use case only. */
+    /**
+     * In-memory events and participations for this use case only.
+     *
+     * <p>{@code beforeLeave} runs inside the atomic step before anything is checked, so a test can
+     * let another request act at the same moment.
+     */
     private static final class FakeEvents implements LeaveEventDataAccessInterface {
         private final Map<String, Event> byId = new HashMap<>();
         private final Set<String> participations = new HashSet<>();
+        private Runnable beforeLeave = () -> { };
         private boolean failing;
 
         void put(Event event) {
@@ -160,16 +191,31 @@ class LeaveEventInteractorTest {
         }
 
         @Override
-        public Optional<Event> findEventById(String eventId) {
+        public LeaveAttemptResult leaveAtomically(String userId, String eventId, Instant now) {
             if (failing) {
                 throw new IllegalStateException("database is locked");
             }
-            return Optional.ofNullable(byId.get(eventId));
-        }
-
-        @Override
-        public boolean removeParticipation(String userId, String eventId) {
-            return participations.remove(userId + "|" + eventId);
+            final Runnable interleaved = beforeLeave;
+            beforeLeave = () -> { };
+            interleaved.run();
+            final Event event = byId.get(eventId);
+            final Outcome outcome;
+            if (event == null) {
+                outcome = Outcome.EVENT_NOT_FOUND;
+            }
+            else if (event.isCancelled()) {
+                outcome = Outcome.CANCELLED;
+            }
+            else if (event.hasStartedAt(now)) {
+                outcome = Outcome.ALREADY_STARTED;
+            }
+            else if (participations.remove(userId + "|" + eventId)) {
+                outcome = Outcome.LEFT;
+            }
+            else {
+                outcome = Outcome.NOT_JOINED;
+            }
+            return new LeaveAttemptResult(outcome, event);
         }
     }
 
