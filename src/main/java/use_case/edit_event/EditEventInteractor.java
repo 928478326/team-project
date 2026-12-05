@@ -24,10 +24,11 @@ import use_case.edit_event.EditEventDataAccessInterface.Outcome;
  * of students who already joined, and participants are told about the change. Saving the same
  * details again changes nothing and sends no notice.
  *
- * <p>The form fields are checked here. The capacity against the current participants, and whether
- * the event is still open, are checked by the atomic storage step
- * ({@link EditEventDataAccessInterface#updateAtomically}) in the same operation that saves the edit,
- * so a student who joins at the same moment cannot push the event over its new capacity.
+ * <p>The form fields are checked here. Whether the event is still open, whether the details differ
+ * from the stored ones, and the capacity against the current participants are checked by the atomic
+ * storage step ({@link EditEventDataAccessInterface#updateAtomically}) in the same operation that
+ * saves the edit. So a student who joins at the same moment cannot push the event over its new
+ * capacity, and two identical saves notify the participants only once.
  *
  * <p><b>Owner: James (events and communities)</b>
  */
@@ -176,21 +177,19 @@ public final class EditEventInteractor implements EditEventInputBoundary {
                 inputData.getDescription(),
                 parseCapacity(inputData.getCapacityText()).orElseThrow(),
                 toInstant(parseLocalStart(inputData.getStartsAtLocalText()).orElseThrow()));
-        if (sameDetails(event, edited)) {
+        final EditAttemptResult result = dataAccess.updateAtomically(edited, clock.instant());
+        final String problem = problemFor(result.getOutcome(), result.getJoinedCount());
+        if (!problem.isEmpty()) {
+            outputBoundary.prepareFailView(problem);
+        }
+        else if (result.getOutcome() == Outcome.UNCHANGED) {
             outputBoundary.prepareSuccessView(outputFor(edited, 0, "Nothing changed."));
         }
         else {
-            final EditAttemptResult result = dataAccess.updateAtomically(edited, clock.instant());
-            final String problem = problemFor(result.getOutcome(), result.getJoinedCount());
-            if (problem.isEmpty()) {
-                final List<String> participants = result.getParticipantIds().stream()
-                        .filter(id -> !edited.isOrganizer(id))
-                        .collect(Collectors.toList());
-                announce(edited, participants);
-            }
-            else {
-                outputBoundary.prepareFailView(problem);
-            }
+            final List<String> participants = result.getParticipantIds().stream()
+                    .filter(id -> !edited.isOrganizer(id))
+                    .collect(Collectors.toList());
+            announce(edited, participants);
         }
     }
 
@@ -270,13 +269,6 @@ public final class EditEventInteractor implements EditEventInputBoundary {
     private static EditEventOutputData outputFor(Event edited, int notifiedCount, String message) {
         return new EditEventOutputData(edited.getEventId(), edited.getTitle(), edited.getCapacity(),
                 edited.getStartsAt(), notifiedCount, message);
-    }
-
-    private static boolean sameDetails(Event before, Event after) {
-        return before.getTitle().equals(after.getTitle())
-                && before.getDescription().equals(after.getDescription())
-                && before.getCapacity() == after.getCapacity()
-                && before.getStartsAt().equals(after.getStartsAt());
     }
 
     private static String noticeSummary(int participantCount, boolean delivered) {

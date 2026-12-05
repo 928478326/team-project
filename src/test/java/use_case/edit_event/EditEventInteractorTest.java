@@ -49,7 +49,11 @@ class EditEventInteractorTest {
     }
 
     private EditEventInteractor interactorAt(Instant now) {
-        return new EditEventInteractor(events, presenter, notifier, Clock.fixed(now, TORONTO), TORONTO);
+        return interactorAt(now, presenter);
+    }
+
+    private EditEventInteractor interactorAt(Instant now, RecordingPresenter output) {
+        return new EditEventInteractor(events, output, notifier, Clock.fixed(now, TORONTO), TORONTO);
     }
 
     private void edit(Instant now, String userId, String title, String capacity, String start) {
@@ -133,6 +137,22 @@ class EditEventInteractorTest {
 
         assertEquals(3, presenter.success.getNotifiedCount());
         assertEquals(List.of(GRACIE, HENRY, "u-alex"), notifier.recipients);
+    }
+
+    @Test
+    void twoIdenticalSavesNotifyTheParticipantsOnce() {
+        final RecordingPresenter otherWindow = new RecordingPresenter();
+        final EditEventInputData sameEdit =
+                new EditEventInputData(ORGANIZER, EVENT_ID, NEW_TITLE, "Room 2", "6", NEW_START_TEXT);
+        events.beforeUpdate = () -> interactorAt(NOW, otherWindow).execute(sameEdit);
+
+        interactorAt(NOW).execute(sameEdit);
+
+        assertTrue(otherWindow.success.getMessage().startsWith("Saved changes to Final review."));
+        assertEquals("Nothing changed.", presenter.success.getMessage());
+        assertEquals(0, presenter.success.getNotifiedCount());
+        assertEquals(List.of(GRACIE, HENRY), notifier.recipients);
+        assertEquals(1, events.updates);
     }
 
     @Test
@@ -253,6 +273,7 @@ class EditEventInteractorTest {
         private final List<String> participants = new ArrayList<>();
         private Runnable beforeUpdate = () -> { };
         private Event updated;
+        private int updates;
         private boolean failing;
 
         void put(Event event) {
@@ -284,11 +305,15 @@ class EditEventInteractorTest {
             else if (stored.hasStartedAt(now)) {
                 outcome = Outcome.ALREADY_STARTED;
             }
+            else if (stored.hasSameDetailsAs(edited)) {
+                outcome = Outcome.UNCHANGED;
+            }
             else if (edited.getCapacity() < participants.size()) {
                 outcome = Outcome.BELOW_JOINED;
             }
             else {
                 updated = edited;
+                updates++;
                 put(edited);
                 joined = List.copyOf(participants);
                 outcome = Outcome.UPDATED;

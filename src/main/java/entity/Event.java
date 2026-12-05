@@ -104,6 +104,20 @@ public final class Event {
     }
 
     /**
+     * Checks whether {@code other} has the same organizer-editable details: title, description,
+     * capacity and start. The ID, community, organizer and cancellation state are not compared.
+     *
+     * @param other event to compare with (non-null)
+     * @return {@code true} if saving {@code other} over this event would change nothing a student sees
+     */
+    public boolean hasSameDetailsAs(Event other) {
+        return title.equals(other.title)
+                && description.equals(other.description)
+                && capacity == other.capacity
+                && startsAt.equals(other.startsAt);
+    }
+
+    /**
      * Checks whether the event is still open for joining at {@code now}.
      * Joining closes strictly at the event start instant, and a cancelled event is never open.
      *

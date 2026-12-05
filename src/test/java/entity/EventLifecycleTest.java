@@ -58,6 +58,16 @@ class EventLifecycleTest {
     }
 
     @Test
+    void sameDetailsIgnoreIdentityAndCancellation() {
+        assertTrue(event.hasSameDetailsAs(event.cancel()));
+        assertTrue(event.hasSameDetailsAs(event.withDetails("Review", "Bring notes", 4, STARTS_AT)));
+        assertFalse(event.hasSameDetailsAs(event.withDetails(TITLE, "Bring notes", 4, STARTS_AT)));
+        assertFalse(event.hasSameDetailsAs(event.withDetails("Review", "", 4, STARTS_AT)));
+        assertFalse(event.hasSameDetailsAs(event.withDetails("Review", "Bring notes", 5, STARTS_AT)));
+        assertFalse(event.hasSameDetailsAs(event.withDetails("Review", "Bring notes", 4, LATER_START)));
+    }
+
+    @Test
     void editingFollowsThePublishingRules() {
         assertThrows(IllegalArgumentException.class, () -> event.withDetails(" ", "", 4, STARTS_AT));
         assertThrows(IllegalArgumentException.class, () -> event.withDetails(TITLE, "", 0, STARTS_AT));
