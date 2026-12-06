@@ -28,31 +28,31 @@ public final class RateBuddyInteractor implements RateBuddyInputBoundary {
 
     @Override
     public void execute(RateBuddyInputData inputData) {
-        final String error = save(inputData);
-        if (error.isEmpty()) {
-            outputBoundary.prepareSuccessView(new RateBuddyOutputData(inputData.getRateeId(),
-                    inputData.getEventId(), inputData.getScore(), inputData.isWouldMeetAgain(), "Rating saved."));
+        RateBuddyOutputData result = null;
+        try {
+            result = save(inputData);
         }
-        else {
-            outputBoundary.prepareFailView(error);
+        catch (IllegalArgumentException invalidRating) {
+            outputBoundary.prepareFailView(invalidRating.getMessage());
+        }
+        catch (IllegalStateException unavailable) {
+            outputBoundary.prepareFailView("Could not save your rating. Please try again.");
+        }
+        if (result != null) {
+            outputBoundary.prepareSuccessView(result);
         }
     }
 
-    private String save(RateBuddyInputData input) {
-        String error = "";
-        try {
-            final BuddyRating rating = new BuddyRating(input.getRaterId(), input.getRateeId(), input.getEventId(),
-                    input.getScore(), input.isWouldMeetAgain(), input.getComment(), clock.instant());
-            if (!dataAccess.saveIfEligible(rating)) {
-                error = "You can only rate someone from a shared event that has started.";
-            }
+    private RateBuddyOutputData save(RateBuddyInputData input) {
+        final BuddyRating rating = new BuddyRating(input.getRaterId(), input.getRateeId(), input.getEventId(),
+                input.feedback(), clock.instant());
+        if (!dataAccess.saveIfEligible(rating)) {
+            throw new IllegalArgumentException("You can only rate someone from a shared event that has started.");
         }
-        catch (IllegalArgumentException invalidRating) {
-            error = invalidRating.getMessage();
+        String message = "Rating saved.";
+        if (!rating.getFeedback().hasMet()) {
+            message = "Recorded that you did not meet.";
         }
-        catch (IllegalStateException unavailable) {
-            error = "Could not save your rating. Please try again.";
-        }
-        return error;
+        return new RateBuddyOutputData(rating.getRateeId(), rating.getEventId(), rating.getFeedback(), message);
     }
 }

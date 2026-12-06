@@ -14,7 +14,7 @@ import interface_adapter.buddy_rating.BuddyRatingState.RateableBuddyRow;
  */
 final class BuddyRatingTable extends JTable {
 
-    private static final String[] HEADINGS = {"Buddy", "Shared event", "Starts", "Your rating"};
+    private static final String[] HEADINGS = {"Buddy", "Shared event", "Starts", "Your feedback"};
     private List<RateableBuddyRow> rows = Collections.emptyList();
 
     BuddyRatingTable() {
@@ -50,16 +50,23 @@ final class BuddyRatingTable extends JTable {
                     && previous.getBuddyUserId().equals(row.getBuddyUserId())) {
                 selection = model.getRowCount();
             }
-            String rating = "Unrated";
-            if (row.isAlreadyRated()) {
+            String rating = "";
+            if (row.hasMet()) {
                 rating = row.getExistingScore() + " / 5";
+            }
+            else if (row.isAnswered()) {
+                rating = "Did not meet";
             }
             model.addRow(new Object[] {row.getBuddyDisplayName(), row.getEventTitle(), row.getEventTimeDisplay(),
                 rating});
         }
         if (!rows.isEmpty()) {
-            final int index = Math.max(0, selection);
-            setRowSelectionInterval(index, index);
+            if (selection >= 0) {
+                setRowSelectionInterval(selection, selection);
+            }
+            else {
+                setRowSelectionInterval(0, 0);
+            }
         }
         return selection >= 0;
     }

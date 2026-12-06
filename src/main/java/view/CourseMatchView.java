@@ -3,7 +3,6 @@ package view;
 import java.awt.BorderLayout;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
-import java.awt.GridLayout;
 import java.beans.PropertyChangeEvent;
 import java.beans.PropertyChangeListener;
 import java.util.List;
@@ -11,7 +10,6 @@ import java.util.Objects;
 
 import javax.swing.BorderFactory;
 import javax.swing.JButton;
-import javax.swing.JComboBox;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
@@ -27,19 +25,19 @@ import interface_adapter.course_match.CourseMatchState;
 import interface_adapter.course_match.CourseMatchViewModel;
 import interface_adapter.course_match.EditScheduleController;
 import interface_adapter.course_match.MatchCourseBuddiesController;
+import interface_adapter.social.SocialController;
 
 /**
  * Swing view for managing course schedules and finding study buddies.
  */
 public final class CourseMatchView extends JPanel
         implements PropertyChangeListener {
+    private static final String BLANK = " ";
     private static final int GAP = 8;
     private static final int SECTION_GAP = 12;
     private static final int PADDING = 16;
     private static final int TABLE_WIDTH = 800;
     private static final int SCHEDULE_HEIGHT = 120;
-    private static final int MATCHES_HEIGHT = 160;
-    private static final int OVERLAP_WIDTH = 350;
 
     private final CourseMatchViewModel viewModel;
     private final SessionViewModel sessionViewModel;
@@ -47,7 +45,7 @@ public final class CourseMatchView extends JPanel
     private EditScheduleController editScheduleController;
     private MatchCourseBuddiesController matchCourseBuddiesController;
 
-    private final JLabel statusLabel = new JLabel(" ");
+    private final JLabel statusLabel = new JLabel(BLANK);
 
     private final JTextField courseCodeField = new JTextField(10);
     private final JTextField lecField = new JTextField(GAP);
@@ -55,24 +53,19 @@ public final class CourseMatchView extends JPanel
 
     private final JButton addButton = new JButton("Add / Update");
     private final JButton removeButton = new JButton("Remove Selected");
-    private final JButton matchButton = new JButton("Find Matches");
-
-    private final JComboBox<String> filterBox =
-            new JComboBox<>(new String[]{
-                "ALL", "SAME_LEC", "SAME_TUT",
-            });
+    private final CourseBuddiesPanel buddies = new CourseBuddiesPanel(this::findMatches);
 
     private final DefaultTableModel scheduleModel =
             createReadOnlyModel(
                     "Course Code", "Title", "LEC", "TUT");
 
-    private final DefaultTableModel matchModel =
-            createReadOnlyModel(
-                    "Buddy", "Score", "Shared Courses", "Contact");
-
     private final JTable scheduleTable = new JTable(scheduleModel);
-    private final JTable matchTable = new JTable(matchModel);
 
+    private final JPanel schedulePage = CampusStyle.panel(CampusStyle.PAPER, PADDING);
+    private final JLabel scheduleStatus = new JLabel(BLANK);
+    private final JLabel freeTimes = new JLabel(BLANK);
+    private final JButton availability = new JButton("Edit free time");
+    private SocialController social;
     private String activeUserId = "";
 
     public CourseMatchView(
@@ -87,19 +80,65 @@ public final class CourseMatchView extends JPanel
         setBorder(BorderFactory.createEmptyBorder(
                 PADDING, PADDING, PADDING, PADDING));
 
-        final JPanel content = new JPanel(
-                new GridLayout(2, 1, 0, SECTION_GAP));
-
-        content.add(createSchedulePanel());
-        content.add(createMatchPanel());
-
-        add(content, BorderLayout.CENTER);
+        final JPanel heading = CampusStyle.panel(CampusStyle.PAPER, 0);
+        heading.add(CampusStyle.label("Find course buddies", CampusStyle.LARGE, true), BorderLayout.WEST);
+        add(heading, BorderLayout.NORTH);
+        add(buddies, BorderLayout.CENTER);
         add(statusLabel, BorderLayout.SOUTH);
-
+        schedulePage.add(CampusStyle.label("Courses & free time", CampusStyle.LARGE, true), BorderLayout.NORTH);
+        schedulePage.add(createSchedulePanel(), BorderLayout.CENTER);
+        final JPanel footer = CampusStyle.panel(CampusStyle.WHITE, PADDING);
+        footer.add(freeTimes, BorderLayout.NORTH);
+        footer.add(AgendaCards.actions(availability), BorderLayout.CENTER);
+        footer.add(scheduleStatus, BorderLayout.SOUTH);
+        schedulePage.add(footer, BorderLayout.SOUTH);
+        availability.setEnabled(false);
         registerListeners();
 
         this.viewModel.addPropertyChangeListener(this);
         this.sessionViewModel.addPropertyChangeListener(this);
+    }
+
+    public JPanel getSchedulePage() {
+        return schedulePage;
+    }
+
+    /**
+     * Enables editing private availability with the existing questionnaire.
+     * @param controller authenticated matching profile controller
+     */
+    public void enableAvailability(SocialController controller) {
+        social = controller;
+        buddies.setOpenProfile(id -> PublicProfilePage.open(this, social, id, "Back to course buddies"));
+        availability.setEnabled(true);
+        availability.addActionListener(event -> QuestionnairePanel.editTimes(schedulePage, social, this::showTimes));
+    }
+
+    /** Refreshes the shared editor and private availability. */
+    public void refreshSchedule() {
+        refreshData();
+        showTimes();
+    }
+
+    private void showTimes() {
+        if (social != null) {
+            try {
+                final String times = social.mine().getTimes();
+                freeTimes.setText(times.replace("\n", "   /   "));
+                if (times.isBlank()) {
+                    freeTimes.setText("No weekly free time saved.");
+                }
+            }
+            catch (IllegalStateException ex) {
+                freeTimes.setText("Could not load your free time.");
+            }
+        }
+    }
+
+    /** Runs matching with the existing section filter when returning from the editor. */
+    public void refreshMatches() {
+        refreshData();
+        findMatches();
     }
 
     private JPanel createSchedulePanel() {
@@ -137,41 +176,11 @@ public final class CourseMatchView extends JPanel
         return panel;
     }
 
-    private JPanel createMatchPanel() {
-        final JPanel panel = new JPanel(new BorderLayout(GAP, GAP));
-
-        panel.setBorder(BorderFactory.createTitledBorder(
-                "Find Course Buddies"));
-
-        final JPanel controls = new JPanel(
-                new FlowLayout(FlowLayout.LEFT));
-
-        controls.add(new JLabel("Filter:"));
-        controls.add(filterBox);
-        controls.add(matchButton);
-
-        panel.add(controls, BorderLayout.NORTH);
-
-        matchTable.setPreferredScrollableViewportSize(
-                new Dimension(TABLE_WIDTH, MATCHES_HEIGHT));
-
-        matchTable.getColumnModel()
-                .getColumn(2).setPreferredWidth(OVERLAP_WIDTH);
-
-        panel.add(new JScrollPane(matchTable),
-                BorderLayout.CENTER);
-
-        return panel;
-    }
-
     private void registerListeners() {
         addButton.addActionListener(event -> addCourse());
 
         removeButton.addActionListener(event -> removeCourse());
 
-        matchButton.addActionListener(event -> findMatches());
-
-        filterBox.addActionListener(event -> findMatches());
     }
 
     private void addCourse() {
@@ -197,7 +206,7 @@ public final class CourseMatchView extends JPanel
             final int selectedRow = scheduleTable.getSelectedRow();
 
             if (selectedRow == -1) {
-                statusLabel.setText("Select a course to remove.");
+                scheduleStatus.setText("Select a course to remove.");
             }
             else {
                 final int modelRow =
@@ -220,8 +229,7 @@ public final class CourseMatchView extends JPanel
         syncSession();
 
         if (!activeUserId.isBlank() && matchCourseBuddiesController != null) {
-            final String filterMode =
-                    (String) filterBox.getSelectedItem();
+            final String filterMode = buddies.mode();
 
             matchCourseBuddiesController.execute(
                     activeUserId, filterMode);
@@ -260,7 +268,7 @@ public final class CourseMatchView extends JPanel
 
     private void invalidateMatches() {
         viewModel.getState().setMatches(List.of());
-        matchModel.setRowCount(0);
+        buddies.display(viewModel.getState());
     }
 
     private void syncSession() {
@@ -310,7 +318,7 @@ public final class CourseMatchView extends JPanel
         final CourseMatchState state = viewModel.getState();
 
         scheduleModel.setRowCount(0);
-        matchModel.setRowCount(0);
+        buddies.display(viewModel.getState());
 
         if (activeUserId.isBlank()) {
             statusLabel.setText("Signed out.");
@@ -327,17 +335,6 @@ public final class CourseMatchView extends JPanel
                 });
             }
 
-            for (CourseMatchState.MatchRow row
-                    : state.getMatches()) {
-
-                matchModel.addRow(new Object[]{
-                        row.getDisplayName(),
-                        row.getMatchScore(),
-                        String.join(", ", row.getOverlapSummaries()),
-                        row.getContactInfo(),
-                });
-            }
-
             if (!state.getErrorMessage().isBlank()) {
                 statusLabel.setText(
                         "Error: " + state.getErrorMessage());
@@ -346,6 +343,7 @@ public final class CourseMatchView extends JPanel
                 statusLabel.setText(state.getStatusMessage());
             }
         }
+        scheduleStatus.setText(statusLabel.getText());
     }
 
     private static DefaultTableModel createReadOnlyModel(

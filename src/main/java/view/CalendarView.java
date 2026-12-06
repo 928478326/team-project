@@ -7,33 +7,32 @@ import java.awt.FlowLayout;
 import java.awt.Font;
 import java.beans.PropertyChangeEvent;
 import java.beans.PropertyChangeListener;
-import java.time.DateTimeException;
 import java.time.YearMonth;
 import java.time.ZoneId;
-import java.time.format.DateTimeFormatter;
 import java.time.format.TextStyle;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
+import java.util.function.Function;
 
 import javax.swing.BorderFactory;
 import javax.swing.JButton;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
-import javax.swing.JScrollPane;
-import javax.swing.JTextArea;
 import javax.swing.SwingConstants;
 import javax.swing.SwingUtilities;
 import javax.swing.SwingWorker;
 
 import interface_adapter.SessionState;
 import interface_adapter.SessionViewModel;
+import interface_adapter.calendar.CalendarRosterLoader;
 import interface_adapter.calendar.CalendarState;
 import interface_adapter.calendar.CalendarState.CalendarEventRow;
 import interface_adapter.calendar.CalendarState.HolidayRow;
 import interface_adapter.calendar.CalendarViewModel;
 import interface_adapter.calendar.ViewCalendarController;
+import interface_adapter.community.CommunityEventsState.EventRow;
+import interface_adapter.social.SocialController;
 
 /**
  * Personal Monthly Calendar Swing tab: displays joined events in Toronto local time,
@@ -56,18 +55,12 @@ public final class CalendarView extends JPanel implements PropertyChangeListener
     private static final int OUTER_MARGIN = 12;
 
     private static final int MONTH_LABEL_WIDTH = 200;
-    private static final int AGENDA_ROWS = 20;
-    private static final int AGENDA_COLUMNS = 20;
-    private static final int AGENDA_WIDTH = 260;
     private static final float MONTH_FONT_SIZE = 18f;
 
     private static final Color ERROR_COLOR = new Color(180, 0, 0);
     private static final Color SUCCESS_COLOR = new Color(0, 120, 0);
     /** A single space keeps an empty label at its normal height. */
     private static final String BLANK_LABEL = " ";
-    private static final DateTimeFormatter AGENDA_DATE_FORMAT =
-            DateTimeFormatter.ofPattern("EEE MMM d", Locale.ENGLISH);
-
     private final CalendarViewModel viewModel;
     private final SessionViewModel sessionViewModel;
 
@@ -77,13 +70,17 @@ public final class CalendarView extends JPanel implements PropertyChangeListener
     private final JButton exportButton = new JButton("Export month to .ics...");
     private final JLabel monthLabel = new JLabel(BLANK_LABEL, SwingConstants.CENTER);
 
-    private final JTextArea agendaArea = new JTextArea(AGENDA_ROWS, AGENDA_COLUMNS);
+    private final CalendarSidebar sidebar = new CalendarSidebar();
     private final JLabel zoneLabel = new JLabel(BLANK_LABEL);
     private final JLabel statusLabel = new JLabel(BLANK_LABEL);
 
     private ViewCalendarController viewCalendarController;
-    private final CalendarGrid calendarGrid = new CalendarGrid();
+    private final CalendarGrid calendarGrid = new CalendarGrid(this::openMonthEvent);
+    private Function<String, List<EventRow>> upcomingSource;
+    private CalendarRosterLoader rosterSource;
+    private SocialController social;
     private boolean loading;
+    private boolean refreshPending;
     /** Bumped on every sign-in change so a request from the previous student cannot unlock the UI. */
     private int requestGeneration;
     /** The student the calendar is currently drawn for, or {@code ""} when signed out. */
@@ -100,7 +97,7 @@ public final class CalendarView extends JPanel implements PropertyChangeListener
         setBorder(BorderFactory.createEmptyBorder(OUTER_MARGIN, OUTER_MARGIN, OUTER_MARGIN, OUTER_MARGIN));
         add(buildNavigationBar(), BorderLayout.NORTH);
         add(calendarGrid.buildMonthPanel(), BorderLayout.CENTER);
-        add(buildAgendaPanel(), BorderLayout.EAST);
+        add(sidebar, BorderLayout.EAST);
         add(buildStatusBar(), BorderLayout.SOUTH);
 
         final SessionState session = sessionViewModel.getState();
@@ -119,11 +116,41 @@ public final class CalendarView extends JPanel implements PropertyChangeListener
     }
 
     /**
+     * Connects calendar entries to upcoming bookings and the live event roster.
+     * @param upcoming reads the same list as My plans
+     * @param people reads organizer and registered students by event ID
+     */
+    public void setActivitySources(Function<String, List<EventRow>> upcoming, CalendarRosterLoader people) {
+        upcomingSource = upcoming;
+        rosterSource = people;
+    }
+
+    /**
+     * Enables public profile links in an activity roster.
+     * @param controller public profile reader
+     */
+    public void enablePublicCards(SocialController controller) {
+        social = controller;
+    }
+
+    /**
      * Reloads the displayed month. Triggered by {@link MainShellView} when this tab becomes visible.
      */
     public void refreshData() {
         final CalendarState state = viewModel.getState();
-        loadMonth(YearMonth.of(state.getYear(), state.getMonth()));
+        final SessionState session = sessionViewModel.getState();
+        onSessionChanged(session);
+        if (loading) {
+            refreshPending = true;
+        }
+        else {
+            loadMonth(YearMonth.of(state.getYear(), state.getMonth()));
+        }
+        if (session.isLoggedIn() && upcomingSource != null) {
+            sidebar.loadUpcoming(session.getUserId(), upcomingSource, row -> {
+                openActivity(row.getEventId(), row.getTitle(), CalendarSidebar.upcomingTime(row, displayZone()));
+            }, displayZone());
+        }
     }
 
     private JPanel buildNavigationBar() {
@@ -150,18 +177,6 @@ public final class CalendarView extends JPanel implements PropertyChangeListener
         bar.add(left, BorderLayout.WEST);
         bar.add(right, BorderLayout.EAST);
         return bar;
-    }
-
-    private JPanel buildAgendaPanel() {
-        agendaArea.setEditable(false);
-        agendaArea.setLineWrap(true);
-        agendaArea.setWrapStyleWord(true);
-
-        final JPanel panel = new JPanel(new BorderLayout());
-        panel.setBorder(BorderFactory.createTitledBorder("This month"));
-        panel.setPreferredSize(new Dimension(AGENDA_WIDTH, 0));
-        panel.add(new JScrollPane(agendaArea), BorderLayout.CENTER);
-        return panel;
     }
 
     private JPanel buildStatusBar() {
@@ -216,6 +231,10 @@ public final class CalendarView extends JPanel implements PropertyChangeListener
             protected void done() {
                 if (generation == requestGeneration) {
                     setLoading(false);
+                    if (refreshPending) {
+                        refreshPending = false;
+                        loadMonth(displayedMonth());
+                    }
                 }
             }
         }.execute();
@@ -268,6 +287,8 @@ public final class CalendarView extends JPanel implements PropertyChangeListener
         if (!userId.equals(shownUserId)) {
             shownUserId = userId;
             requestGeneration++;
+            refreshPending = false;
+            sidebar.clearUpcoming("No upcoming activities.");
             setLoading(false);
             render(viewModel.getState(), false);
             showStatus("", false);
@@ -282,8 +303,8 @@ public final class CalendarView extends JPanel implements PropertyChangeListener
      */
     private void render(CalendarState state, boolean showData) {
         final YearMonth month = YearMonth.of(state.getYear(), state.getMonth());
-        List<CalendarEventRow> events = new ArrayList<>();
-        List<HolidayRow> holidays = new ArrayList<>();
+        List<CalendarEventRow> events = List.of();
+        List<HolidayRow> holidays = List.of();
         if (showData) {
             events = state.getEvents();
             holidays = state.getHolidays();
@@ -292,7 +313,7 @@ public final class CalendarView extends JPanel implements PropertyChangeListener
         monthLabel.setText(monthTitle(month));
         zoneLabel.setText("Times shown in " + state.getZoneLabel());
         calendarGrid.renderGrid(month, displayZone(), events, holidays);
-        renderAgenda(month, events, holidays);
+        sidebar.showMonth(month, events, holidays, this::openMonthEvent);
         if (showData) {
             if (!state.getErrorMessage().isBlank()) {
                 showStatus(state.getErrorMessage(), true);
@@ -309,31 +330,18 @@ public final class CalendarView extends JPanel implements PropertyChangeListener
         }
     }
 
-    private void renderAgenda(YearMonth month, List<CalendarEventRow> events, List<HolidayRow> holidays) {
-        final StringBuilder text = new StringBuilder();
-        if (!events.isEmpty()) {
-            text.append("YOUR EVENTS\n");
-            for (CalendarEventRow event : events) {
-                text.append(event.getFormattedDateTime()).append('\n')
-                        .append("   ").append(event.getTitle())
-                        .append(" (").append(event.getCommunityName()).append(")\n");
-            }
+    private void openMonthEvent(CalendarEventRow row) {
+        final String when = CalendarSidebar.activityTime(displayedMonth().atDay(row.getDayOfMonth()),
+                row.getTimeText());
+        openActivity(row.getEventId(), row.getTitle(), when);
+    }
+
+    private void openActivity(String id, String title, String when) {
+        if (rosterSource != null && !shownUserId.isEmpty() && shownUserId.equals(sessionViewModel.getState()
+                .getUserId())) {
+            CalendarActivityPage.open(this, shownUserId, id, title, when + "  /  " + displayZone(), social,
+                    rosterSource);
         }
-        if (!holidays.isEmpty()) {
-            if (text.length() > 0) {
-                text.append('\n');
-            }
-            text.append("ONTARIO HOLIDAYS\n");
-            for (HolidayRow holiday : holidays) {
-                text.append(month.atDay(holiday.getDayOfMonth()).format(AGENDA_DATE_FORMAT))
-                        .append("  ").append(holiday.getName()).append('\n');
-            }
-        }
-        if (text.length() == 0) {
-            text.append("Nothing scheduled.");
-        }
-        agendaArea.setText(text.toString());
-        agendaArea.setCaretPosition(0);
     }
 
     private YearMonth displayedMonth() {
@@ -342,14 +350,7 @@ public final class CalendarView extends JPanel implements PropertyChangeListener
     }
 
     private ZoneId displayZone() {
-        ZoneId zone;
-        try {
-            zone = ZoneId.of(viewModel.getState().getZoneLabel());
-        }
-        catch (DateTimeException ex) {
-            zone = ZoneId.of(CalendarState.DEFAULT_ZONE);
-        }
-        return zone;
+        return viewModel.getState().getDisplayZone();
     }
 
     private void showStatus(String message, boolean error) {

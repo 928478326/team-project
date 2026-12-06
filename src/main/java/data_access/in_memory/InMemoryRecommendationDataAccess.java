@@ -60,7 +60,13 @@ public final class InMemoryRecommendationDataAccess
     @Override
     public List<BuddyRating> findAllRatings() {
         synchronized (store) {
-            return new ArrayList<>(store.ratingsByKey().values());
+            final List<BuddyRating> ratings = new ArrayList<>();
+            for (BuddyRating rating : store.ratingsByKey().values()) {
+                if (rating.getFeedback().hasMet()) {
+                    ratings.add(rating);
+                }
+            }
+            return ratings;
         }
     }
 }

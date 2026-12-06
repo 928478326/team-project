@@ -20,11 +20,11 @@ final class ProfileLayout {
     static final int PAD = 16;
     static final int HEADING = 18;
     static final int TITLE = 26;
-    static final Color CANVAS = new Color(0xF2F5F4);
-    static final Color INK = new Color(0x162E31);
-    static final Color MUTED = new Color(0x455F62);
-    static final Color TEAL = new Color(0x155E55);
-    static final Color LINE = new Color(0xCCD9D7);
+    static final Color CANVAS = CampusStyle.PAPER;
+    static final Color INK = CampusStyle.INK;
+    static final Color MUTED = CampusStyle.MUTED;
+    static final Color TEAL = CampusStyle.FOREST;
+    static final Color LINE = CampusStyle.LINE;
 
     private ProfileLayout() {
     }
