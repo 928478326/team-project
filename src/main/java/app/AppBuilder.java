@@ -152,7 +152,7 @@ public final class AppBuilder {
      * @return this builder
      */
     public AppBuilder addNotificationUseCases() {
-        NotificationFeature.install(mainShellView, sessionViewModel, dataAccessBundle, zoneId);
+        NotificationFeature.install(mainShellView, sessionViewModel, dataAccessBundle, zoneId, clock);
         return this;
     }
 
