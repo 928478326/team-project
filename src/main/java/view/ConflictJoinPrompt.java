@@ -1,12 +1,17 @@
 package view;
 
 import java.awt.Component;
+import java.util.List;
 import java.util.Objects;
+import java.util.concurrent.Executor;
 import java.util.function.BiPredicate;
+import java.util.function.BooleanSupplier;
+import java.util.function.Consumer;
 
 import javax.swing.JOptionPane;
 import javax.swing.JScrollPane;
 import javax.swing.JTextArea;
+import javax.swing.SwingUtilities;
 
 import interface_adapter.check_conflicts.CheckConflictsController;
 import interface_adapter.check_conflicts.CheckConflictsViewModel;
@@ -19,6 +24,8 @@ public final class ConflictJoinPrompt {
     private final CheckConflictsController controller;
     private final CheckConflictsViewModel viewModel;
     private final BiPredicate<Component, ConflictCheckState> decide;
+    private final ClassTimesPanel timetable;
+    private final Executor worker;
 
     public ConflictJoinPrompt(CheckConflictsController controller, CheckConflictsViewModel viewModel) {
         this(controller, viewModel, ConflictJoinPrompt::showDialog);
@@ -26,9 +33,21 @@ public final class ConflictJoinPrompt {
 
     ConflictJoinPrompt(CheckConflictsController controller, CheckConflictsViewModel viewModel,
             BiPredicate<Component, ConflictCheckState> decide) {
+        this(controller, viewModel, decide, null, null);
+    }
+
+    public ConflictJoinPrompt(CheckConflictsController controller, CheckConflictsViewModel viewModel,
+            ClassTimesPanel timetable, Executor worker) {
+        this(controller, viewModel, ConflictJoinPrompt::showDialog, timetable, worker);
+    }
+
+    public ConflictJoinPrompt(CheckConflictsController controller, CheckConflictsViewModel viewModel,
+            BiPredicate<Component, ConflictCheckState> decide, ClassTimesPanel timetable, Executor worker) {
         this.controller = Objects.requireNonNull(controller);
         this.viewModel = Objects.requireNonNull(viewModel);
         this.decide = Objects.requireNonNull(decide);
+        this.timetable = timetable;
+        this.worker = worker;
     }
 
     /**
@@ -39,9 +58,74 @@ public final class ConflictJoinPrompt {
      * @return true only when it is appropriate to invoke the original join controller
      */
     public boolean confirm(Component parent, String userId, String eventId) {
+        return approve(parent, check(userId, eventId));
+    }
+
+    /**
+     * Waits for timetable persistence, checks on the worker, then asks for consent on the event thread.
+     * @param parent dialog parent
+     * @param userId signed-in student
+     * @param eventId selected activity
+     * @param current verifies that the original account and activity are still selected
+     * @param finished receives approval or rejection on the event thread
+     */
+    public void confirmAsync(Component parent, String userId, String eventId, BooleanSupplier current,
+            Consumer<Boolean> finished) {
+        timetable.afterPending(userId, token -> {
+            afterTimetable(parent, userId, eventId, current, finished, token);
+        });
+    }
+
+    private void afterTimetable(Component parent, String userId, String eventId, BooleanSupplier current,
+            Consumer<Boolean> finished, Object token) {
+        if (!current.getAsBoolean()) {
+            finished.accept(false);
+        }
+        else if (token == null) {
+            rejectTimetable(parent, finished);
+        }
+        else {
+            submitCheck(parent, userId, eventId, current, finished, token);
+        }
+    }
+
+    private void submitCheck(Component parent, String userId, String eventId, BooleanSupplier current,
+            Consumer<Boolean> finished, Object token) {
+        worker.execute(() -> {
+            final ConflictCheckState result = check(userId, eventId);
+            SwingUtilities.invokeLater(() -> {
+                finishCheck(parent, userId, current, finished, token, result);
+            });
+        });
+    }
+
+    private void finishCheck(Component parent, String userId, BooleanSupplier current, Consumer<Boolean> finished,
+            Object token, ConflictCheckState result) {
+        if (!current.getAsBoolean()) {
+            finished.accept(false);
+        }
+        else if (token != timetable.checkToken(userId)) {
+            rejectTimetable(parent, finished);
+        }
+        else {
+            final boolean approved = approve(parent, result);
+            finished.accept(approved && current.getAsBoolean() && token == timetable.checkToken(userId));
+        }
+    }
+
+    private void rejectTimetable(Component parent, Consumer<Boolean> finished) {
+        decide.test(parent, new ConflictCheckState(List.of(), List.of(),
+                "Course Times are not ready. Resolve any save or reload error and retry Join."));
+        finished.accept(false);
+    }
+
+    private ConflictCheckState check(String userId, String eventId) {
         viewModel.setState(null);
         controller.execute(userId, eventId);
-        final ConflictCheckState result = viewModel.getState();
+        return viewModel.getState();
+    }
+
+    private boolean approve(Component parent, ConflictCheckState result) {
         boolean approved = false;
         if (result != null) {
             if (!result.getError().isEmpty()) {

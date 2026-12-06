@@ -7,6 +7,7 @@ import java.util.Objects;
 
 import entity.BuddyRating;
 import entity.Event;
+import entity.MeetupFeedback;
 import entity.Participation;
 import entity.User;
 import use_case.rate_buddy.RateBuddyDataAccessInterface;
@@ -54,22 +55,28 @@ public final class InMemoryRatingDataAccess
         }
     }
 
+    /**
+     * Checks that {@code userId} took part in {@code event}: it has started, it was not cancelled
+     * and the student had joined.
+     *
+     * @param userId student to check
+     * @param event shared event, or null when it no longer exists
+     * @param asOf instant of the listing or the rating
+     * @return true when the student can rate others from this event
+     */
     private boolean joinedBy(String userId, Event event, Instant asOf) {
-        return event != null && !event.isOpenAt(asOf) && store.participationsByKey().containsKey(
-                InMemoryCampusBuddyStore.participationKey(userId, event.getEventId()));
+        return event != null && event.hasStartedAt(asOf) && !event.isCancelled()
+                && store.participationsByKey().containsKey(
+                        InMemoryCampusBuddyStore.participationKey(userId, event.getEventId()));
     }
 
     private RateableBuddyItem toItem(Event event, User buddy, BuddyRating prior) {
-        int score = 0;
-        String comment = "";
-        boolean wouldMeetAgain = false;
+        MeetupFeedback feedback = null;
         if (prior != null) {
-            score = prior.getScore();
-            comment = prior.getComment();
-            wouldMeetAgain = prior.isWouldMeetAgain();
+            feedback = prior.getFeedback();
         }
         return new RateableBuddyItem(
                 new SharedMeetup(event.getEventId(), event.getTitle(), event.getStartsAt()),
-                buddy.getUserId(), buddy.getDisplayName(), prior != null, score, wouldMeetAgain, comment);
+                buddy.getUserId(), buddy.getDisplayName(), feedback);
     }
 }

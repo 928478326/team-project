@@ -12,6 +12,7 @@ import java.util.stream.Collectors;
 import org.junit.jupiter.api.Test;
 
 import entity.BuddyRating;
+import entity.MeetupFeedback;
 import use_case.view_rateable_buddies.ViewRateableBuddiesOutputData.RateableBuddyItem;
 
 class InMemoryBuddyRatingTest {
@@ -32,6 +33,29 @@ class InMemoryBuddyRatingTest {
         assertEquals(Set.of(HENRY, "u-alex"),
                 peers.stream().map(RateableBuddyItem::getBuddyUserId).collect(Collectors.toSet()));
         assertTrue(peers.stream().noneMatch(RateableBuddyItem::isAlreadyRated));
+    }
+
+    @Test
+    void aCancelledMeetupIsNeverRateable() {
+        store.putEvent(store.eventsById().get(EVENT).cancel());
+
+        for (Instant asOf : List.of(start.minusSeconds(3600), start, start.plusSeconds(3600))) {
+            assertTrue(ratings.findRateableBuddies(GRACIE, asOf).isEmpty());
+            assertFalse(ratings.saveIfEligible(new BuddyRating(GRACIE, HENRY, EVENT, 4, true, "", asOf)));
+        }
+    }
+
+    @Test
+    void noMeetingCompletesOnlyMySurveyAndRemovesMyPriorScore() {
+        final InMemoryRecommendationDataAccess history = new InMemoryRecommendationDataAccess(store);
+        assertTrue(ratings.saveIfEligible(new BuddyRating(GRACIE, HENRY, EVENT, 4, true, "Met", start)));
+        assertTrue(ratings.saveIfEligible(new BuddyRating(GRACIE, HENRY, EVENT, MeetupFeedback.notMet(), start)));
+        final RateableBuddyItem answer = ratings.findRateableBuddies(GRACIE, start).stream()
+                .filter(peer -> HENRY.equals(peer.getBuddyUserId())).findFirst().orElseThrow();
+        assertTrue(answer.isAnswered());
+        assertFalse(answer.hasMet());
+        assertFalse(history.findAllRatings().stream().anyMatch(rating -> GRACIE.equals(rating.getRaterId())));
+        assertTrue(history.findAllRatings().stream().anyMatch(rating -> HENRY.equals(rating.getRaterId())));
     }
 
     @Test

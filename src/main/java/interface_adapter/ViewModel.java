@@ -3,6 +3,7 @@ package interface_adapter;
 import java.beans.PropertyChangeListener;
 import java.beans.PropertyChangeSupport;
 import java.util.Objects;
+import java.util.concurrent.atomic.AtomicReference;
 
 /**
  * Generic observable ViewModel base class implementing the Observer pattern via
@@ -17,7 +18,7 @@ public class ViewModel<T> {
 
     private final String viewName;
     private final PropertyChangeSupport support = new PropertyChangeSupport(this);
-    private T state;
+    private final AtomicReference<T> state = new AtomicReference<>();
 
     public ViewModel(String viewName) {
         this.viewName = Objects.requireNonNull(viewName, "viewName must not be null");
@@ -28,18 +29,22 @@ public class ViewModel<T> {
     }
 
     public T getState() {
-        return state;
+        return state.get();
     }
 
+    /**
+     * Publishes a replacement state for observers and background readers.
+     * @param state new view state
+     */
     public void setState(T state) {
-        this.state = state;
+        this.state.set(state);
     }
 
     /**
      * Notifies all registered observers that {@link #STATE_PROPERTY} has been updated.
      */
     public void firePropertyChanged() {
-        this.support.firePropertyChange(STATE_PROPERTY, null, this.state);
+        this.support.firePropertyChange(STATE_PROPERTY, null, getState());
     }
 
     /**
@@ -48,7 +53,7 @@ public class ViewModel<T> {
      * @param propertyName custom property event name
      */
     public void firePropertyChanged(String propertyName) {
-        this.support.firePropertyChange(propertyName, null, this.state);
+        this.support.firePropertyChange(propertyName, null, getState());
     }
 
     /**
@@ -58,5 +63,13 @@ public class ViewModel<T> {
      */
     public void addPropertyChangeListener(PropertyChangeListener listener) {
         this.support.addPropertyChangeListener(listener);
+    }
+
+    /**
+     * Releases an observer when its Swing component leaves the application.
+     * @param listener previously registered observer
+     */
+    public void removePropertyChangeListener(PropertyChangeListener listener) {
+        this.support.removePropertyChangeListener(listener);
     }
 }

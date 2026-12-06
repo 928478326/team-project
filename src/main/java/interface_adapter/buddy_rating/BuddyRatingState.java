@@ -48,62 +48,72 @@ public final class BuddyRatingState {
      */
     public static final class RateableBuddyRow {
 
-        private final String eventId;
-        private final String eventTitle;
+        private final RateableBuddyItem item;
         private final String eventTimeDisplay;
-        private final String buddyUserId;
-        private final String buddyDisplayName;
-        private final boolean alreadyRated;
-        private final int existingScore;
-        private final boolean existingWouldMeetAgain;
-        private final String existingComment;
 
         public RateableBuddyRow(RateableBuddyItem item, String eventTimeDisplay) {
-            this.eventId = item.getEventId();
-            this.eventTitle = item.getEventTitle();
+            this.item = item;
             this.eventTimeDisplay = eventTimeDisplay;
-            this.buddyUserId = item.getBuddyUserId();
-            this.buddyDisplayName = item.getBuddyDisplayName();
-            this.alreadyRated = item.isAlreadyRated();
-            this.existingScore = item.getExistingScore();
-            this.existingWouldMeetAgain = item.isExistingWouldMeetAgain();
-            this.existingComment = item.getExistingComment();
-        }
-
-        public String getEventId() {
-            return eventId;
-        }
-
-        public String getEventTitle() {
-            return eventTitle;
         }
 
         public String getEventTimeDisplay() {
             return eventTimeDisplay;
         }
 
+        public String getEventId() {
+            return item.getEventId();
+        }
+
+        public String getEventTitle() {
+            return item.getEventTitle();
+        }
+
         public String getBuddyUserId() {
-            return buddyUserId;
+            return item.getBuddyUserId();
         }
 
         public String getBuddyDisplayName() {
-            return buddyDisplayName;
+            return item.getBuddyDisplayName();
+        }
+
+        public boolean isAnswered() {
+            return item.isAnswered();
+        }
+
+        /**
+         * Indicates whether the form should display a saved rating.
+         * @return true when the two students met
+         */
+        public boolean hasMet() {
+            return item.hasMet();
         }
 
         public boolean isAlreadyRated() {
-            return alreadyRated;
+            return item.isAlreadyRated();
         }
 
         public int getExistingScore() {
-            return existingScore;
+            return item.getExistingScore();
         }
 
         public boolean isExistingWouldMeetAgain() {
-            return existingWouldMeetAgain;
+            return item.isExistingWouldMeetAgain();
+        }
+
+        public String getMeetAgain() {
+            return item.getMeetAgain();
+        }
+
+        public String getFocus() {
+            return item.getFocus();
+        }
+
+        public String getOtherFocus() {
+            return item.getOtherFocus();
         }
 
         public String getExistingComment() {
-            return existingComment;
+            return item.getExistingComment();
         }
     }
 }

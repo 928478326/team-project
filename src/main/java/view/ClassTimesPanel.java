@@ -4,6 +4,7 @@ import java.awt.BorderLayout;
 import java.awt.FlowLayout;
 import java.util.Objects;
 import java.util.concurrent.Executor;
+import java.util.function.Consumer;
 
 import javax.swing.BorderFactory;
 import javax.swing.JButton;
@@ -40,6 +41,7 @@ public final class ClassTimesPanel extends JPanel {
     private String owner = "";
     private boolean loaded;
     private Object pending;
+    private Object revision = new Object();
 
     public ClassTimesPanel(ClassTimesViewModel viewModel, SessionViewModel session, ClassTimesController controller,
             Executor worker) {
@@ -119,6 +121,7 @@ public final class ClassTimesPanel extends JPanel {
     private void syncAccount() {
         final String active = activeUser();
         if (!owner.equals(active)) {
+            revision = new Object();
             owner = active;
             pending = null;
             loaded = false;
@@ -141,6 +144,7 @@ public final class ClassTimesPanel extends JPanel {
 
     private void submit(Runnable operation) {
         final Object request = new Object();
+        revision = request;
         pending = request;
         updateActions();
         worker.execute(() -> {
@@ -160,6 +164,43 @@ public final class ClassTimesPanel extends JPanel {
             pending = null;
             updateActions();
         }
+    }
+
+    /**
+     * Queues a readiness check behind any pending editor operation. Called on the event thread.
+     * @param userId signed-in student
+     * @param ready receives a timetable revision or null if not ready
+     */
+    void afterPending(String userId, Consumer<Object> ready) {
+        if (pending == null) {
+            ready.accept(checkToken(userId));
+        }
+        else {
+            final Object requested = revision;
+            worker.execute(() -> {
+                SwingUtilities.invokeLater(() -> {
+                    Object token = null;
+                    if (requested == revision) {
+                        token = checkToken(userId);
+                    }
+                    ready.accept(token);
+                });
+            });
+        }
+    }
+
+    /**
+     * Returns a token only for a successfully loaded or saved current timetable.
+     * @param userId signed-in student
+     * @return current revision, or null when unavailable
+     */
+    Object checkToken(String userId) {
+        Object token = null;
+        if (hasActiveOwner() && owner.equals(userId) && pending == null && loaded
+                && !viewModel.getState().isError()) {
+            token = revision;
+        }
+        return token;
     }
 
     private String activeUser() {

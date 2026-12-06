@@ -17,6 +17,9 @@ import org.junit.jupiter.api.io.TempDir;
 
 import entity.BuddyRating;
 import entity.CommonUserFactory;
+import entity.MeetupFeedback;
+import entity.MeetupFeedback.Focus;
+import entity.MeetupFeedback.MeetAgain;
 import use_case.view_rateable_buddies.ViewRateableBuddiesOutputData.RateableBuddyItem;
 
 class SqliteRatingTest {
@@ -130,6 +133,73 @@ class SqliteRatingTest {
         assertEquals("study-1", updated.getEventId());
         assertEquals(5, updated.getScore());
         assertEquals(later, updated.getRatedAt());
+    }
+
+    @Test
+    void preservesLegacyRatingsAndNeverConvertsUncheckedToRefusal() throws SQLException {
+        setupMeetup();
+        final SqliteDatabase database = database();
+        try (Connection connection = database.openConnection(); Statement sql = connection.createStatement()) {
+            sql.execute("DROP TABLE buddy_ratings");
+            sql.execute("CREATE TABLE buddy_ratings (rater_id TEXT, ratee_id TEXT, event_id TEXT, "
+                    + "score INTEGER NOT NULL, would_meet_again INTEGER NOT NULL, comment TEXT, rated_at_ms INTEGER)");
+            sql.execute("INSERT INTO buddy_ratings VALUES ('gracie','henry','study-1',5,0,'old note',101), "
+                    + "('henry','gracie','study-1',4,1,'',102)");
+        }
+        database.initializeSchema();
+        database.initializeSchema();
+        try (Connection connection = database.openConnection(); Statement sql = connection.createStatement();
+                ResultSet rows = sql.executeQuery("SELECT * FROM buddy_ratings ORDER BY rater_id")) {
+            assertTrue(rows.next());
+            assertEquals("UNANSWERED", rows.getString("meet_again"));
+            assertEquals(5, rows.getInt("score"));
+            assertEquals("old note", rows.getString("comment"));
+            assertEquals(101, rows.getLong("rated_at_ms"));
+            assertTrue(rows.next());
+            assertEquals("YES", rows.getString("meet_again"));
+            assertFalse(rows.next());
+        }
+        final List<BuddyRating> history = new SqliteRecommendationDataAccess(database).findAllRatings();
+        assertEquals(MeetAgain.UNANSWERED, history.get(0).getFeedback().getMeetAgain());
+        assertEquals(MeetAgain.YES, history.get(1).getFeedback().getMeetAgain());
+    }
+
+    @Test
+    void keepsNonMeetingsOutOfHistoryAndAllowsCorrectionsInEitherDirection() throws SQLException {
+        final SqliteRatingDataAccess ratings = setupMeetup();
+        final SqliteRecommendationDataAccess history = new SqliteRecommendationDataAccess(database());
+        saveSurvey(ratings, MeetupFeedback.met(5, MeetAgain.UNSURE, Focus.OTHER, "Quieter venue", "Great!"));
+        final MeetupFeedback saved = history.findAllRatings().get(0).getFeedback();
+        assertEquals(MeetAgain.UNSURE, saved.getMeetAgain());
+        assertEquals(Focus.OTHER, saved.getFocus());
+        assertEquals("Quieter venue", saved.getOtherFocus());
+        saveSurvey(ratings, MeetupFeedback.notMet());
+
+        final SqliteDatabase reopened = database();
+        reopened.initializeSchema();
+        final SqliteRatingDataAccess reader = new SqliteRatingDataAccess(reopened);
+        final RateableBuddyItem absent = reader.findRateableBuddies("gracie", START).get(0);
+        assertTrue(absent.isAnswered());
+        assertFalse(absent.hasMet());
+        try (Connection connection = reopened.openConnection(); Statement sql = connection.createStatement();
+                ResultSet rows = sql.executeQuery("SELECT COUNT(*) FROM buddy_ratings WHERE has_met = 0 "
+                        + "AND score IS NULL AND meet_again IS NULL AND focus IS NULL AND other_focus = ''")) {
+            assertTrue(rows.next());
+            assertEquals(1, rows.getInt(1));
+        }
+        assertTrue(history.findAllRatings().isEmpty());
+        assertFalse(reader.findRateableBuddies("henry", START).get(0).isAnswered());
+        saveSurvey(reader, MeetupFeedback.met(2, MeetAgain.NO, Focus.AVAILABILITY, "", ""));
+        final List<BuddyRating> updated = history.findAllRatings();
+        assertEquals(1, updated.size());
+        assertEquals(2, updated.get(0).getScore());
+        assertEquals(MeetAgain.NO, updated.get(0).getFeedback().getMeetAgain());
+        assertEquals(Focus.AVAILABILITY, updated.get(0).getFeedback().getFocus());
+        assertEquals("", updated.get(0).getFeedback().getOtherFocus());
+    }
+
+    private void saveSurvey(SqliteRatingDataAccess ratings, MeetupFeedback answers) {
+        assertTrue(ratings.saveIfEligible(new BuddyRating("gracie", "henry", "study-1", answers, START)));
     }
 
     private BuddyRating feedback(String author, String buddy, Instant time) {

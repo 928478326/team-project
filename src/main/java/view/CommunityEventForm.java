@@ -1,7 +1,6 @@
 package view;
 
 import java.awt.Component;
-import java.awt.Dimension;
 import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
 import java.awt.Insets;
@@ -31,7 +30,6 @@ final class CommunityEventForm {
     private static final int GAP = 8;
     private static final int TEXT_COLUMNS = 16;
     private static final String BLANK_LABEL = " ";
-    private static final int FORM_WIDTH = 290;
     private static final int DESCRIPTION_ROWS = 3;
     private static final int DEFAULT_CAPACITY = 4;
     private static final int MIN_CAPACITY = 1;
@@ -50,8 +48,9 @@ final class CommunityEventForm {
 
     JPanel build(Runnable publish) {
         final JPanel form = new JPanel(new GridBagLayout());
-        form.setBorder(BorderFactory.createTitledBorder("Publish an event"));
-        form.setPreferredSize(new Dimension(FORM_WIDTH, 0));
+        form.setBorder(BorderFactory.createEmptyBorder(GAP, GAP, GAP, GAP));
+        CampusStyle.select(publishButton, true);
+        final JButton study = CampusStyle.button("Study table", this::useStudyTemplate, false);
         final GridBagConstraints gbc = new GridBagConstraints();
         gbc.insets = new Insets(2, GAP / 2, 2, GAP / 2);
         gbc.anchor = GridBagConstraints.WEST;
@@ -64,6 +63,7 @@ final class CommunityEventForm {
         descriptionArea.setWrapStyleWord(true);
         startsAtField.setToolTipText("Toronto time, for example 2026-12-03 14:00");
 
+        addFormRow(form, gbc, "Quick template", AgendaCards.actions(study));
         addFormRow(form, gbc, "Community", createCommunityCombo);
         addFormRow(form, gbc, "Title", titleField);
         addFormRow(form, gbc, "Description (optional)", new JScrollPane(descriptionArea));
@@ -80,6 +80,18 @@ final class CommunityEventForm {
 
         publishButton.addActionListener(event -> publish.run());
         return form;
+    }
+
+    private void useStudyTemplate() {
+        for (int index = 0; index < createCommunityModel.getSize(); index++) {
+            if ("study".equals(createCommunityModel.getElementAt(index).getCommunityId())) {
+                createCommunityCombo.setSelectedIndex(index);
+            }
+        }
+        if (titleField.getText().isBlank()) {
+            titleField.setText("Study table");
+        }
+        titleField.requestFocusInWindow();
     }
 
     private static void addFormRow(JPanel form, GridBagConstraints gbc, String label, Component field) {

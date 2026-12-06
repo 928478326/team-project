@@ -39,7 +39,7 @@ final class NotificationReminderSources implements ReminderEventSource, PendingF
     public List<ReminderEvent> findPendingFeedback(String userId, Instant now) {
         final Map<String, ReminderEvent> pending = new LinkedHashMap<>();
         for (RateableBuddyItem item : ratings.findRateableBuddies(userId, now)) {
-            if (!item.isAlreadyRated()) {
+            if (!item.isAnswered()) {
                 pending.putIfAbsent(item.getEventId(), new ReminderEvent(item.getEventId(),
                         item.getEventTitle(), item.getEventStartsAt()));
             }

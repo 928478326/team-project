@@ -1,5 +1,6 @@
 package app;
 
+import data_access.social.SocialTransactions;
 import entity.PasswordHasher;
 import use_case.browse_events.BrowseEventsDataAccessInterface;
 import use_case.create_event.CreateEventDataAccessInterface;
@@ -10,17 +11,17 @@ import use_case.edit_schedule.CourseCatalogGateway;
 import use_case.edit_schedule.EditScheduleDataAccessInterface;
 import use_case.join_event.JoinEventDataAccessInterface;
 import use_case.login.LoginDataAccessInterface;
-import use_case.mark_notification_read.MarkNotificationReadDataAccessInterface;
 import use_case.match_course_buddies.MatchCourseBuddiesDataAccessInterface;
 import use_case.rate_buddy.RateBuddyDataAccessInterface;
 import use_case.recommend_buddies.LlmRecommendationGateway;
 import use_case.recommend_buddies.RecommendBuddiesDataAccessInterface;
-import use_case.remind_events.ReminderNotificationStore;
+import use_case.recommend_events.RecommendEventsDataAccessInterface;
 import use_case.signup.SignupDataAccessInterface;
+import use_case.view_agenda.AgendaEventsDataAccessInterface;
 import use_case.view_calendar.CalendarExportGateway;
+import use_case.view_calendar.CalendarPeopleDataAccessInterface;
 import use_case.view_calendar.PublicHolidayGateway;
 import use_case.view_calendar.ViewCalendarDataAccessInterface;
-import use_case.view_notifications.ViewNotificationsDataAccessInterface;
 import use_case.view_rateable_buddies.ViewRateableBuddiesDataAccessInterface;
 
 /**
@@ -31,13 +32,19 @@ import use_case.view_rateable_buddies.ViewRateableBuddiesDataAccessInterface;
  * (Day-1 parallel development &amp; fast testing) and {@link SqliteDataAccessBundle} (production)
  * without modifying a single Interactor, Presenter, Controller, or View (DIP + Abstract Factory).
  */
-public interface DataAccessBundle {
+public interface DataAccessBundle extends NotificationDataAccessBundle {
 
     /**
      * Provides password hashing for account creation and login.
      * @return the password hashing service used by signup and login
      */
     PasswordHasher passwordHasher();
+
+    /**
+     * Supplies storage shared by social features.
+     * @return the social transaction provider
+     */
+    SocialTransactions socialTransactions();
 
     /**
      * Supports registering a new account.
@@ -58,6 +65,12 @@ public interface DataAccessBundle {
     BrowseEventsDataAccessInterface browseEventsDataAccess();
 
     /**
+     * Provides event and participation reads for personalized activities.
+     * @return recommendation data access
+     */
+    RecommendEventsDataAccessInterface recommendEventsDataAccess();
+
+    /**
      * Publishes events with a capacity and start time.
      * @return the store used to publish community events
      */
@@ -74,6 +87,18 @@ public interface DataAccessBundle {
      * @return the personal calendar query port
      */
     ViewCalendarDataAccessInterface viewCalendarDataAccess();
+
+    /**
+     * Supplies the organizer and registered participants of a calendar activity.
+     * @return activity roster queries
+     */
+    CalendarPeopleDataAccessInterface calendarPeopleDataAccess();
+
+    /**
+     * Reads personal agenda rows.
+     * @return upcoming events query
+     */
+    AgendaEventsDataAccessInterface agendaEventsDataAccess();
 
     /**
      * Looks up holidays for the calendar.
@@ -146,24 +171,6 @@ public interface DataAccessBundle {
      * @return the offline recommendation explanation service
      */
     LlmRecommendationGateway fallbackLlmGateway();
-
-    /**
-     * Provides the current user's notification query.
-     * @return notification query port
-     */
-    ViewNotificationsDataAccessInterface viewNotificationsDataAccess();
-
-    /**
-     * Provides the notification read-state update.
-     * @return notification update port
-     */
-    MarkNotificationReadDataAccessInterface markNotificationReadDataAccess();
-
-    /**
-     * Supplies idempotent reminder and notification delivery storage.
-     * @return the notification write port
-     */
-    ReminderNotificationStore reminderNotificationStore();
 
     /**
      * Provides the student's confirmed course timetable store.
