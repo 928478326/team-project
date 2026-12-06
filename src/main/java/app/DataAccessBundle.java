@@ -4,26 +4,24 @@ import data_access.social.SocialTransactions;
 import entity.PasswordHasher;
 import use_case.browse_events.BrowseEventsDataAccessInterface;
 import use_case.create_event.CreateEventDataAccessInterface;
+import use_case.edit_class_times.ClassTimesDataAccessInterface;
 import use_case.edit_profile.EditProfileDataAccessInterface;
 import use_case.edit_profile.LlmProfileEnrichmentGateway;
 import use_case.edit_schedule.CourseCatalogGateway;
 import use_case.edit_schedule.EditScheduleDataAccessInterface;
 import use_case.join_event.JoinEventDataAccessInterface;
 import use_case.login.LoginDataAccessInterface;
-import use_case.mark_notification_read.MarkNotificationReadDataAccessInterface;
 import use_case.match_course_buddies.MatchCourseBuddiesDataAccessInterface;
 import use_case.rate_buddy.RateBuddyDataAccessInterface;
 import use_case.recommend_buddies.LlmRecommendationGateway;
 import use_case.recommend_buddies.RecommendBuddiesDataAccessInterface;
 import use_case.recommend_events.RecommendEventsDataAccessInterface;
-import use_case.remind_events.ReminderNotificationStore;
 import use_case.signup.SignupDataAccessInterface;
 import use_case.view_agenda.AgendaEventsDataAccessInterface;
 import use_case.view_calendar.CalendarExportGateway;
 import use_case.view_calendar.CalendarPeopleDataAccessInterface;
 import use_case.view_calendar.PublicHolidayGateway;
 import use_case.view_calendar.ViewCalendarDataAccessInterface;
-import use_case.view_notifications.ViewNotificationsDataAccessInterface;
 import use_case.view_rateable_buddies.ViewRateableBuddiesDataAccessInterface;
 
 /**
@@ -34,7 +32,7 @@ import use_case.view_rateable_buddies.ViewRateableBuddiesDataAccessInterface;
  * (Day-1 parallel development &amp; fast testing) and {@link SqliteDataAccessBundle} (production)
  * without modifying a single Interactor, Presenter, Controller, or View (DIP + Abstract Factory).
  */
-public interface DataAccessBundle {
+public interface DataAccessBundle extends NotificationDataAccessBundle {
 
     /**
      * Provides password hashing for account creation and login.
@@ -175,20 +173,8 @@ public interface DataAccessBundle {
     LlmRecommendationGateway fallbackLlmGateway();
 
     /**
-     * Provides the current user's notification query.
-     * @return notification query port
+     * Provides the student's confirmed course timetable store.
+     * @return class times persistence port
      */
-    ViewNotificationsDataAccessInterface viewNotificationsDataAccess();
-
-    /**
-     * Provides the notification read-state update.
-     * @return notification update port
-     */
-    MarkNotificationReadDataAccessInterface markNotificationReadDataAccess();
-
-    /**
-     * Supplies idempotent reminder and notification delivery storage.
-     * @return the notification write port
-     */
-    ReminderNotificationStore reminderNotificationStore();
+    ClassTimesDataAccessInterface classTimesDataAccess();
 }

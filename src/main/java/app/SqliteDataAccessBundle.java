@@ -38,7 +38,11 @@ public final class SqliteDataAccessBundle extends AbstractGatewayBundle {
     private final SqliteNotificationDataAccess notificationDao;
 
     public SqliteDataAccessBundle(String dbFilePath) {
-        final SqliteDatabase database = new SqliteDatabase(dbFilePath);
+        this(new SqliteDatabase(dbFilePath));
+    }
+
+    private SqliteDataAccessBundle(SqliteDatabase database) {
+        super(database);
         database.initializeSchema();
         social = new SqliteSocialTables(database);
 

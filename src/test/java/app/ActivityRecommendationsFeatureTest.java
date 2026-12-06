@@ -1,5 +1,6 @@
 package app;
 
+import static app.JoinTestWait.awaitControl;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -56,7 +57,7 @@ class ActivityRecommendationsFeatureTest {
         seed(campus, "a", "gaming", GAMES);
         seed(campus, "b", "study", STUDY);
         seed(campus, "c", "study", REGISTER);
-        SwingUtilities.invokeAndWait(() -> joinThroughFeed(campus));
+        joinThroughFeed(campus);
         SwingUtilities.invokeAndWait(() -> {
             final var reopened = new SqliteDataAccessBundle(file);
             assertEquals(STUDY, firstEvent(open(reopened, ACTOR)));
@@ -70,11 +71,24 @@ class ActivityRecommendationsFeatureTest {
         final var campus = accounts(folder.resolve("last-seat.db").toString());
         campus.createEventDataAccess().saveEvent(new Event("last", "study", OBSERVER, STUDY, "", 1,
                 NOW.plusSeconds(3600)));
+        final var setup = new FutureTask<>(() -> List.of(open(campus, ACTOR), open(campus, OBSERVER)));
+        SwingUtilities.invokeAndWait(setup);
+        final var screens = setup.get();
+        final var first = screens.get(0);
+        final var second = screens.get(1);
+        SwingUtilities.invokeAndWait(() -> tryLastSeat(first));
+        awaitControl(() -> {
+            return search(first, JLabel.class,
+                    label -> label.getText().equals("You joined the event (1/1 spots filled).")) != null;
+        });
+        SwingUtilities.invokeAndWait(() -> tryLastSeat(second));
+        awaitControl(() -> {
+            return search(second, JLabel.class,
+                    label -> label.getText().equals("This event is full (1/1 spots filled).")) != null;
+        });
         SwingUtilities.invokeAndWait(() -> {
-            final var first = open(campus, ACTOR);
-            final var second = open(campus, OBSERVER);
-            tryLastSeat(first);
-            tryLastSeat(second);
+            assertNull(search(first, JButton.class, ActivityRecommendationsFeatureTest::isTile));
+            assertNull(search(second, JButton.class, ActivityRecommendationsFeatureTest::isTile));
             find(first, JLabel.class, label -> label.getText().equals("You joined the event (1/1 spots filled)."));
             find(second, JLabel.class, label -> label.getText().equals("This event is full (1/1 spots filled)."));
         });
@@ -229,7 +243,6 @@ class ActivityRecommendationsFeatureTest {
         assertEquals(STUDY, firstEvent(shell));
         tile(shell, STUDY).doClick();
         find(shell, JButton.class, button -> "Join event".equals(button.getText())).doClick();
-        assertNull(search(shell, JButton.class, ActivityRecommendationsFeatureTest::isTile));
     }
 
     private static void verifyAccountSwitch(DataAccessBundle campus) {
@@ -271,17 +284,28 @@ class ActivityRecommendationsFeatureTest {
         return campus;
     }
 
-    private static void joinThroughFeed(DataAccessBundle campus) {
-        final var shell = open(campus, ACTOR);
-        assertEquals(GAMES, firstEvent(shell));
-        tile(shell, REGISTER).doClick();
-        find(shell, JTextArea.class, area -> area.getText().contains("Open event in Study"));
-        button(shell, "Join event").doClick();
-        assertNull(search(shell, JButton.class, value -> tileName(REGISTER).equals(accessibleName(value))));
-        assertEquals(2, tileCount(shell));
-        assertEquals(STUDY, firstEvent(shell));
-        tile(shell, STUDY).doClick();
-        find(shell, JTextArea.class, area -> area.getText().contains("fits topics you have explored"));
+    private static void joinThroughFeed(DataAccessBundle campus) throws Exception {
+        final var setup = new FutureTask<>(() -> {
+            final var shell = open(campus, ACTOR);
+            assertEquals(GAMES, firstEvent(shell));
+            tile(shell, REGISTER).doClick();
+            find(shell, JTextArea.class, area -> area.getText().contains("Open event in Study"));
+            button(shell, "Join event").doClick();
+            return shell;
+        });
+        SwingUtilities.invokeAndWait(setup);
+        final var shell = setup.get();
+        awaitControl(() -> {
+            return tileCount(shell) == 2
+                    && search(shell, JButton.class, value -> tileName(REGISTER).equals(accessibleName(value))) == null;
+        });
+        SwingUtilities.invokeAndWait(() -> {
+            assertNull(search(shell, JButton.class, value -> tileName(REGISTER).equals(accessibleName(value))));
+            assertEquals(2, tileCount(shell));
+            assertEquals(STUDY, firstEvent(shell));
+            tile(shell, STUDY).doClick();
+            find(shell, JTextArea.class, area -> area.getText().contains("fits topics you have explored"));
+        });
     }
 
     static String firstEvent(MainShellView shell) {
@@ -331,7 +355,10 @@ class ActivityRecommendationsFeatureTest {
     private static MainShellView open(DataAccessBundle campus, SessionViewModel session) {
         final var shell = new MainShellView(session);
         final var feature = new CommunityFeature(shell, session);
-        feature.wire(campus, CLOCK, AppBuilder.TORONTO_ZONE);
+        feature.wire(campus, CLOCK, AppBuilder.TORONTO_ZONE, (parent, result) -> {
+            assertTrue(result.getError().isEmpty(), result.getError());
+            return true;
+        });
         shell.showTab("community_events");
         button(shell, RECOMMENDED).doClick();
         return shell;
