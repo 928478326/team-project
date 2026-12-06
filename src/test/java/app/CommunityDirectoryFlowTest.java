@@ -1,6 +1,7 @@
 package app;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.awt.Component;
@@ -14,6 +15,8 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Set;
+import java.util.concurrent.Callable;
+import java.util.concurrent.FutureTask;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Predicate;
 
@@ -33,6 +36,8 @@ import entity.Event;
 import interface_adapter.SessionState;
 import interface_adapter.SessionViewModel;
 import use_case.recommendation_history.ImpressionInputBoundary.Surface;
+import view.CampusAgendaView;
+import view.CommunityDirectoryView;
 import view.CommunityEventsView;
 import view.CommunityReadingTime;
 import view.MainShellView;
@@ -43,6 +48,8 @@ class CommunityDirectoryFlowTest {
     private static final String BROWSE = "Browse events";
     private static final String FOOD = "Food";
     private static final String STUDY = "Study";
+    private static final String TILE = "View activity: ";
+    private static final String HOST = "host";
     private static final Instant NOW = Instant.parse("2026-12-01T15:00:00Z");
 
     @Test
@@ -104,13 +111,51 @@ class CommunityDirectoryFlowTest {
             final var feed = find(screen.shell, CommunityEventsView.class, Component::isVisible);
             tile(feed, "Reading group").requestFocusInWindow();
             screen.open(screen.directory(), STUDY);
-            assertTrue(tile(feed, "Reading group").isEnabled());
+            assertStudyFeedShowsOnly(feed, "Reading group");
             screen.reading.read();
         });
         final var visits = campus.socialTransactions().transact(false, rows -> rows.activityHistory(ACTOR, NOW));
         assertEquals(1, visits.size());
         assertEquals(Kind.COMMUNITY_VIEW, visits.get(0).getKind());
         assertEquals("study", visits.get(0).getSubjectId());
+    }
+
+    private static void assertStudyFeedShowsOnly(CommunityEventsView feed, String title) {
+        assertTrue(feed.isVisible());
+        assertTrue(button(feed, STUDY).isSelected());
+        assertEquals(1, count(feed, JButton.class,
+                item -> String.valueOf(item.getAccessibleContext().getAccessibleName()).startsWith(TILE)));
+        tile(feed, title);
+    }
+
+    @Test
+    void openingAnActivityFromTodayLeavesTheCommunityDirectory(@TempDir Path directory) throws Exception {
+        final var campus = new SqliteDataAccessBundle(directory.resolve("today.db").toString());
+        for (String id : List.of(ACTOR, HOST)) {
+            assertTrue(campus.signupDataAccess().saveUser(new CommonUserFactory().create(id, id, "hash")));
+        }
+        campus.createEventDataAccess().saveEvent(new Event("review", "study", HOST, "Exam review", "", 4,
+                NOW.plusSeconds(3600)));
+        campus.joinEventDataAccess().joinAtomically(ACTOR, "review", NOW);
+        final Screen screen = onEdt(() -> new Screen(campus, NOW));
+        final CampusAgendaView today = onEdt(() -> {
+            final CampusAgendaView view = screen.installToday(campus);
+            screen.directory();
+            screen.shell.showTab(view.getViewName());
+            return view;
+        });
+        final long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
+        while (onEdt(() -> count(today, JButton.class, item -> "View activity".equals(item.getText()))) == 0) {
+            assertTrue(System.nanoTime() < deadline, "Today did not load the booked activity.");
+            TimeUnit.MILLISECONDS.sleep(10);
+        }
+        SwingUtilities.invokeAndWait(() -> {
+            find(today, JButton.class, item -> "View activity".equals(item.getText())).doClick();
+            final var feed = find(screen.shell, CommunityEventsView.class, item -> true);
+            assertTrue(feed.isVisible(), "The activity must open in place of the community directory.");
+            assertFalse(find(screen.shell, CommunityDirectoryView.class, item -> true).isVisible());
+            find(feed, JButton.class, item -> "You're going".equals(item.getText()));
+        });
     }
 
     @Test
@@ -143,7 +188,7 @@ class CommunityDirectoryFlowTest {
 
     private static JButton tile(Container root, String title) {
         return find(root, JButton.class,
-                item -> ("View activity: " + title).equals(item.getAccessibleContext().getAccessibleName()));
+                item -> (TILE + title).equals(item.getAccessibleContext().getAccessibleName()));
     }
 
     private static void choose(JComboBox<?> combo, String name) {
@@ -234,14 +279,37 @@ class CommunityDirectoryFlowTest {
         throw new AssertionError("Missing control: " + type.getSimpleName());
     }
 
+    private static <T extends Component> int count(Container root, Class<T> type, Predicate<T> predicate) {
+        int total = 0;
+        final var queue = new ArrayDeque<Component>(List.of(root));
+        while (!queue.isEmpty()) {
+            final Component item = queue.remove();
+            if (type.isInstance(item) && predicate.test(type.cast(item))) {
+                total++;
+            }
+            if (item instanceof Container) {
+                queue.addAll(Arrays.asList(((Container) item).getComponents()));
+            }
+        }
+        return total;
+    }
+
+    private static <T> T onEdt(Callable<T> call) throws Exception {
+        final FutureTask<T> task = new FutureTask<>(call);
+        SwingUtilities.invokeAndWait(task);
+        return task.get();
+    }
+
     private static final class Screen {
         private final SessionViewModel session = new SessionViewModel();
         private final MainShellView shell = new MainShellView(session);
         private final CommunityReadingTime reading;
+        private final CommunityFeature feature;
+        private final Clock clock;
 
         private Screen(SqliteDataAccessBundle campus, Instant now) {
-            final Clock clock = Clock.fixed(now, ZoneOffset.UTC);
-            final var feature = new CommunityFeature(shell, session);
+            clock = Clock.fixed(now, ZoneOffset.UTC);
+            feature = new CommunityFeature(shell, session);
             feature.wire(campus, clock, AppBuilder.TORONTO_ZONE);
             final var feed = find(shell, CommunityEventsView.class, item -> true);
             final var history = new RecommendationHistoryFeature(campus, clock);
@@ -249,6 +317,11 @@ class CommunityDirectoryFlowTest {
             new CommunityFeedVisits(feed, session, reading.getTracking());
             session.setState(SessionState.loggedIn(ACTOR, ACTOR, "Student"));
             session.firePropertyChanged();
+        }
+
+        private CampusAgendaView installToday(SqliteDataAccessBundle campus) {
+            feature.installAgenda(shell, session, new AgendaFeature(campus, clock, AppBuilder.TORONTO_ZONE));
+            return find(shell, CampusAgendaView.class, view -> "today".equals(view.getViewName()));
         }
 
         private JTable directory() {
