@@ -1,6 +1,7 @@
 package data_access.social;
 
 import java.time.Instant;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -17,7 +18,7 @@ import use_case.discover_people.IcebreakerGateway.Topic;
 import use_case.recommendation_history.BehaviorHistoryGateway;
 import use_case.recommendation_history.CandidateInput;
 
-/** Reserves unseen introductions and records mutual decisions in one transaction. */
+/** Reserves eligible introductions and records mutual decisions in one transaction. */
 public final class IntroductionStore implements DiscoveryDataAccessInterface {
     private static final String ROSTER = "roster";
     private static final String SEEN = "shown";
@@ -33,14 +34,13 @@ public final class IntroductionStore implements DiscoveryDataAccessInterface {
     }
 
     @Override
-    public List<String> claim(String actor, Instant now, Instant cutoff, int limit) {
-        return transactions.transact(true, rows -> reserve(rows, actor, now, cutoff, limit));
+    public List<String> claim(String actor, Instant now, int limit) {
+        return transactions.transact(true, rows -> reserve(rows, actor, now, limit));
     }
 
-    private List<String> reserve(SocialRows rows, String actor, Instant now, Instant cutoff, int limit) {
-        final String previous = rows.entry(ROUND, actor, START);
+    private List<String> reserve(SocialRows rows, String actor, Instant now, int limit) {
         List<String> batch = List.of();
-        if (CardStore.matching(rows, actor) && (previous == null || !Instant.parse(previous).isAfter(cutoff))) {
+        if (CardStore.matching(rows, actor)) {
             final var signals = rows.meetupSignals(actor);
             final var history = new MeetupRanking(actor, signals, now);
             final Focus focus = MeetupRanking.latestFocus(actor, signals, now);
@@ -51,11 +51,21 @@ public final class IntroductionStore implements DiscoveryDataAccessInterface {
                 final var factors = own.match(other, focus, history.positiveExperience(peer));
                 inputs.put(peer, new CandidateInput(other.getInterests(), factors));
             });
+            final Map<String, Instant> lastShown = new HashMap<>();
+            rows.entries(SEEN, actor).forEach((peer, snapshot) -> {
+                lastShown.put(peer, Instant.parse(new JSONObject(snapshot).getString(START)));
+            });
             batch = ranker.order(actor, now, rows::activityHistory, inputs).stream()
+                    .sorted(Comparator.comparing(peer -> lastShown.getOrDefault(peer, Instant.MIN)))
                     .limit(limit).collect(Collectors.toUnmodifiableList());
-            rows.put(ROUND, actor, START, now.toString());
+            final String previous = rows.entry(ROUND, actor, START);
+            Instant start = now;
+            if (previous != null && !now.isAfter(Instant.parse(previous))) {
+                start = Instant.parse(previous).plusNanos(1);
+            }
+            rows.put(ROUND, actor, START, start.toString());
+            final JSONObject snapshot = new JSONObject().put(START, start.toString());
             for (String peer : batch) {
-                final JSONObject snapshot = new JSONObject().put(START, now.toString());
                 rows.put(SEEN, actor, peer, snapshot.toString());
             }
         }
@@ -64,9 +74,9 @@ public final class IntroductionStore implements DiscoveryDataAccessInterface {
 
     private static Map<String, DiscoverySignals> candidates(SocialRows rows, String actor, MeetupRanking history) {
         final Map<String, DiscoverySignals> result = new HashMap<>();
-        final Set<String> shown = rows.entries(SEEN, actor).keySet();
+        final Set<String> decided = rows.entries(LIKES, actor).keySet();
         rows.entries(ROSTER, "").forEach((peer, eligible) -> {
-            if (Boolean.parseBoolean(eligible) && !actor.equals(peer) && !shown.contains(peer)
+            if (Boolean.parseBoolean(eligible) && !actor.equals(peer) && !decided.contains(peer)
                     && permitsPair(rows, actor, peer, history)) {
                 result.put(peer, CardStore.signals(rows, peer));
             }

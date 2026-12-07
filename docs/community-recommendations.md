@@ -22,8 +22,10 @@ A selected community interest earns 20 points. Choosing similar interests in the
 With Java 11 and Maven, launch a temporary seeded campus.
 
 ```sh
-mvn compile org.codehaus.mojo:exec-maven-plugin:3.5.0:java -Dexec.mainClass=app.Main -Dexec.args=--dev-user=gracie
+mvn compile org.codehaus.mojo:exec-maven-plugin:3.5.0:java -Dexec.mainClass=app.Main -Dexec.args=--demo
 ```
+
+Sign in as `gracie` with `pass1234`.
 
 Open **Community → Find communities** and follow a suggestion to its events. To see a change after one visit, compare two communities with the same declared-interest status and no prior activity. Open the lower-ranked community and read its feed for ten seconds in the focused window. **Find communities** reloads the order. For a persistent account, launch with `-Dexec.args=--sqlite` and sign in from the same working directory on each launch.
 

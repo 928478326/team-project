@@ -1,6 +1,7 @@
 package use_case.social_profile;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -63,7 +64,9 @@ class ProfileDecisionsTest {
         final List<String> batch = discovery.enter(HENRY);
         assertEquals(3, batch.size());
         discovery.decide(HENRY, batch.get(0), false);
-        assertTrue(discovery.enter(HENRY).isEmpty());
+        final List<String> next = discovery.enter(HENRY);
+        assertEquals(3, next.size());
+        assertFalse(next.contains(batch.get(0)));
         final var inbox = new MessageInteractor(new MessageStore(storage), Clock.systemUTC());
         assertThrows(IllegalArgumentException.class, () -> inbox.send(HENRY, HENRY, "hi"));
         assertThrows(IllegalArgumentException.class, () -> inbox.send(HENRY, "u-gracie", " "));

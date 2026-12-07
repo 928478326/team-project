@@ -58,7 +58,7 @@ The sections below describe the implemented user-facing behavior and shared exte
 
 **External API:** [Nager.Date](https://date.nager.at/) public holidays (`GET /api/v3/PublicHolidays/{year}/CA`). CampusBuddy keeps only holidays observed in Ontario. If the API cannot be reached, the calendar still opens without holidays.
 
-To try Track B with the demo data, run `app.Main` with the program argument `--dev-user=gracie` (any seeded user works: `james`, `herry`, `gracie`, `henry`, `alex`).
+To try Track B with the demo data, run `app.Main --demo` and log in as `gracie` with `pass1234`.
 
 Students can also open **Community → Find communities**, select a suggested community and browse its events. [Community directory walkthrough and two-day demo](docs/community-recommendations.md)
 
@@ -114,7 +114,7 @@ Use Java 11 and Maven. From an IDE, run `app.Main` with the program argument `--
 mvn compile org.codehaus.mojo:exec-maven-plugin:3.5.0:java -Dexec.mainClass=app.Main -Dexec.args=--sqlite
 ```
 
-Register a new account, log out, close the app, and run it again from the same directory. Log in with the original password. Accounts are saved in `data/campusbuddy.db`. A normal launch opens this same database. Use `--demo` for the temporary seeded campus or `--dev-user=henry` to enter it already signed in.
+Register a new account, log out, close the app, and run it again from the same directory. Log in with the original password. Accounts are saved in `data/campusbuddy.db`. Every launch opens the login screen. The persistent campus includes eight sample accounts: `henry`, `gracie`, `james`, `herry`, `alex`, `maya`, `noor` and `ravi`. Their initial password is `pass1234`. If a username is already in use, its existing password and profile are preserved. Use `--demo` for a temporary campus with the same sample logins and example activities.
 
 Run `mvn clean verify` for the tests, including the architecture dependency check. The coverage report is generated at `target/site/jacoco/index.html`.
 
@@ -135,7 +135,7 @@ Every introduction round uses the student's profile and recent activity. After a
 
 For example, a student who likes gaming sees another gamer first. After choosing **Overlapping free time**, a new buddy who is free at the same time can appear ahead of a gamer whose schedule does not overlap.
 
-For a quick walkthrough, run `app.Main --dev-user=gracie`. Open **My plans → Meetup feedback**, and select Alex or Henry at **Post-Midterm Hotpot Hangout**.
+For a quick walkthrough, run `app.Main --demo` and log in as `gracie` with `pass1234`. Open **My plans → Meetup feedback**, and select Alex or Henry at **Post-Midterm Hotpot Hangout**.
 
 To demonstrate persistence with a fresh SQLite database, start in the project root with Java 11, Maven and the `sqlite3` command available. Run these commands in one shell and keep it open for the walkthrough.
 
@@ -150,7 +150,7 @@ run_demo() {
 run_demo
 ```
 
-1. Register `gracie`, complete the matching profile, and log out. Register `henry`, complete the matching profile, then close the app.
+1. Start the app once to install the sample accounts, then close it.
 2. Load the shared Robarts study meetup by running `sqlite3 data/campusbuddy.db < "$project_dir/demo/rating-meetup.sql"`.
 3. Run `run_demo` again. Log in as `gracie`, open **My plans → Meetup feedback**, and select `henry` at **Robarts study meetup**. Click **Finish meetup**, answer the three questions, select **Save feedback**, and close the app.
 4. Run `run_demo` once more. Log in as `gracie` and select the same row in **My plans → Meetup feedback** to see or edit the saved answers. Log out and sign in as `henry` to see his own **Finish meetup** action for `gracie`.
@@ -194,7 +194,7 @@ Without a key or when the service fails, the app builds the summary locally from
 
 ## Try the profile editor
 
-To see a populated profile immediately, run `app.Main` with `--dev-user=henry` and select **Profile**. The left side shows the signed-in student’s editable profile and private settings. The match card on the right shows the saved public details.
+To see a populated profile immediately, run `app.Main`, log in as `henry` with `pass1234`, and select **Profile**. The left side shows the signed-in student’s editable profile and private settings. The match card on the right shows the saved public details.
 
 For a persistence demo, run with `--sqlite`, sign up or log in, and open **Profile**. Type a custom weekend style, select communities, and set contact sharing under **Private Settings**. Click **Save Profile**. Quit and relaunch from the same directory, then log back in to see the saved profile. A recorded UTORid stays pending until verification.
 
@@ -209,13 +209,13 @@ As a student, I want to find people who share my goals and message the ones who 
 | Complete registration | Choose current goals, interests, preferred group formats and card visibility. The options are private, public, or public with matching enabled. Registration resumes here after an interrupted first visit. |
 | Edit a card | Open **Profile → Edit matching profile**. Add an optional bio and up to five JPEG/PNG photos. Click a thumbnail to remove it. Public profiles open within the main window from introductions, messages, course buddies and activity rosters. Use the back button to return to the same person, conversation or activity. |
 | Add private availability | Enter weekly Toronto-time free blocks and an optional preferred meeting place. To preview free time from a UofT timetable, select a PDF, PNG or JPEG, confirm sending it to Gemini, then edit the proposed times before saving. Manual entry works offline. |
-| Meet people | On the first eligible sign-in, view up to three previously unseen profiles with photos. Open **View introductions** on Today or **Profile → Introductions** to resume the deck. Use the left/right arrow keys or click **Pass** or **Like**. After the last choice you return to the page where you opened the deck. Fewer available people produce fewer cards. |
+| Meet people | On each sign-in with matching enabled, view three eligible profiles when available. Unseen profiles come first, then the least recently shown undecided cards. Open **View introductions** on Today or **Profile → Introductions** to resume the deck. Use the left/right arrow keys or click **Pass** or **Like**. After the last choice you return to the page where you opened the deck. Fewer available people produce fewer cards. |
 | Find activities | Select **Recommended for you** in Community. The feed ranks upcoming events with space that you have yet to join. Declared interests, Toronto free time, survey focus and recent activity determine the order. [Activity scoring and demo](docs/activity-recommendations.md) |
 | Send a message | After a mutual like, open **Messages** in the top navigation. Select a match, type a message and press Enter or **Send**. An open conversation refreshes as the other student replies. Pausing matching pauses new messages, and both participants retain their history. |
 
 ### Desktop walkthrough
 
-For a temporary demo, run `app.Main --dev-user=henry`, like Gracie, then sign in as Gracie in the same running app and like Henry. Open Messages to start their conversation. The seeded login details are in `InMemoryCampusBuddyStore`. For persistence, launch normally or with `--sqlite`. Two instances launched from the same directory share the campus database. On a current introduction, **Suggest an opener** offers a question to copy into Messages after a mutual like. [Conversation starter walkthrough](docs/buddy-introductions.md#demonstrate-the-conversation-starter)
+For a temporary demo, run `app.Main --demo`, sign in as `henry` with `pass1234`, like Gracie, then sign in as Gracie in the same running app and like Henry. Open Messages to start their conversation. For persistence, launch normally or with `--sqlite`. Two instances launched from the same directory share the campus database. On a current introduction, **Suggest an opener** offers a question to copy into Messages after a mutual like. [Conversation starter walkthrough](docs/buddy-introductions.md#demonstrate-the-conversation-starter)
 
 | Registration | Introduction | Conversation |
 | --- | --- | --- |
@@ -223,7 +223,7 @@ For a temporary demo, run `app.Main --dev-user=henry`, like Gracie, then sign in
 
 ### Ranking and persistence
 
-SQLite reserves at most three unseen profiles per eligible 210-minute round, including across simultaneous sessions. The shared recommendation use case orders eligible people by declared profile overlap, personal activity and meetup feedback. Equal scores use the account ID. Either person’s explicit refusal excludes the pair. Likes and passes record decisions about that person. Mutual likes open messaging.
+Each sign-in reserves up to three distinct eligible profiles. A newer sign-in replaces the previous round for the same account. The shared recommendation use case orders eligible people by declared profile overlap, personal activity and meetup feedback. Equal scores use the account ID. Either person’s explicit refusal excludes the pair. Likes and passes record decisions about that person. Mutual likes open messaging.
 
 ```mermaid
 sequenceDiagram

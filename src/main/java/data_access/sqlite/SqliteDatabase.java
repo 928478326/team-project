@@ -5,6 +5,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.sql.Connection;
 import java.sql.DriverManager;
+import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
@@ -13,6 +14,8 @@ import java.util.Objects;
 import java.util.Properties;
 import java.util.Set;
 
+import data_access.demo.DemoStudent;
+import data_access.social.CardStore;
 import entity.PasswordHasher;
 
 /**
@@ -180,15 +183,32 @@ public final class SqliteDatabase {
     }
 
     /**
-     * Seeds the 5 demo student accounts and initial demo data when the {@code users} table is empty.
-     *
-     * @param passwordHasher password hasher for demo account passwords
-     * @throws UnsupportedOperationException until the demo fixtures are implemented
+     * Adds missing sample accounts together with their matching cards. Existing students keep their credentials,
+     * profile edits and visibility choices.
+     * @param hasher password encoder for new sample accounts
+     * @throws IllegalStateException if the accounts or cards cannot be installed
      */
-    public void seedDemoDataIfEmpty(PasswordHasher passwordHasher) {
-        // TODO [Track A]: If SELECT COUNT(*) FROM users == 0, insert demo accounts
-        // (james, herry, gracie, henry, alex), sample events, participations, enrollments, ratings.
-        throw new UnsupportedOperationException("TODO [Track A]: Implement SqliteDatabase.seedDemoDataIfEmpty");
+    public void addSampleAccounts(PasswordHasher hasher) {
+        try (Connection connection = openConnection(); Statement transaction = connection.createStatement();
+                PreparedStatement existing = connection.prepareStatement(
+                        "SELECT 1 FROM users WHERE username=? OR user_id=?")) {
+            transaction.execute("BEGIN IMMEDIATE");
+            final SqliteSocialRows rows = new SqliteSocialRows(connection);
+            for (DemoStudent student : DemoStudent.values()) {
+                existing.setString(1, student.username());
+                existing.setString(2, student.id());
+                try (ResultSet found = existing.executeQuery()) {
+                    if (!found.next()) {
+                        SqliteUserDataAccess.insert(connection, student.account(hasher.hash(DemoStudent.PASSWORD)));
+                        CardStore.write(rows, student.id(), student.matchingCard());
+                    }
+                }
+            }
+            transaction.execute("COMMIT");
+        }
+        catch (SQLException ex) {
+            throw new IllegalStateException("Could not initialize sample accounts.", ex);
+        }
     }
 
     private static void migrateUsersColumns(Statement sql) throws SQLException {

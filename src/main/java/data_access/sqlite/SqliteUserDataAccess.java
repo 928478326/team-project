@@ -38,19 +38,24 @@ public final class SqliteUserDataAccess
 
     @Override
     public boolean saveUser(User user) {
+        try (Connection connection = database.openConnection()) {
+            return insert(connection, user);
+        }
+        catch (SQLException ex) {
+            throw new IllegalStateException("Could not create account.", ex);
+        }
+    }
+
+    static boolean insert(Connection connection, User user) throws SQLException {
         final String insert = "INSERT INTO users (user_id, username, password_hash, display_name, bio, "
                 + "contact_info, weekend_style, interested_communities, utorid, share_contact_info, "
                 + "uoft_verified, llm_persona) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) "
                 + "ON CONFLICT(username) DO NOTHING";
-        try (Connection connection = database.openConnection();
-                PreparedStatement sql = connection.prepareStatement(insert)) {
+        try (PreparedStatement sql = connection.prepareStatement(insert)) {
             final int profileStart = bindStrings(
                     sql, 1, user.getUserId(), user.getUsername(), user.getPasswordHash());
             bindProfile(sql, profileStart, user);
             return sql.executeUpdate() == 1;
-        }
-        catch (SQLException ex) {
-            throw new IllegalStateException("Could not create account.", ex);
         }
     }
 
@@ -162,7 +167,7 @@ public final class SqliteUserDataAccess
         }
     }
 
-    private int bindProfile(PreparedStatement sql, int first, User user) throws SQLException {
+    private static int bindProfile(PreparedStatement sql, int first, User user) throws SQLException {
         final PrivateProfile privateProfile = user.getPrivateProfile();
         int cursor = bindStrings(
                 sql,
@@ -182,7 +187,7 @@ public final class SqliteUserDataAccess
         return cursor;
     }
 
-    private int bindStrings(PreparedStatement sql, int first, String... values) throws SQLException {
+    private static int bindStrings(PreparedStatement sql, int first, String... values) throws SQLException {
         int parameter = first;
         for (String value : values) {
             sql.setString(parameter, value);

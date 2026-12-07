@@ -53,7 +53,7 @@ classDiagram
 
 ## Demo and verification
 
-To show the change using only the app, start with an empty SQLite campus and create a student account. Select **chill** as the required interest and leave weekly free time blank.
+To show the change using only the app, start with a fresh SQLite campus and create a student account. Select **chill** as the required interest and leave weekly free time blank.
 
 1. Open **Community → Recommended for you**. The empty feed says “No joinable activities right now.”
 2. Use **Publish event** to create two Food and two Study events with distinct titles. Give all four the same future Toronto start time and leave their capacity at four.

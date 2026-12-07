@@ -11,7 +11,6 @@ import java.nio.file.Path;
 import java.sql.DriverManager;
 import java.time.Clock;
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CountDownLatch;
@@ -32,7 +31,8 @@ import org.junit.jupiter.params.provider.ValueSource;
 
 import app.BuddyDiscoveryFeature;
 import app.SqliteDataAccessBundle;
-import data_access.in_memory.DemoDiscoveryProfiles;
+import data_access.demo.DemoStudent;
+import data_access.social.CardStore;
 import entity.CommonUserFactory;
 import interface_adapter.social.IcebreakerController;
 import use_case.discover_people.DiscoveryInteractor;
@@ -111,7 +111,9 @@ class SqliteOpenerDisplayTest {
         final var peer = factory.create(PEER, "gracie", "hash");
         assertTrue(campus.signupDataAccess().saveUser(viewer));
         assertTrue(campus.signupDataAccess().saveUser(peer));
-        DemoDiscoveryProfiles.seed(campus.socialTransactions(), Map.of(VIEWER, viewer, PEER, peer));
+        final CardStore cards = new CardStore(campus.socialTransactions());
+        cards.write(VIEWER, DemoStudent.HENRY.matchingCard());
+        cards.write(PEER, DemoStudent.GRACIE.matchingCard());
         return campus;
     }
 

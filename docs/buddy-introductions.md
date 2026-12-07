@@ -2,7 +2,7 @@
 
 **Student story.** I want to meet students who enjoy compatible activities and want an introduction. My experience with a buddy should inform my next suggestions. Either of us can decline.
 
-At sign-in, students who opted into matching receive up to three new photo cards per 210-minute window. The deck shows one public profile and, when available, a preference both students chose in their questionnaires. The full-profile button opens that same reserved introduction. Two likes open a conversation.
+At sign-in, students who opted into matching receive three photo cards when enough eligible students are available. Unseen students come first, followed by the least recently shown students awaiting a decision. The deck shows one public profile and, when available, a preference both students chose in their questionnaires. The full-profile button opens that same reserved introduction. Two likes open a conversation.
 
 ## How an introduction is chosen
 
@@ -14,7 +14,7 @@ A pass from either account or a current explicit “No” in either direction ex
 
 ## Demonstrate the conversation starter
 
-1. Start a fresh temporary campus with `app.Main --dev-user=henry`. On Gracie's card click **Suggest an opener** and read the question. Click **Right / Like** for Gracie and pass the other cards.
+1. Start a fresh temporary campus with `app.Main --demo` and sign in as `henry` with `pass1234`. On Gracie's card click **Suggest an opener** and read the question. Click **Right / Like** for Gracie and pass the other cards.
 2. Log out and sign in as `gracie` with the demo password `pass1234` in the same running app. Ask for a question on Henry's card, select and copy the text, then like Henry and finish the remaining cards.
 3. Open **Messages**, select Henry, paste or type the question and click **Send**. Sign back in as Henry to read it. Students choose what to send. Restarting the temporary campus starts a fresh deck. Use SQLite to keep the conversation across launches.
 

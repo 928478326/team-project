@@ -54,6 +54,18 @@ public final class SqliteDataAccessBundle extends AbstractGatewayBundle {
         this.notificationDao = new SqliteNotificationDataAccess(database);
     }
 
+    /**
+     * Opens the desktop campus and installs any missing sample accounts.
+     * @param dbFilePath path to the persistent campus database
+     * @return the initialized campus
+     */
+    public static SqliteDataAccessBundle withSampleAccounts(String dbFilePath) {
+        final SqliteDatabase database = new SqliteDatabase(dbFilePath);
+        final SqliteDataAccessBundle campus = new SqliteDataAccessBundle(database);
+        database.addSampleAccounts(campus.passwordHasher());
+        return campus;
+    }
+
     @Override
     public SocialTransactions socialTransactions() {
         return social;

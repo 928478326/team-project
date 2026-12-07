@@ -8,8 +8,8 @@ import java.time.ZoneId;
 import java.time.temporal.TemporalAdjusters;
 import java.util.LinkedHashMap;
 import java.util.Map;
-import java.util.Set;
 
+import data_access.demo.DemoStudent;
 import entity.ActivityEvidence;
 import entity.BuddyRating;
 import entity.Community;
@@ -17,9 +17,7 @@ import entity.CourseEnrollment;
 import entity.Event;
 import entity.Participation;
 import entity.PasswordHasher;
-import entity.PublicProfile;
 import entity.User;
-import entity.WeekendStyle;
 
 /**
  * Shared thread-safe in-memory data store used by the {@code InMemory*DataAccess} implementations.
@@ -29,12 +27,11 @@ import entity.WeekendStyle;
  */
 public final class InMemoryCampusBuddyStore {
 
-    /** Demo password shared by all 5 seeded demo accounts. */
-    public static final String DEMO_PASSWORD = "pass1234";
+    /** Demo password shared by all seeded demo accounts. */
+    public static final String DEMO_PASSWORD = DemoStudent.PASSWORD;
 
     private static final String KEY_SEPARATOR = "|";
     private static final String USER_JAMES = "u-james";
-    private static final String USER_HERRY = "u-herry";
     private static final String USER_GRACIE = "u-gracie";
     private static final String USER_HENRY = "u-henry";
     private static final String USER_ALEX = "u-alex";
@@ -68,7 +65,7 @@ public final class InMemoryCampusBuddyStore {
     }
 
     /**
-     * Creates a store pre-populated with 5 realistic UofT demo students, sample events,
+     * Creates a store pre-populated with realistic UofT demo students, sample events,
      * shared participations, course schedules, and initial ratings.
      *
      * @param passwordHasher password hasher used to encode demo passwords
@@ -87,62 +84,11 @@ public final class InMemoryCampusBuddyStore {
     public static InMemoryCampusBuddyStore createSeeded(PasswordHasher passwordHasher, Clock clock) {
         final InMemoryCampusBuddyStore store = new InMemoryCampusBuddyStore();
         final String demoHash = passwordHasher.hash(DEMO_PASSWORD);
-        seedUsers(store, demoHash);
+        for (DemoStudent student : DemoStudent.values()) {
+            store.putUser(student.account(demoHash));
+        }
         seedEventsAndSocialGraph(store, LocalDate.now(clock.withZone(TORONTO)));
         return store;
-    }
-
-    private static void seedUsers(InMemoryCampusBuddyStore store, String demoHash) {
-        store.putUser(createDemoUser(
-                USER_JAMES,
-                "james",
-                demoHash,
-                new PublicProfile(
-                        "James",
-                        "CS undergrad organizing study groups & boardgame nights.",
-                        "discord: james_uoft",
-                        WeekendStyle.SOCIAL_EVENTS,
-                        Set.of(Community.STUDY_ID, Community.SPORTS_ID, Community.GAMING_ID))));
-        store.putUser(createDemoUser(
-                USER_HERRY,
-                "herry",
-                demoHash,
-                new PublicProfile(
-                        "Herry",
-                        "Always down for Robarts late-night coding and coffee.",
-                        "discord: herry_cs",
-                        WeekendStyle.STUDY_FOCUS,
-                        Set.of(Community.STUDY_ID, Community.FOOD_ID))));
-        store.putUser(createDemoUser(
-                USER_GRACIE,
-                "gracie",
-                demoHash,
-                new PublicProfile(
-                        "Gracie",
-                        "Boardgames, bubble tea, and CSC207 debugging sessions.",
-                        "ig: @gracie.uoft",
-                        WeekendStyle.INDOOR_CHILL,
-                        Set.of(Community.STUDY_ID, Community.GAMING_ID, Community.CHILL_ID))));
-        store.putUser(createDemoUser(
-                USER_HENRY,
-                "henry",
-                demoHash,
-                new PublicProfile(
-                        "Henry",
-                        "Looking for cozy weekend boardgame & study buddies.",
-                        "discord: henry_csc207",
-                        WeekendStyle.INDOOR_CHILL,
-                        Set.of(Community.STUDY_ID, Community.GAMING_ID, Community.CHILL_ID))));
-        store.putUser(createDemoUser(
-                USER_ALEX,
-                "alex",
-                demoHash,
-                new PublicProfile(
-                        "Alex",
-                        "Varsity gym & pickup basketball every Saturday morning.",
-                        "ig: @alex.athletics",
-                        WeekendStyle.OUTDOOR_ACTIVE,
-                        Set.of(Community.SPORTS_ID, Community.FOOD_ID))));
     }
 
     private static void seedEventsAndSocialGraph(InMemoryCampusBuddyStore store, LocalDate today) {
@@ -203,11 +149,6 @@ public final class InMemoryCampusBuddyStore {
                 true,
                 "Super friendly and organized!",
                 ratedTime));
-    }
-
-    private static User createDemoUser(
-            String userId, String username, String passwordHash, PublicProfile profile) {
-        return new User(userId, username, passwordHash, profile);
     }
 
     /**

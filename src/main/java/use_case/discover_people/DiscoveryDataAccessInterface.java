@@ -9,11 +9,10 @@ public interface DiscoveryDataAccessInterface {
      * Reserves a single batch for the current entry.
      * @param actor signed-in student ID
      * @param now entry or decision time
-     * @param cutoff most recent eligible previous entry
      * @param limit maximum number of cards
      * @return newly reserved profile IDs
      */
-    List<String> claim(String actor, Instant now, Instant cutoff, int limit);
+    List<String> claim(String actor, Instant now, int limit);
 
     /**
      * Records a decision on a previously presented card.

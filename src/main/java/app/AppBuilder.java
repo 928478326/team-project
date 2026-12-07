@@ -157,10 +157,7 @@ public final class AppBuilder {
     }
 
     /**
-     * Optional developer helper allowing Tracks B/C/D to launch directly into {@link MainShellView}
-     * signed in as a seeded demo user (e.g., {@code --dev-user=henry}) while Track A is still
-     * implementing Login/Signup.
-     *
+     * Opens a signed-in shell for isolated UI fixtures.
      * @param username seeded demo username (ignored if null/blank or not found)
      * @return this builder
      */

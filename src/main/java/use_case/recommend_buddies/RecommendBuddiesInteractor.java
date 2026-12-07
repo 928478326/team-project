@@ -43,7 +43,7 @@ public final class RecommendBuddiesInteractor implements RecommendBuddiesInputBo
 
     @Override
     public void execute(RecommendBuddiesInputData inputData) {
-        // Legacy callers must not bypass photo eligibility, consent or the rolling entry window.
+        // Legacy callers must not bypass the card eligibility and consent checks at sign-in.
         outputBoundary.prepareFailView("Your introductions open when you sign in for an eligible visit.");
     }
 }

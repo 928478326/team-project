@@ -53,7 +53,10 @@ class MeetupRankingTest {
         add(first, VIEWER, "gaming", TIME, photo);
         first.signupDataAccess().saveUser(new CommonUserFactory().create(PRIOR, PRIOR, "hash"));
         addCandidates(first, "1", TIME, photo);
-        assertEquals(List.of("games1", "schedule1"), deck(first, START).enter(VIEWER));
+        final var firstRound = deck(first, START);
+        final var offered = firstRound.enter(VIEWER);
+        assertEquals(List.of("games1", "schedule1"), offered);
+        offered.forEach(peer -> firstRound.decide(VIEWER, peer, true));
         meetup(first, PRIOR);
         answer(first, PRIOR, VIEWER, "UNSURE", focus);
         if (saveMySurvey) {
@@ -69,8 +72,7 @@ class MeetupRankingTest {
         else {
             addCandidates(reopened, "2", TIME, photo);
         }
-        assertTrue(deck(reopened, START.plusSeconds(60)).enter(VIEWER).isEmpty());
-        final var next = deck(reopened, START.plus(DiscoveryInteractor.INTERVAL)).enter(VIEWER);
+        final var next = deck(reopened, START.plusSeconds(61)).enter(VIEWER);
         if (saveMySurvey) {
             assertEquals(List.of("schedule2", "games2"), next);
         }
@@ -155,7 +157,7 @@ class MeetupRankingTest {
             rows.put("weights", VIEWER, "sports", "800");
             return null;
         });
-        assertEquals(List.of("alpha", "zoe"), deck(data, START.plus(DiscoveryInteractor.INTERVAL)).enter(VIEWER));
+        assertEquals(List.of("alpha", "zoe"), deck(data, START.plusSeconds(61)).enter(VIEWER));
     }
 
     @ParameterizedTest
@@ -180,7 +182,7 @@ class MeetupRankingTest {
         add(data, "alpha", "gaming", TIME, photo);
         add(data, "zoe", "sports", TIME, photo);
         final var reopened = new SqliteDataAccessBundle(file);
-        assertEquals(List.of("alpha", "zoe"), deck(reopened, START.plus(DiscoveryInteractor.INTERVAL)).enter(VIEWER));
+        assertEquals(List.of("alpha", "zoe"), deck(reopened, START.plusSeconds(61)).enter(VIEWER));
     }
 
     private static String samplePhoto() throws IOException {

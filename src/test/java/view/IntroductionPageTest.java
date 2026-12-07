@@ -25,7 +25,7 @@ import app.AppBuilder;
 import app.InMemoryDataAccessBundle;
 import use_case.social_profile.ProfileForm;
 
-/** Exercises profile navigation, the same three-card deck and the next sign-in cooldown. */
+/** Exercises profile navigation, the same three-card deck and the next sign-in round. */
 class IntroductionPageTest {
     @Test
     void threeCardsStayInTheShellAndRetainTheirPositionAcrossProfileVisits() throws Exception {
@@ -72,7 +72,7 @@ class IntroductionPageTest {
         try {
             onEdt(() -> {
                 openProfileIntroductions(again);
-                assertFalse(find(again, JButton.class, item -> "Continue introductions".equals(item.getText()))
+                assertTrue(find(again, JButton.class, item -> "Continue introductions".equals(item.getText()))
                         .isEnabled());
                 return null;
             });

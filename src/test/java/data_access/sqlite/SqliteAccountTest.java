@@ -22,18 +22,40 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 import app.SqliteDataAccessBundle;
+import data_access.demo.DemoStudent;
+import data_access.social.CardStore;
 import entity.CommonUserFactory;
 import entity.LlmPersona;
 import entity.PrivateProfile;
 import entity.PublicProfile;
 import entity.User;
 import entity.WeekendStyle;
+import use_case.social_profile.ProfileForm;
 
 class SqliteAccountTest {
 
     private static final int TIMEOUT_SECONDS = 10;
     private static final int LEGACY_USERNAME_LENGTH = 81;
     private static final int LEGACY_BIO_LENGTH = 520;
+
+    @Test
+    void installingSampleStudentsPreservesExistingIdentitiesAndEditedCards(@TempDir Path directory) {
+        final String path = directory.resolve("campus.db").toString();
+        final var original = new SqliteDataAccessBundle(path);
+        final User existing = new CommonUserFactory().create("prior-user", "henry", "original hash");
+        assertTrue(original.signupDataAccess().saveUser(existing));
+        final var campus = SqliteDataAccessBundle.withSampleAccounts(path);
+        assertTrue(campus.editProfileDataAccess().findUserById(DemoStudent.HENRY.id()).isEmpty());
+        assertEquals("original hash", campus.loginDataAccess().findByUsername("henry").orElseThrow().getPasswordHash());
+        final String id = DemoStudent.MAYA.id();
+        final var cards = new CardStore(campus.socialTransactions());
+        final ProfileForm initial = cards.read(id);
+        final var edited = new ProfileForm(initial.getGoals(), initial.getInterests(), initial.getFormats(),
+                ProfileForm.PRIVATE, "Updated profile", initial.getPhotos(), initial.getAvailability());
+        cards.write(id, edited);
+        final var reopened = SqliteDataAccessBundle.withSampleAccounts(path);
+        assertTrue(new CardStore(reopened.socialTransactions()).read(id).hasSameAnswers(edited));
+    }
 
     @Test
     void reopeningTheDatabasePreservesTheRegisteredIdentity(@TempDir Path directory) {

@@ -2,7 +2,6 @@ package app;
 
 import java.time.Clock;
 
-import data_access.in_memory.DemoDiscoveryProfiles;
 import data_access.in_memory.InMemoryCampusBuddyStore;
 import data_access.in_memory.InMemoryEventDataAccess;
 import data_access.in_memory.InMemoryNotificationDataAccess;
@@ -52,8 +51,7 @@ public final class InMemoryDataAccessBundle extends AbstractGatewayBundle {
      */
     public InMemoryDataAccessBundle(Clock clock) {
         this.store = InMemoryCampusBuddyStore.createSeeded(passwordHasher, clock);
-        social = new MemorySocialTables(store);
-        DemoDiscoveryProfiles.seed(social, store.usersById());
+        social = MemorySocialTables.withSampleCards(store);
         this.userDao = new InMemoryUserDataAccess(store);
         this.eventDao = new InMemoryEventDataAccess(store);
         this.scheduleDao = new InMemoryScheduleDataAccess(store);
