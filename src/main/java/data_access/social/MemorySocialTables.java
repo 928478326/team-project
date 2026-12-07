@@ -4,6 +4,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
+import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -44,6 +45,7 @@ public final class MemorySocialTables implements SocialTransactions, SocialRows 
         for (DemoStudent student : DemoStudent.values()) {
             cards.write(student.id(), student.matchingCard());
         }
+        DemoConversations.install(tables, EnumSet.allOf(DemoStudent.class));
         return tables;
     }
 

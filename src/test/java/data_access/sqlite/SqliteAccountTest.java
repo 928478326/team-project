@@ -24,6 +24,7 @@ import org.junit.jupiter.api.io.TempDir;
 import app.SqliteDataAccessBundle;
 import data_access.demo.DemoStudent;
 import data_access.social.CardStore;
+import data_access.social.MessageStore;
 import entity.CommonUserFactory;
 import entity.LlmPersona;
 import entity.PrivateProfile;
@@ -39,6 +40,23 @@ class SqliteAccountTest {
     private static final int LEGACY_BIO_LENGTH = 520;
 
     @Test
+    void upgradesOriginalHenryCredentialsAndPreservesTheNewInboxAcrossRestarts(@TempDir Path directory) {
+        final String path = directory.resolve("campus.db").toString();
+        final var previous = new SqliteDataAccessBundle(path);
+        final DemoStudent henry = DemoStudent.HENRY;
+        assertTrue(previous.signupDataAccess().saveUser(henry.account(previous.passwordHasher().hash("pass1234"))));
+        new CardStore(previous.socialTransactions()).write(henry.id(), henry.matchingCard());
+        final var upgraded = SqliteDataAccessBundle.withSampleAccounts(path);
+        final String hash = upgraded.loginDataAccess().findByUsername(henry.username()).orElseThrow().getPasswordHash();
+        assertTrue(upgraded.passwordHasher().matches("12345678", hash));
+        assertFalse(upgraded.passwordHasher().matches("pass1234", hash));
+        final var reopened = SqliteDataAccessBundle.withSampleAccounts(path);
+        assertEquals(hash, reopened.loginDataAccess().findByUsername(henry.username()).orElseThrow().getPasswordHash());
+        assertEquals(Set.of("u-gracie", "u-james", "u-herry"),
+                new MessageStore(reopened.socialTransactions()).contacts(henry.id()).keySet());
+    }
+
+    @Test
     void installingSampleStudentsPreservesExistingIdentitiesAndEditedCards(@TempDir Path directory) {
         final String path = directory.resolve("campus.db").toString();
         final var original = new SqliteDataAccessBundle(path);
@@ -46,6 +64,7 @@ class SqliteAccountTest {
         assertTrue(original.signupDataAccess().saveUser(existing));
         final var campus = SqliteDataAccessBundle.withSampleAccounts(path);
         assertTrue(campus.editProfileDataAccess().findUserById(DemoStudent.HENRY.id()).isEmpty());
+        assertTrue(new MessageStore(campus.socialTransactions()).contacts(existing.getUserId()).isEmpty());
         assertEquals("original hash", campus.loginDataAccess().findByUsername("henry").orElseThrow().getPasswordHash());
         final String id = DemoStudent.MAYA.id();
         final var cards = new CardStore(campus.socialTransactions());

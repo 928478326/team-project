@@ -14,9 +14,9 @@ A pass from either account or a current explicit “No” in either direction ex
 
 ## Demonstrate the conversation starter
 
-1. Start a fresh temporary campus with `app.Main --demo` and sign in as `henry` with `pass1234`. On Gracie's card click **Suggest an opener** and read the question. Click **Right / Like** for Gracie and pass the other cards.
-2. Log out and sign in as `gracie` with the demo password `pass1234` in the same running app. Ask for a question on Henry's card, select and copy the text, then like Henry and finish the remaining cards.
-3. Open **Messages**, select Henry, paste or type the question and click **Send**. Sign back in as Henry to read it. Students choose what to send. Restarting the temporary campus starts a fresh deck. Use SQLite to keep the conversation across launches.
+1. Start a fresh temporary campus with `app.Main --demo`. Sign in as `henry` with `12345678` and open **View introductions**. Click **Suggest an opener** on an eligible card, then like the student if you want to connect.
+2. To demonstrate an existing match, open **Messages** and select Gracie, James or Herry. Type a message and click **Send**.
+3. Log out and sign in as that recipient with `pass1234` to read the message and reply. Run the app in its default SQLite mode to keep the conversation across launches.
 
 The button works without an API key. When `CAMPUSBUDDY_LLM_API_KEY` is configured, Gemini receives only eligible category IDs for shared coursework, interests, meetup format or availability. The app chooses a local question when the service is unavailable. Before displaying the answer it rechecks the signed-in account, current offer, both students' consent and the shared categories. Changing cards clears the suggestion.
 

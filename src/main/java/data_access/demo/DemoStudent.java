@@ -37,7 +37,7 @@ public enum DemoStudent {
     RAVI("Ravi", Photo.CHELSEA, "Happy to teach a new board game or join a weekend tournament.",
             "", WeekendStyle.INDOOR_CHILL, Community.GAMING_ID);
 
-    public static final String PASSWORD = "pass1234";
+    public static final String DEFAULT_PASSWORD = "pass1234";
     private final Photo photo;
     private final PublicProfile profile;
 
@@ -61,6 +61,18 @@ public enum DemoStudent {
      */
     public String id() {
         return "u-" + username();
+    }
+
+    /**
+     * Returns the login password for this sample student.
+     * @return the sample credential
+     */
+    public String password() {
+        String result = DEFAULT_PASSWORD;
+        if (this == HENRY) {
+            result = "12345678";
+        }
+        return result;
     }
 
     /**

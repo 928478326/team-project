@@ -27,9 +27,6 @@ import entity.User;
  */
 public final class InMemoryCampusBuddyStore {
 
-    /** Demo password shared by all seeded demo accounts. */
-    public static final String DEMO_PASSWORD = DemoStudent.PASSWORD;
-
     private static final String KEY_SEPARATOR = "|";
     private static final String USER_JAMES = "u-james";
     private static final String USER_GRACIE = "u-gracie";
@@ -83,9 +80,8 @@ public final class InMemoryCampusBuddyStore {
      */
     public static InMemoryCampusBuddyStore createSeeded(PasswordHasher passwordHasher, Clock clock) {
         final InMemoryCampusBuddyStore store = new InMemoryCampusBuddyStore();
-        final String demoHash = passwordHasher.hash(DEMO_PASSWORD);
         for (DemoStudent student : DemoStudent.values()) {
-            store.putUser(student.account(demoHash));
+            store.putUser(student.account(passwordHasher.hash(student.password())));
         }
         seedEventsAndSocialGraph(store, LocalDate.now(clock.withZone(TORONTO)));
         return store;

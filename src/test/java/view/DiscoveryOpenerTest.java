@@ -124,7 +124,7 @@ class DiscoveryOpenerTest {
     void aMeetAgainRefusalFromEitherStudentInvalidatesAnAlreadyGeneratedOpener(boolean viewerDeclines) {
         final var campus = new InMemoryDataAccessBundle();
         final String viewer = "u-henry";
-        final String peer = "u-gracie";
+        final String peer = "u-alex";
         assertTrue(controller(campus).enter().contains(peer));
         final var prepared = openers(campus, choices -> Optional.empty()).prepare(viewer, peer);
         final var no = MeetupFeedback.met(4, MeetupFeedback.MeetAgain.NO, MeetupFeedback.Focus.INTERESTS, "", "");

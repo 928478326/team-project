@@ -9,10 +9,12 @@ import static view.SwingTestSupport.onEdt;
 import java.awt.GraphicsEnvironment;
 import java.nio.file.Path;
 import java.time.Clock;
+import java.util.List;
 
 import javax.swing.JButton;
 import javax.swing.JFrame;
 import javax.swing.JLabel;
+import javax.swing.JList;
 import javax.swing.JPasswordField;
 import javax.swing.JTextArea;
 import javax.swing.JTextField;
@@ -25,8 +27,9 @@ import data_access.demo.DemoStudent;
 import view.AccountView;
 import view.MainShellView;
 
-/** Drives two sample logins, a mutual introduction, private replies and an activity through the desktop UI. */
+/** Verifies the presentation inbox, private replies and a published activity across real desktop launches. */
 class PersistentDesktopFlowTest {
+    private static final List<DemoStudent> CONTACTS = List.of(DemoStudent.GRACIE, DemoStudent.JAMES, DemoStudent.HERRY);
     private static final String EVENT = "Robarts study group";
     private static final String MESSAGE = "Shall we meet at Robarts?";
     private static final String REPLY = "See you there!";
@@ -37,15 +40,15 @@ class PersistentDesktopFlowTest {
         final String file = folder.resolve("campus.db").toString();
         final JFrame first = open(file);
         try {
-            login(first, "henry");
+            login(first, DemoStudent.HENRY);
             onEdt(() -> {
-                likeFirst(first, "Gracie");
-                click(first, "+ New activity");
-                click(first, "Study table");
-                find(first, JTextField.class, field -> field.isShowing() && "Study table".equals(field.getText()))
-                        .setText(EVENT);
-                click(first, "Publish event");
-                label(first, "Published \"" + EVENT + "\" for up to 4 people.");
+                publishActivity(first);
+                click(first, "Messages");
+                assertEquals(CONTACTS.size(), contactList(first).getModel().getSize());
+                for (DemoStudent contact : CONTACTS) {
+                    selectContact(first, contact);
+                    send(first, MESSAGE + " " + contact.username());
+                }
                 return null;
             });
         }
@@ -55,16 +58,18 @@ class PersistentDesktopFlowTest {
 
         final JFrame second = open(file);
         try {
-            login(second, "gracie");
-            onEdt(() -> {
-                likeFirst(second, "Henry");
-                click(second, "Activities");
-                click(second, "Explore");
-                label(second, EVENT);
-                click(second, "Messages");
-                send(second, MESSAGE);
-                return null;
-            });
+            for (DemoStudent contact : CONTACTS) {
+                login(second, contact);
+                onEdt(() -> {
+                    click(second, "Activities");
+                    click(second, "Explore");
+                    label(second, EVENT);
+                    replyToHenry(second, contact);
+                    click(second, "Profile");
+                    click(second, "Logout");
+                    return null;
+                });
+            }
         }
         finally {
             close(second);
@@ -72,19 +77,14 @@ class PersistentDesktopFlowTest {
 
         final JFrame third = open(file);
         try {
-            login(third, "henry");
+            login(third, DemoStudent.HENRY);
             onEdt(() -> {
                 click(third, "Messages");
-                historyContains(third, "Gracie: " + MESSAGE);
-                send(third, REPLY);
-                click(third, "Profile");
-                click(third, "Logout");
-                return null;
-            });
-            login(third, "gracie");
-            onEdt(() -> {
-                click(third, "Messages");
-                historyContains(third, "Henry: " + REPLY);
+                for (DemoStudent contact : CONTACTS) {
+                    selectContact(third, contact);
+                    final String sender = contactList(third).getSelectedValue().toString();
+                    historyContains(third, sender + ": " + REPLY + " " + contact.username());
+                }
                 return null;
             });
         }
@@ -98,14 +98,14 @@ class PersistentDesktopFlowTest {
         return onEdt(() -> Main.showApplication(campus, Clock.systemUTC()));
     }
 
-    private static void login(JFrame frame, String username) throws Exception {
+    private static void login(JFrame frame, DemoStudent student) throws Exception {
         onEdt(() -> {
             final var account = find(frame, AccountView.class, panel -> panel.isShowing());
             final var name = find(account, JTextField.class,
                     field -> field.isShowing() && !(field instanceof JPasswordField));
             assertEquals("", name.getText());
-            name.setText(username);
-            find(account, JPasswordField.class, field -> field.isShowing()).setText(DemoStudent.PASSWORD);
+            name.setText(student.username());
+            find(account, JPasswordField.class, field -> field.isShowing()).setText(student.password());
             click(frame, "Log In");
             return null;
         });
@@ -116,12 +116,33 @@ class PersistentDesktopFlowTest {
         });
     }
 
-    private static void likeFirst(JFrame frame, String name) {
-        click(frame, "View introductions");
-        label(frame, "Introduction 1 of 3");
-        label(frame, name);
-        click(frame, "Right / Like");
-        click(frame, "Back to Today");
+    private static void publishActivity(JFrame frame) {
+        click(frame, "+ New activity");
+        click(frame, "Study table");
+        find(frame, JTextField.class, field -> field.isShowing() && "Study table".equals(field.getText()))
+                .setText(EVENT);
+        click(frame, "Publish event");
+        label(frame, "Published \"" + EVENT + "\" for up to 4 people.");
+    }
+
+    private static void replyToHenry(JFrame frame, DemoStudent contact) {
+        click(frame, "Messages");
+        assertEquals(1, contactList(frame).getModel().getSize());
+        selectContact(frame, DemoStudent.HENRY);
+        historyContains(frame, "Henry: " + MESSAGE + " " + contact.username());
+        send(frame, REPLY + " " + contact.username());
+    }
+
+    private static JList<?> contactList(JFrame frame) {
+        return find(frame, JList.class, list -> list.isShowing());
+    }
+
+    private static void selectContact(JFrame frame, DemoStudent student) {
+        final String name = student.username();
+        final String display = Character.toUpperCase(name.charAt(0)) + name.substring(1);
+        final JList<?> list = contactList(frame);
+        list.setSelectedValue(display, true);
+        assertEquals(display, list.getSelectedValue());
     }
 
     private static void send(JFrame frame, String message) {

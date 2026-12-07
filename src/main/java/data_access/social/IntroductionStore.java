@@ -138,12 +138,16 @@ public final class IntroductionStore implements DiscoveryDataAccessInterface {
 
     private static Void choose(SocialRows rows, String actor, String peer, boolean like, Instant now) {
         activeCard(rows, actor, peer, now);
+        recordChoice(rows, actor, peer, like, now);
+        return null;
+    }
+
+    static void recordChoice(SocialRows rows, String actor, String peer, boolean like, Instant now) {
         rows.put(LIKES, actor, peer, Boolean.toString(like));
         if (like && Boolean.parseBoolean(rows.entries(LIKES, peer).get(actor))) {
             rows.put("matches", actor, peer, now.toString());
             rows.put("matches", peer, actor, now.toString());
         }
-        return null;
     }
 
     /** Orders candidates within the same transaction and clock instant as their consent snapshot. */

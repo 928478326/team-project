@@ -183,8 +183,7 @@ public final class SqliteDatabase {
     }
 
     /**
-     * Adds missing sample accounts together with their matching cards. Existing students keep their credentials,
-     * profile edits and visibility choices.
+     * Adds missing sample accounts and installs the presentation setup in the same transaction.
      * @param hasher password encoder for new sample accounts
      * @throws IllegalStateException if the accounts or cards cannot be installed
      */
@@ -199,11 +198,12 @@ public final class SqliteDatabase {
                 existing.setString(2, student.id());
                 try (ResultSet found = existing.executeQuery()) {
                     if (!found.next()) {
-                        SqliteUserDataAccess.insert(connection, student.account(hasher.hash(DemoStudent.PASSWORD)));
+                        SqliteUserDataAccess.insert(connection, student.account(hasher.hash(student.password())));
                         CardStore.write(rows, student.id(), student.matchingCard());
                     }
                 }
             }
+            SqliteDemoSetup.install(connection, rows, hasher);
             transaction.execute("COMMIT");
         }
         catch (SQLException ex) {

@@ -114,7 +114,7 @@ Use Java 11 and Maven. From an IDE, run `app.Main` with the program argument `--
 mvn compile org.codehaus.mojo:exec-maven-plugin:3.5.0:java -Dexec.mainClass=app.Main -Dexec.args=--sqlite
 ```
 
-Register a new account, log out, close the app, and run it again from the same directory. Log in with the original password. Accounts are saved in `data/campusbuddy.db`. Every launch opens the login screen. The persistent campus includes eight sample accounts: `henry`, `gracie`, `james`, `herry`, `alex`, `maya`, `noor` and `ravi`. Their initial password is `pass1234`. If a username is already in use, its existing password and profile are preserved. Use `--demo` for a temporary campus with the same sample logins and example activities.
+Register a new account, log out, close the app, and run it again from the same directory. Log in with the original password. Accounts are saved in `data/campusbuddy.db`. Every launch opens the login screen. The persistent campus includes eight sample accounts: `henry`, `gracie`, `james`, `herry`, `alex`, `maya`, `noor` and `ravi`. The presentation account is `henry` with password `12345678`. The other sample accounts use `pass1234`. If a username is already in use, its existing password and profile are preserved. Use `--demo` for a temporary campus with the same sample logins and example activities.
 
 Run `mvn clean verify` for the tests, including the architecture dependency check. The coverage report is generated at `target/site/jacoco/index.html`.
 
@@ -194,7 +194,7 @@ Without a key or when the service fails, the app builds the summary locally from
 
 ## Try the profile editor
 
-To see a populated profile immediately, run `app.Main`, log in as `henry` with `pass1234`, and select **Profile**. The left side shows the signed-in student’s editable profile and private settings. The match card on the right shows the saved public details.
+To see a populated profile immediately, run `app.Main`, log in as `henry` with `12345678`, and select **Profile**. The left side shows the signed-in student’s editable profile and private settings. The match card on the right shows the saved public details.
 
 For a persistence demo, run with `--sqlite`, sign up or log in, and open **Profile**. Type a custom weekend style, select communities, and set contact sharing under **Private Settings**. Click **Save Profile**. Quit and relaunch from the same directory, then log back in to see the saved profile. A recorded UTORid stays pending until verification.
 
@@ -215,7 +215,7 @@ As a student, I want to find people who share my goals and message the ones who 
 
 ### Desktop walkthrough
 
-For a temporary demo, run `app.Main --demo`, sign in as `henry` with `pass1234`, like Gracie, then sign in as Gracie in the same running app and like Henry. Open Messages to start their conversation. For persistence, launch normally or with `--sqlite`. Two instances launched from the same directory share the campus database. On a current introduction, **Suggest an opener** offers a question to copy into Messages after a mutual like. [Conversation starter walkthrough](docs/buddy-introductions.md#demonstrate-the-conversation-starter)
+For a temporary demo, run `app.Main --demo`. Sign in as `henry` with `12345678` and open **Messages**. Gracie, James and Herry each have a separate conversation with Henry. Sign in as the recipient with `pass1234` to read and reply. For persistence, launch normally or with `--sqlite`. Two instances launched from the same directory share the campus database. On a current introduction, **Suggest an opener** offers a question to copy into Messages after a mutual like. [Conversation starter walkthrough](docs/buddy-introductions.md#demonstrate-the-conversation-starter)
 
 | Registration | Introduction | Conversation |
 | --- | --- | --- |
