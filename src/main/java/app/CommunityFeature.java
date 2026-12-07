@@ -73,6 +73,8 @@ final class CommunityFeature {
                 dataAccessBundle.createEventDataAccess(), createPresenter, clock, zoneId);
         communityEventsView.setCreateEventController(new CreateEventController(createInteractor));
         AttendanceFeature.install(communityEventsView, communityEventsViewModel, dataAccessBundle, clock);
+        EventActionsFeature.install(communityEventsView, communityEventsViewModel, activeSession, dataAccessBundle,
+                clock, zoneId);
         ConflictFeature.install(mainShell, activeSession, communityEventsView, dataAccessBundle, zoneId, decision);
     }
 }

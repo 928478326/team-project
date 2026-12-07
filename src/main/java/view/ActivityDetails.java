@@ -31,6 +31,7 @@ final class ActivityDetails extends JPanel {
     private final JButton organizer = new JButton("Organizer profile");
     private final ActivityAttendance attendance;
     private EventRow shown;
+    private Consumer<EventRow> shownListener;
 
     ActivityDetails(JButton back, JButton join) {
         super(new BorderLayout(0, CampusStyle.GAP));
@@ -94,6 +95,21 @@ final class ActivityDetails extends JPanel {
         attendance.enableCancellation(cancel);
     }
 
+    /**
+     * Adds buttons to the attendance actions and reports every activity shown from now on.
+     *
+     * @param onShown called with the activity shown, or {@code null} when none is
+     * @param actions buttons placed after the attendance actions
+     */
+    void setEventActions(Consumer<EventRow> onShown, JButton... actions) {
+        for (JButton action : actions) {
+            CampusButtonStyle.install(action);
+            attendance.add(action);
+        }
+        shownListener = onShown;
+        onShown.accept(shown);
+    }
+
     void resetScroll() {
         scroll.getVerticalScrollBar().setValue(0);
     }
@@ -143,5 +159,8 @@ final class ActivityDetails extends JPanel {
         }
         cover.revalidate();
         cover.repaint();
+        if (shownListener != null) {
+            shownListener.accept(row);
+        }
     }
 }

@@ -192,6 +192,15 @@ public final class CommunityEventsView extends JPanel implements PropertyChangeL
     }
 
     /**
+     * Adds buttons to the activity details and reports every activity shown from now on.
+     * @param onShown called with the displayed activity, or {@code null} when none is shown
+     * @param actions buttons placed after the attendance actions
+     */
+    public void setEventActions(Consumer<EventRow> onShown, JButton... actions) {
+        details.setEventActions(onShown, actions);
+    }
+
+    /**
      * Enables opening the selected organizer's public card.
      * @param social authenticated social controller
      */
@@ -377,16 +386,10 @@ public final class CommunityEventsView extends JPanel implements PropertyChangeL
 
     @Override
     public void propertyChange(PropertyChangeEvent evt) {
-        if (SwingUtilities.isEventDispatchThread()) {
-            handleChange(evt);
+        if (!SwingUtilities.isEventDispatchThread()) {
+            SwingUtilities.invokeLater(() -> propertyChange(evt));
         }
-        else {
-            SwingUtilities.invokeLater(() -> handleChange(evt));
-        }
-    }
-
-    private void handleChange(PropertyChangeEvent evt) {
-        if (evt.getSource() == sessionViewModel) {
+        else if (evt.getSource() == sessionViewModel) {
             synchronizeAccount(sessionViewModel.getState().getUserId());
         }
         else if (CommunityEventsViewModel.FEEDBACK_PROPERTY.equals(evt.getPropertyName())) {
