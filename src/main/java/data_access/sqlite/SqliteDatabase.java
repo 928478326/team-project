@@ -98,12 +98,18 @@ public final class SqliteDatabase {
             sql.execute("CREATE TABLE IF NOT EXISTS social_data (bucket TEXT NOT NULL, owner TEXT NOT NULL, "
                     + "item TEXT NOT NULL, value TEXT NOT NULL, PRIMARY KEY(bucket,owner,item))");
             createNotificationTable(sql);
+            createClassTimesTable(sql);
             sql.execute("COMMIT");
         }
         catch (SQLException ex) {
             sql.execute("ROLLBACK");
             throw ex;
         }
+    }
+
+    private static void createClassTimesTable(Statement sql) throws SQLException {
+        sql.execute("CREATE TABLE IF NOT EXISTS class_times (user_id TEXT PRIMARY KEY NOT NULL "
+                + "REFERENCES users(user_id) ON DELETE CASCADE, times_text TEXT NOT NULL)");
     }
 
     private static void createNotificationTable(Statement sql) throws SQLException {

@@ -5,15 +5,20 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static view.SwingTestSupport.awaitControl;
 import static view.SwingTestSupport.find;
 import static view.SwingTestSupport.onEdt;
+import static view.SwingTestSupport.search;
 
 import java.awt.GraphicsEnvironment;
+import java.awt.Window;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
+import java.util.Arrays;
 
 import javax.swing.JButton;
+import javax.swing.JDialog;
 import javax.swing.JFrame;
 import javax.swing.JLabel;
+import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 
 import org.junit.jupiter.api.Assumptions;
@@ -64,6 +69,16 @@ class CampusNavigationTest {
             onEdt(() -> {
                 click(frame, "View activity");
                 click(frame, "Join event");
+                return null;
+            });
+            acceptScheduleCheck();
+            awaitControl(() -> {
+                return search(frame, JLabel.class,
+                        label -> label.getText().startsWith("You joined the event")) != null
+                        || search(frame, JButton.class,
+                                button -> "You're going".equals(button.getText()) && button.isShowing()) != null;
+            });
+            onEdt(() -> {
                 click(frame, "My plans");
                 return null;
             });
@@ -106,6 +121,11 @@ class CampusNavigationTest {
                 click(frame, "Join event");
                 return null;
             });
+            acceptScheduleCheck();
+            awaitControl(() -> {
+                return search(frame, ActivityFeed.class,
+                        panel -> panel.isShowing() && panel.getComponentCount() == 1) != null;
+            });
             onEdt(() -> {
                 assertTrue(find(frame, JButton.class, button -> "For you".equals(button.getText())).isSelected());
                 assertEquals(1, find(frame, ActivityFeed.class, panel -> panel.isShowing()).getComponentCount());
@@ -121,6 +141,22 @@ class CampusNavigationTest {
                 return null;
             });
         }
+    }
+
+    private static void acceptScheduleCheck() throws Exception {
+        awaitControl(() -> scheduleDialog() != null);
+        onEdt(() -> {
+            final JOptionPane pane = find(scheduleDialog(), JOptionPane.class, item -> item.isShowing());
+            assertEquals(JOptionPane.YES_NO_OPTION, pane.getOptionType());
+            pane.setValue(JOptionPane.YES_OPTION);
+            return null;
+        });
+    }
+
+    private static JDialog scheduleDialog() {
+        return Arrays.stream(Window.getWindows()).filter(window -> window instanceof JDialog && window.isShowing())
+                .map(JDialog.class::cast).filter(dialog -> "Schedule check".equals(dialog.getTitle()))
+                .findFirst().orElse(null);
     }
 
     private static void openStudyActivity(JFrame frame) {

@@ -7,8 +7,12 @@ import data_access.gateway.IcsCalendarExporter;
 import data_access.gateway.LocalUoftCourseCatalogGateway;
 import data_access.gateway.NagerPublicHolidayGateway;
 import data_access.gateway.RuleBasedExplanationFallback;
+import data_access.in_memory.InMemoryClassTimesDataAccess;
+import data_access.sqlite.SqliteClassTimesDataAccess;
+import data_access.sqlite.SqliteDatabase;
 import use_case.browse_events.BrowseEventsDataAccessInterface;
 import use_case.create_event.CreateEventDataAccessInterface;
+import use_case.edit_class_times.ClassTimesDataAccessInterface;
 import use_case.edit_profile.LlmProfileEnrichmentGateway;
 import use_case.edit_schedule.CourseCatalogGateway;
 import use_case.join_event.JoinEventDataAccessInterface;
@@ -28,6 +32,21 @@ abstract class AbstractGatewayBundle implements DataAccessBundle {
     private final CourseCatalogGateway courseCatalogGateway = new LocalUoftCourseCatalogGateway();
     private final LlmRecommendationGateway primaryLlmGateway = new HttpLlmRecommendationGateway();
     private final LlmRecommendationGateway fallbackLlmGateway = new RuleBasedExplanationFallback();
+
+    private final ClassTimesDataAccessInterface classTimesDao;
+
+    AbstractGatewayBundle() {
+        classTimesDao = new InMemoryClassTimesDataAccess();
+    }
+
+    AbstractGatewayBundle(SqliteDatabase database) {
+        classTimesDao = new SqliteClassTimesDataAccess(database);
+    }
+
+    @Override
+    public ClassTimesDataAccessInterface classTimesDataAccess() {
+        return classTimesDao;
+    }
 
     @Override
     public LlmProfileEnrichmentGateway profileEnrichmentGateway() {
