@@ -2,6 +2,17 @@
 
 CampusBuddy is a Java Swing app for University of Toronto students to find people to study with or join for campus activities.
 
+## Team and MVP ownership
+
+| Track | Member (GitHub) | Lead use cases |
+| --- | --- | --- |
+| A | Gracie (@graceliu369) | Sign up, log in, log out; post-meetup feedback |
+| B | Lufeng Cheng (@Evier-C) | Browse, publish and join community events; personal calendar |
+| C | @928478326 | Edit course schedule, match course buddies; notification center, reminders and schedule conflict checks |
+| D | @z-henry1145 | Edit profile, profile enrichment and matching-profile experience |
+
+The sections below describe the implemented user-facing behavior and shared extensions. See the [pull request history](https://github.com/928478326/team-project/pulls?q=is%3Apr+is%3Amerged) for individual contributions and reviews.
+
 ## Desktop navigation
 
 | Destination | What you can do |
@@ -12,6 +23,8 @@ CampusBuddy is a Java Swing app for University of Toronto students to find peopl
 | My plans | Review upcoming activities, open the monthly calendar, export an ICS file, or revisit meetup feedback. |
 | Messages | Reopen a mutual match and continue your conversation. |
 | Profile | Edit the public card, matching preferences, contact sharing and private account details. Under **Introductions**, resume the remaining cards from this sign-in. Use **Logout** to switch accounts. |
+| Course Times | Enter actual weekly class times for pre-join conflict checks. |
+| Notification bell | View reminders, unread counts and read states. |
 
 ![Today with real in-memory demo activities](docs/images/today-desktop.png)
 
@@ -48,6 +61,50 @@ CampusBuddy is a Java Swing app for University of Toronto students to find peopl
 To try Track B with the demo data, run `app.Main` with the program argument `--dev-user=gracie` (any seeded user works: `james`, `herry`, `gracie`, `henry`, `alex`).
 
 Students can also open **Community → Find communities**, select a suggested community and browse its events. [Community directory walkthrough and two-day demo](docs/community-recommendations.md)
+
+## Track C MVP — course schedules and buddy matching
+
+**Use case lead:** @928478326.
+
+**User story:** As a UofT student, I want to record my courses and find classmates who share my courses, lectures or tutorials, so that I can find relevant study partners.
+
+| Use case | What the student does | Result |
+| --- | --- | --- |
+| Edit schedule | Open **Find people → Courses & free time**, enter a course code and lecture/tutorial section, and select **Add / Update** or **Remove Selected**. | The student's own enrollment records are updated. Invalid input is rejected without discarding the previously saved schedule. |
+| Match course buddies | Open **Find people → Course buddies** and choose any section, same lecture or same tutorial. | Eligible classmates are ranked by shared courses and sections. The current student is excluded, and matching preferences are respected. |
+
+Course enrollments are saved in SQLite in normal mode. The course catalog is bundled locally; this feature does not require a live timetable API.
+
+## Track C extensions — notifications and schedule conflicts
+
+**Use case lead:** @928478326.
+
+**User stories:** As a student, I want to receive reminders for upcoming activities and pending meetup feedback, and check my timetable before joining an activity, so that I can plan my time and avoid known scheduling conflicts.
+
+| Use case | What the student does | Result |
+| --- | --- | --- |
+| View notifications | Open the notification bell and refresh the list if needed. | The student sees their own notifications and unread count. |
+| Mark as read | Select a notification and choose **Mark as read**. | Its read state is saved for that account. |
+| Remind events | Sign in or refresh notifications while an activity or feedback reminder is due. | Upcoming joined activities can produce 24-hour or 1-hour reminders; pending feedback produces a reminder that is removed after the relevant feedback is answered. Duplicate reminder keys are not inserted. |
+| Edit class times | Open **Course Times**, enter weekly Toronto-time class meetings with start/end times and date ranges, and save. | The student's confirmed class times are saved separately from course enrollment and private availability. |
+| Check conflicts | Select an activity and choose **Join event**. | Known class-time and joined-activity conflicts are checked before joining. A confirmed conflict or missing course times requires confirmation; otherwise joining proceeds normally. A student can cancel or explicitly override a warning. |
+
+Class times and notification read states persist in SQLite and are isolated by account. Timetable saves and pre-join checks are ordered on a background worker to prevent checking stale saved data; Swing updates return to the event thread.
+
+### Try the Track C demo
+
+Run `app.Main --dev-user=henry` for a seeded in-memory campus, or use `--sqlite` to demonstrate persistence.
+
+1. Add a course in **Courses & free time**, then open **Course buddies** to compare section filters.
+2. In **Course Times**, enter a class meeting using the format below, choosing a date range and weekday that cover an upcoming activity.
+3. Try joining an activity at a conflicting time, cancel the warning, then retry and explicitly approve it. Try a non-conflicting activity to see the normal join flow.
+4. Open the notification bell, refresh and mark an available reminder as read. In SQLite mode, restart and sign in again to demonstrate the saved state.
+
+```text
+CSC207H1F LEC0101 | MONDAY | 10:00 | 11:00 | 2026-09-01 | 2026-12-07
+```
+
+The dates above illustrate the input format; adjust them for the actual demo date. Event records currently have start times but no end times, so the check cannot rule out all possible overlaps. Notifications open the relevant feature page rather than a specific activity, and previously generated event reminders may remain after rescheduling or cancellation.
 
 ## Run the account demo
 
@@ -186,3 +243,62 @@ sequenceDiagram
 Timetable import uses the existing Gemini configuration. The application sends the selected timetable after confirmation and saves only the free times the owner accepts. [Gemini document input](https://ai.google.dev/gemini-api/docs/document-processing)
 
 The demo uses three CC0 photographs. *Camera* is by Lav Varshney, *Chelsea* by Stefan van der Walt and *Coffee* by Rachel Michetti. [Image credits](https://scikit-image.org/docs/stable/api/skimage.data.html)
+
+## Domain entities and architecture
+
+Representative entities from [the entity layer](src/main/java/entity):
+
+| Entity | Core fields | Domain behavior |
+| --- | --- | --- |
+| `User` | User ID, username, password hash, public/private profiles and internal persona | Normalize identity and return updated immutable profile copies. |
+| `Event` | Event ID, community ID, creator ID, title, capacity, start time, cancellation state | Validate capacity and title; determine whether an event is open, has started or has space; edit or cancel by returning a new value. |
+| `CourseEnrollment` | User ID, course code, lecture and tutorial sections | Normalize and validate course and section identifiers. |
+| `WeeklyClassTime` | Label, weekday, start/end times, first/last dates | Check overlap with an activity window in the given time zone. |
+| `Notification` | Notification ID, owner ID, type, message, target ID, creation time, read state | Validate required fields and return a read copy. |
+
+```mermaid
+flowchart TD
+    View["Swing Views"] --> Controller["Controllers"]
+    Controller --> Input["Use Case Input Boundaries"]
+    Interactor["Interactors"] -. implements .-> Input
+    Interactor --> Entity["Entities"]
+    Interactor --> Output["Use Case Output Boundaries"]
+    Interactor --> Port["Use Case Data Access Interfaces"]
+    Presenter["Presenters"] -. implements .-> Output
+    Presenter --> VM["ViewModels and State"]
+    View --> VM
+    DAO["SQLite / In-memory / HTTP Adapters"] -. implements .-> Port
+    Builder["AppBuilder / Feature Composition"] --> View
+    Builder --> Interactor
+    Builder --> DAO
+    Builder --> Presenter
+```
+
+The diagram shows representative source dependencies, not the order of runtime calls. The composition root assembles concrete implementations; the use cases depend on their own interfaces rather than Swing or storage implementations.
+
+- **Dependency Inversion:** interactors accept use-case data access and output boundaries, allowing in-memory and SQLite implementations and test doubles.
+- **Single Responsibility:** the conflict interactor checks business rules, while the presenter and Swing prompt handle UI state and confirmation.
+- **Strategy:** `CourseMatchStrategy` separates scoring from eligibility and filtering; `DefaultCourseMatchStrategy` supplies the default scoring policy.
+- **Builder and Observer:** `AppBuilder` assembles features, and ViewModels publish state changes to subscribed views.
+
+## External APIs and persistence
+
+| Integration | Purpose | Failure behavior |
+| --- | --- | --- |
+| [Nager.Date](https://date.nager.at/) | Retrieve Canadian public holidays for the Ontario calendar. | Calendar remains available without holiday data. |
+| [Gemini API](https://ai.google.dev/gemini-api/docs) | Optional profile summaries, conversation suggestions and timetable import. | Profile summaries have a local fallback; manual availability editing remains available without an API key. |
+
+The repository contains concrete gateway implementations and gateway tests. Live service access depends on connectivity and, for Gemini, a configured API key; verify live calls before the presentation.
+
+Normal mode uses `data/campusbuddy.db` for account/profile data, events and participation, course enrollments and class times, ratings, social data and notifications. Demo mode uses in-memory data and does not persist across launches. ICS export saves an independent calendar file.
+
+## Testing and code quality
+
+```sh
+mvn clean verify
+mvn checkstyle:check
+```
+
+The Maven verification includes JUnit tests, the [Clean Architecture dependency tests](src/test/java/architecture/CleanArchitectureDependencyTest.java), and JaCoCo's zero-missed-lines requirement for entity and use-case packages. Checkstyle is separately invoked in the [CI workflow](.github/workflows/ci.yml), which also runs the tests under Java 11 with a virtual display and audits the course rules under multiple Checkstyle versions. Coverage reports are available at `target/site/jacoco/index.html`.
+
+The final schedule-conflict changes were independently reviewed in [PR #25](https://github.com/928478326/team-project/pull/25) and integrated into main in [PR #29](https://github.com/928478326/team-project/pull/29). They are examples of review-driven regression testing and integration.
