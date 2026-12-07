@@ -12,11 +12,8 @@ import interface_adapter.check_conflicts.ConflictCheckState;
 import interface_adapter.community.CommunityEventsViewModel;
 import interface_adapter.community.CreateEventController;
 import interface_adapter.community.CreateEventPresenter;
-import interface_adapter.community.JoinEventController;
-import interface_adapter.community.JoinEventPresenter;
 import interface_adapter.social.SocialController;
 import use_case.create_event.CreateEventInteractor;
-import use_case.join_event.JoinEventInteractor;
 import view.CommunityEventsView;
 import view.MainShellView;
 
@@ -75,10 +72,7 @@ final class CommunityFeature {
         final var createInteractor = new CreateEventInteractor(
                 dataAccessBundle.createEventDataAccess(), createPresenter, clock, zoneId);
         communityEventsView.setCreateEventController(new CreateEventController(createInteractor));
-        final var joinPresenter = new JoinEventPresenter(communityEventsViewModel);
-        final var joinInteractor = new JoinEventInteractor(
-                dataAccessBundle.joinEventDataAccess(), joinPresenter, clock);
-        communityEventsView.setJoinEventController(new JoinEventController(joinInteractor));
+        AttendanceFeature.install(communityEventsView, communityEventsViewModel, dataAccessBundle, clock);
         ConflictFeature.install(mainShell, activeSession, communityEventsView, dataAccessBundle, zoneId, decision);
     }
 }

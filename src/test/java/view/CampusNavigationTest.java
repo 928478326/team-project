@@ -118,6 +118,10 @@ class CampusNavigationTest {
         final Clock clock = Clock.fixed(Instant.parse("2026-11-30T17:00:00Z"), ZoneOffset.UTC);
         final JFrame frame = onEdt(() -> build(new InMemoryDataAccessBundle(clock), clock));
         try {
+            awaitControl(() -> {
+                return search(frame, JButton.class,
+                        button -> button.isShowing() && "View pick".equals(button.getText())) != null;
+            });
             onEdt(() -> {
                 checkPersonalPicks(frame);
                 return null;
@@ -172,6 +176,9 @@ class CampusNavigationTest {
             onEdt(() -> {
                 click(frame, "Activities");
                 assertTrue(confirmed(frame));
+                click(frame, "Cancel RSVP");
+                assertTrue(find(frame, JButton.class, item -> item.isShowing() && "Join event".equals(item.getText()))
+                        .isEnabled());
                 click(frame, "Back to activities");
                 checkReturningFeed(frame);
                 return null;

@@ -48,6 +48,14 @@ class ScheduleCoverageTest {
     }
 
     @Test
+    void incompleteSecondMeetingIdentifiesTheRowToFix() {
+        final IllegalArgumentException error = assertThrows(IllegalArgumentException.class, () -> {
+            ClassTimes.parse(LECTURE + "\nCSC207H1F TUT0201 | THURSDAY | 12:00");
+        });
+        assertEquals("Line 2: expected six fields separated by |.", error.getMessage());
+    }
+
+    @Test
     void missingSectionIsRejectedEvenWhenOtherFieldsAreValid() {
         final String incomplete = LECTURE.replace(" LEC0101", "");
         final IllegalArgumentException error = assertThrows(IllegalArgumentException.class, () -> {

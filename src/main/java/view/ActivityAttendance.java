@@ -16,6 +16,7 @@ final class ActivityAttendance extends JPanel {
     private final JLabel status = CampusStyle.label("", CampusStyle.SMALL, false);
     private final JButton join;
     private final JButton plans;
+    private final JButton cancel = new JButton("Cancel RSVP");
     private final JButton organizer;
 
     ActivityAttendance(JButton join, JButton plans, JButton organizer) {
@@ -24,6 +25,7 @@ final class ActivityAttendance extends JPanel {
         this.organizer = organizer;
         CampusButtonStyle.install(organizer);
         CampusButtonStyle.install(plans);
+        CampusButtonStyle.install(cancel);
         CampusStyle.select(plans, true);
         setLayout(new FlowLayout(FlowLayout.LEADING, CampusStyle.GAP, 0));
         setOpaque(false);
@@ -34,6 +36,7 @@ final class ActivityAttendance extends JPanel {
         add(status);
         add(join);
         add(plans);
+        add(cancel);
         add(organizer);
         setBorder(BorderFactory.createCompoundBorder(BorderFactory.createMatteBorder(1, 0, 0, 0, CampusStyle.LINE),
                 BorderFactory.createEmptyBorder(CampusStyle.GAP, 0, 0, 0)));
@@ -46,6 +49,8 @@ final class ActivityAttendance extends JPanel {
         join.setEnabled(join.isVisible());
         plans.setVisible(joined && plans.getActionListeners().length > 0);
         plans.setEnabled(plans.isVisible());
+        cancel.setVisible(joined && row.isOpenForJoin() && cancel.getActionListeners().length > 0);
+        cancel.setEnabled(cancel.isVisible());
         organizer.setVisible(row != null && organizer.getActionListeners().length > 0);
         organizer.setEnabled(organizer.isVisible());
         setVisible(row != null);
@@ -59,6 +64,10 @@ final class ActivityAttendance extends JPanel {
         status.setForeground(ink);
         status.setBackground(surface);
         status.setVisible(!message.isEmpty());
+    }
+
+    void enableCancellation(Runnable action) {
+        cancel.addActionListener(event -> action.run());
     }
 
     private static String statusMessage(EventRow row, boolean checking) {

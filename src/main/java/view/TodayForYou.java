@@ -37,11 +37,14 @@ final class TodayForYou extends JPanel {
         actions.add(viewPick);
         actions.add(CampusStyle.button("See all picks", seeAll, false));
         add(actions, BorderLayout.EAST);
-        model.addPropertyChangeListener(change -> render(model.getState(), session.getState().getUserId()));
-        render(model.getState(), session.getState().getUserId());
+        model.addPropertyChangeListener(change -> {
+            render(model.getState(), session.getState().getUserId(),
+                    CommunityEventsViewModel.LOADING_PICKS.equals(change.getPropertyName()));
+        });
+        render(model.getState(), session.getState().getUserId(), false);
     }
 
-    private void render(CommunityEventsState state, String owner) {
+    private void render(CommunityEventsState state, String owner, boolean loading) {
         pick = state.getEvents().stream().filter(row -> owner.equals(row.getRecommendationOwner()))
                 .findFirst().orElse(null);
         viewPick.setVisible(pick != null);
@@ -52,6 +55,9 @@ final class TodayForYou extends JPanel {
         }
         else if (state.hasRecommendationLoadError()) {
             title.setText("Could not load your picks.");
+        }
+        else if (loading) {
+            title.setText("Finding activities for you...");
         }
         else {
             title.setText("No new activities to join right now.");

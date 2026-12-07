@@ -32,6 +32,7 @@ import entity.BuddyRating;
 import entity.CommonUserFactory;
 import entity.Event;
 import entity.MeetupFeedback;
+import entity.NotificationType;
 import interface_adapter.SessionState;
 import interface_adapter.SessionViewModel;
 import use_case.social_profile.Availability;
@@ -104,6 +105,39 @@ class ActivityRecommendationsFeatureTest {
             find(first, JLabel.class, label -> "You're going".equals(label.getText()));
             find(second, JLabel.class, label -> "Full".equals(label.getText()));
         });
+    }
+
+    @Test
+    void cancellingMyPlaceInFullActivityReleasesOnlyMySeatAcrossLaunches(@TempDir Path folder) throws Exception {
+        final String file = folder.resolve("withdraw.db").toString();
+        final var campus = accounts(file);
+        final String id = "table";
+        campus.createEventDataAccess().saveEvent(new Event(id, "study", OBSERVER, STUDY, "", 2, NOW.plusSeconds(60)));
+        campus.joinEventDataAccess().joinAtomically(OBSERVER, id, NOW);
+        final var shell = onEdt(() -> {
+            final var screen = open(campus, ACTOR);
+            tryLastSeat(screen);
+            return screen;
+        });
+        awaitControl(() -> button(shell, "Cancel RSVP").isEnabled());
+        onEdt(() -> {
+            button(shell, "Cancel RSVP").doClick();
+            assertTrue(button(shell, "Join event").isVisible());
+            assertFalse(button(shell, "Cancel RSVP").isVisible());
+            find(shell, JLabel.class, label -> label.isVisible() && label.getText().contains("Your spot is open"));
+            return null;
+        });
+        final var reopened = new SqliteDataAccessBundle(file);
+        assertFalse(reopened.browseEventsDataAccess().hasUserJoined(ACTOR, id));
+        assertTrue(reopened.browseEventsDataAccess().hasUserJoined(OBSERVER, id));
+        assertEquals(1, reopened.browseEventsDataAccess().countParticipants(id));
+        assertTrue(reopened.viewCalendarDataAccess().findJoinedEventsBetween(ACTOR, NOW, NOW.plusSeconds(120))
+                .isEmpty());
+        assertTrue(reopened.viewNotificationsDataAccess().findNotificationsByUser(OBSERVER).stream()
+                .anyMatch(notice -> {
+                    return notice.getType() == NotificationType.EVENT_LEFT && id.equals(notice.getTargetId());
+                }));
+        assertEquals(2, reopened.joinEventDataAccess().joinAtomically(ACTOR, id, NOW).getJoinedCount());
     }
 
     @Test

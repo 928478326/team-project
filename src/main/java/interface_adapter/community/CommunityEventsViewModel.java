@@ -16,6 +16,7 @@ import interface_adapter.ViewModel;
  * <p><b>Owner: Track B (Community &amp; Calendar Lead)</b>
  */
 public final class CommunityEventsViewModel extends ViewModel<CommunityEventsState> {
+    public static final String LOADING_PICKS = "loadingPicks";
 
     public static final String VIEW_NAME = "community_events";
 

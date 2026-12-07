@@ -53,6 +53,7 @@ The sections below describe the implemented user-facing behavior and shared exte
 | Browse events | **Today → For you** shows your first pick. **See all picks** opens **Activities → For you**, with up to three picks followed by the rest of the catalog. Select **All activities** to browse by date. | Choose **Any date** to include past events. Booked and full activities remain visible with their attendance status. |
 | Publish an event | Open **+ New activity** and fill in the form: community, title, optional description, maximum number of people (1–100), and a start time in Toronto time. | The event appears in the list for everyone. A missing title, an invalid limit, or a start time that is not in the future keeps the form as typed and explains what to fix. The organizer is not added automatically. |
 | Join an event | Select an event and choose **Join event**. | The student takes one spot. Joining again changes nothing. An event that is full or has already started cannot be joined, even if two students try for the last spot at the same moment. |
+| Cancel an RSVP | Open the joined activity in **Activities**, or select it in **My plans** and choose **Manage activity**. Click **Cancel RSVP** before it starts. | Your spot becomes available, the activity leaves your calendar, and the organizer receives a notification. |
 | View my calendar | Open **My plans → Calendar** and move between months. | Every joined event appears on its day in Toronto time, together with Ontario public holidays. |
 | Export my calendar | In **My plans → Calendar**, choose **Export .ics** and pick a file. | The month's joined events are saved as a calendar file that Google Calendar and Apple Calendar can import. |
 
@@ -93,7 +94,7 @@ Class times and notification read states persist in SQLite and are isolated by a
 
 ### Try the Track C demo
 
-Run `app.Main --dev-user=henry` for a seeded in-memory campus, or use `--sqlite` to demonstrate persistence.
+Run `app.Main --demo` for a seeded in-memory campus, or use `--sqlite` to demonstrate persistence.
 
 1. Add a course in **Courses & free time**, then open **Course buddies** to compare section filters.
 2. In **Course Times**, enter a class meeting using the format below, choosing a date range and weekday that cover an upcoming activity.
@@ -114,7 +115,9 @@ Use Java 11 and Maven. From an IDE, run `app.Main` with the program argument `--
 mvn compile org.codehaus.mojo:exec-maven-plugin:3.5.0:java -Dexec.mainClass=app.Main -Dexec.args=--sqlite
 ```
 
-Register a new account, log out, close the app, and run it again from the same directory. Log in with the original password. Accounts are saved in `data/campusbuddy.db`. Every launch opens the login screen. The persistent campus includes eight sample accounts: `henry`, `gracie`, `james`, `herry`, `alex`, `maya`, `noor` and `ravi`. The presentation account is `henry` with password `12345678`. The other sample accounts use `pass1234`. If a username is already in use, its existing password and profile are preserved. The persistent campus also includes the Bahen review, weekend board games, a completed hotpot meetup, and Henry's dated Robarts study tables. Use `--demo` for a temporary campus with the same sample logins and example activities.
+Register a new account, log out, close the app, and run it again from the same directory. Log in with the original password. Ordinary launches and `--sqlite` open `data/campusbuddy.db` with your saved accounts and activities. Every launch opens the login screen.
+
+For a temporary sample campus, use `--demo`. To install the presentation data into the current directory’s SQLite database, explicitly run `app.Main --seed-demo`. This adds sample students, activities, RSVPs and mutual introductions. In this mode the original `u-henry` sample account is upgraded from `pass1234` to `12345678` if it still uses the old password. The other sample accounts (`gracie`, `james`, `herry`, `alex`, `maya`, `noor` and `ravi`) use `pass1234`. Subsequent ordinary launches can use the saved data.
 
 Run `mvn clean verify` for the tests, including the architecture dependency check. The coverage report is generated at `target/site/jacoco/index.html`.
 
@@ -145,7 +148,7 @@ demo_dir="$(mktemp -d)"
 cd "$demo_dir"
 run_demo() {
     mvn -f "$project_dir/pom.xml" compile org.codehaus.mojo:exec-maven-plugin:3.5.0:java \
-        -Dexec.mainClass=app.Main -Dexec.args=--sqlite
+        -Dexec.mainClass=app.Main -Dexec.args=--seed-demo
 }
 run_demo
 ```
@@ -194,7 +197,7 @@ Without a key or when the service fails, the app builds the summary locally from
 
 ## Try the profile editor
 
-To see a populated profile immediately, run `app.Main`, log in as `henry` with `12345678`, and select **Profile**. The left side shows the signed-in student’s editable profile and private settings. The match card on the right shows the saved public details.
+To see a populated profile immediately, run `app.Main --demo`, log in as `henry` with `12345678`, and select **Profile**. The left side shows the signed-in student’s editable profile and private settings. The match card on the right shows the saved public details.
 
 For a persistence demo, run with `--sqlite`, sign up or log in, and open **Profile**. Type a custom weekend style, select communities, and set contact sharing under **Private Settings**. Click **Save Profile**. Quit and relaunch from the same directory, then log back in to see the saved profile. A recorded UTORid stays pending until verification.
 
@@ -215,7 +218,7 @@ As a student, I want to find people who share my goals and message the ones who 
 
 ### Desktop walkthrough
 
-For a temporary demo, run `app.Main --demo`. Sign in as `henry` with `12345678` and open **Messages**. Gracie, James and Herry each have a separate conversation with Henry. Sign in as the recipient with `pass1234` to read and reply. For persistence, launch normally or with `--sqlite`. Two instances launched from the same directory share the campus database. On a current introduction, **Suggest an opener** offers a question to copy into Messages after a mutual like. [Conversation starter walkthrough](docs/buddy-introductions.md#demonstrate-the-conversation-starter)
+For a temporary demo, run `app.Main --demo`. Sign in as `henry` with `12345678` and open **Messages**. Gracie, James and Herry each have a separate conversation with Henry. Sign in as the recipient with `pass1234` to read and reply. For a persistent sample inbox, launch once with `--seed-demo` and reopen with `--sqlite`. Two instances launched from the same directory share the campus database. On a current introduction, **Suggest an opener** offers a question to copy into Messages after a mutual like. [Conversation starter walkthrough](docs/buddy-introductions.md#demonstrate-the-conversation-starter)
 
 | Registration | Introduction | Conversation |
 | --- | --- | --- |

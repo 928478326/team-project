@@ -52,7 +52,7 @@ class MeetupSurveySqliteTest {
                 return null;
             });
             awaitControl(() -> {
-                return !finish().isVisible() && !save().isEnabled()
+                return combo(FOCUS).isEnabled() && !finish().isVisible() && !save().isEnabled()
                         && data.recommendBuddiesDataAccess().findAllRatings().size() == 1;
             });
             close();
@@ -66,7 +66,10 @@ class MeetupSurveySqliteTest {
                 save().doClick();
                 return null;
             });
-            awaitControl(() -> data.recommendBuddiesDataAccess().findAllRatings().get(0).getScore() == 4);
+            awaitControl(() -> {
+                return combo(FOCUS).isEnabled() && data.recommendBuddiesDataAccess().findAllRatings()
+                        .get(0).getScore() == 4;
+            });
             assertTrue(data.viewRateableBuddiesDataAccess().findRateableBuddies(AUTHOR, CLOCK.instant())
                     .get(0).isAnswered());
             assertFalse(data.viewRateableBuddiesDataAccess().findRateableBuddies(BUDDY, CLOCK.instant())

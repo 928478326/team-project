@@ -16,7 +16,6 @@ import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.SwingUtilities;
 
-import interface_adapter.SessionState;
 import interface_adapter.SessionViewModel;
 import interface_adapter.community.CommunityEventsState;
 import interface_adapter.community.CommunityEventsState.EventRow;
@@ -24,6 +23,7 @@ import interface_adapter.community.CommunityEventsViewModel;
 import interface_adapter.community.CommunityFeedController;
 import interface_adapter.community.CreateEventController;
 import interface_adapter.community.JoinEventController;
+import interface_adapter.community.LeaveEventController;
 import interface_adapter.social.SocialController;
 
 /**
@@ -102,7 +102,7 @@ public final class CommunityEventsView extends JPanel implements PropertyChangeL
         contents.add(details, DETAIL);
         add(contents, BorderLayout.CENTER);
         createForm.reset();
-        showSelectedEvent();
+        details.showRow(selectedRow, pendingJoin);
     }
 
     /**
@@ -130,7 +130,7 @@ public final class CommunityEventsView extends JPanel implements PropertyChangeL
         pendingJoin = null;
         details.resetScroll();
         showFeedback("", false);
-        showSelectedEvent();
+        details.showRow(selectedRow, pendingJoin);
         pages.show(contents, DETAIL);
         refreshData();
     }
@@ -170,7 +170,7 @@ public final class CommunityEventsView extends JPanel implements PropertyChangeL
         selectedRow = row;
         pendingJoin = null;
         details.resetScroll();
-        showSelectedEvent();
+        details.showRow(selectedRow, pendingJoin);
         showFeedback("", false);
         pages.show(contents, DETAIL);
         if (tracking != null) {
@@ -231,6 +231,21 @@ public final class CommunityEventsView extends JPanel implements PropertyChangeL
     }
 
     /**
+     * Enables withdrawal from an upcoming activity displayed for the active account.
+     * @param controller attendance withdrawal action
+     */
+    public void setLeaveEventController(LeaveEventController controller) {
+        details.enableCancellation(() -> {
+            final var session = sessionViewModel.getState();
+            if (session.isLoggedIn() && owner.equals(session.getUserId()) && selectedRow != null
+                    && selectedRow.isJoinedByCurrentUser() && selectedRow.isOpenForJoin()) {
+                controller.execute(owner, selectedRow.getEventId());
+                refreshData();
+            }
+        });
+    }
+
+    /**
      * Installs the pre-join timetable check.
      * @param conflictJoinPrompt asynchronous conflict confirmation
      */
@@ -243,8 +258,8 @@ public final class CommunityEventsView extends JPanel implements PropertyChangeL
      * Triggered by {@link MainShellView} when this tab becomes visible, and after publish/join.
      */
     public void refreshData() {
-        final SessionState session = sessionViewModel.getState();
-        synchronizeAccount(session);
+        final var session = sessionViewModel.getState();
+        synchronizeAccount(session.getUserId());
         if (session.isLoggedIn() && feedController != null) {
             String filter = filters.selected();
             if (!detailId.isEmpty()) {
@@ -310,7 +325,7 @@ public final class CommunityEventsView extends JPanel implements PropertyChangeL
     }
 
     private void publishEvent() {
-        final SessionState session = sessionViewModel.getState();
+        final var session = sessionViewModel.getState();
         if (createEventController != null && session.isLoggedIn()) {
             createForm.publish(createEventController, session.getUserId());
             createFeedback.setText(feedbackLabel.getText());
@@ -320,45 +335,44 @@ public final class CommunityEventsView extends JPanel implements PropertyChangeL
     }
 
     private void joinSelectedEvent() {
-        final SessionState session = sessionViewModel.getState();
+        final var session = sessionViewModel.getState();
         final EventRow row = selectedRow;
         if (joinButton.isEnabled() && joinEventController != null && session.isLoggedIn() && row != null) {
             showFeedback("", false);
             if (conflictJoinPrompt == null) {
-                joinAndRefresh(session, row);
+                finishJoin(session.getUserId(), row, true);
             }
             else {
                 pendingJoin = row;
                 details.showChecking(true);
                 final boolean onScreen = details.isShowing();
                 conflictJoinPrompt.confirmAsync(this, session.getUserId(), row.getEventId(),
-                        () -> pendingJoin == row && isCurrentJoin(session.getUserId(), row.getEventId())
-                                && (!onScreen || details.isShowing()),
-                        approved -> {
-                            if (pendingJoin == row) {
-                                pendingJoin = null;
-                                details.showChecking(false);
-                            }
-                            if (approved) {
-                                joinAndRefresh(session, row);
-                            }
-                            else if (!isCurrentJoin(session.getUserId(), row.getEventId())) {
-                                showFeedback("Join canceled because the account or selected activity changed.", true);
-                            }
-                        });
+                        () -> {
+                            return pendingJoin == row && isCurrentJoin(session.getUserId(), row.getEventId())
+                                    && (!onScreen || details.isShowing());
+                        }, approved -> finishJoin(session.getUserId(), row, approved));
             }
         }
     }
 
     private boolean isCurrentJoin(String userId, String eventId) {
-        final SessionState session = sessionViewModel.getState();
+        final var session = sessionViewModel.getState();
         return session.isLoggedIn() && userId.equals(session.getUserId()) && eventId.equals(detailId)
                 && selectedRow != null && eventId.equals(selectedRow.getEventId());
     }
 
-    private void joinAndRefresh(SessionState session, EventRow row) {
-        joinEventController.execute(session.getUserId(), row.getEventId());
-        refreshData();
+    private void finishJoin(String actor, EventRow row, boolean approved) {
+        if (pendingJoin == row) {
+            pendingJoin = null;
+            details.showChecking(false);
+        }
+        if (approved) {
+            joinEventController.execute(actor, row.getEventId());
+            refreshData();
+        }
+        else if (!isCurrentJoin(actor, row.getEventId())) {
+            showFeedback("Join canceled because the account or selected activity changed.", true);
+        }
     }
 
     @Override
@@ -373,10 +387,7 @@ public final class CommunityEventsView extends JPanel implements PropertyChangeL
 
     private void handleChange(PropertyChangeEvent evt) {
         if (evt.getSource() == sessionViewModel) {
-            final SessionState session = (SessionState) evt.getNewValue();
-            if (session != null) {
-                synchronizeAccount(session);
-            }
+            synchronizeAccount(sessionViewModel.getState().getUserId());
         }
         else if (CommunityEventsViewModel.FEEDBACK_PROPERTY.equals(evt.getPropertyName())) {
             final var state = (CommunityEventsState) evt.getNewValue();
@@ -422,7 +433,7 @@ public final class CommunityEventsView extends JPanel implements PropertyChangeL
         else {
             selectedRow = state.getEvents().stream().filter(row -> detailId.equals(row.getEventId()))
                     .findFirst().orElse(null);
-            showSelectedEvent();
+            details.showRow(selectedRow, pendingJoin);
             if (selectedRow == null) {
                 showFeedback("This activity is no longer available.", true);
             }
@@ -475,12 +486,8 @@ public final class CommunityEventsView extends JPanel implements PropertyChangeL
         count.setText(caption);
     }
 
-    private void showSelectedEvent() {
-        details.showRow(selectedRow, pendingJoin != null && pendingJoin.getEventId().equals(detailId));
-    }
-
     private void showFeedback(String message, boolean error) {
-        details.showProblem(message, error);
+        details.showFeedback(message, error);
         if (error) {
             feedbackLabel.setForeground(CampusStyle.ERROR);
         }
@@ -495,9 +502,9 @@ public final class CommunityEventsView extends JPanel implements PropertyChangeL
         }
     }
 
-    private void synchronizeAccount(SessionState session) {
-        if (!owner.equals(session.getUserId())) {
-            owner = session.getUserId();
+    private void synchronizeAccount(String userId) {
+        if (!owner.equals(userId)) {
+            owner = userId;
             clearForLogout();
         }
     }
@@ -518,6 +525,6 @@ public final class CommunityEventsView extends JPanel implements PropertyChangeL
         showRows();
         showFeedback("", false);
         createForm.reset();
-        showSelectedEvent();
+        details.showRow(selectedRow, pendingJoin);
     }
 }

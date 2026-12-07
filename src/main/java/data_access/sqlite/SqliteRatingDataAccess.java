@@ -25,7 +25,7 @@ public final class SqliteRatingDataAccess
     private static final String SHARED_MEETUPS = " FROM events e "
             + "JOIN participations author ON author.event_id = e.event_id "
             + "JOIN participations buddy ON buddy.event_id = e.event_id AND buddy.user_id <> author.user_id ";
-    private static final String ELIGIBLE = " WHERE author.user_id = ? AND e.starts_at_ms <= ? ";
+    private static final String ELIGIBLE = " WHERE author.user_id = ? AND e.starts_at_ms <= ? AND e.cancelled=0 ";
     private final SqliteDatabase database;
 
     public SqliteRatingDataAccess(SqliteDatabase database) {

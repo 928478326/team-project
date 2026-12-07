@@ -19,6 +19,7 @@ import entity.CommonUserFactory;
 import entity.Event;
 import interface_adapter.agenda.AgendaController;
 import interface_adapter.agenda.AgendaPresenter;
+import use_case.leave_event.LeaveEventDataAccessInterface.Outcome;
 import use_case.view_agenda.AgendaEvent;
 import use_case.view_agenda.ViewAgendaInteractor;
 
@@ -63,6 +64,20 @@ class AgendaEventsTest {
         assertEquals(List.of(BOOKED), ids(agenda.findUpcomingEvents(VIEWER, NOW, false)));
         assertEquals(List.of(OPEN, "full"), ids(agenda.findUpcomingEvents(HOST, NOW, false)));
         checkDashboard(campus);
+        checkWithdrawal(campus);
+    }
+
+    private static void checkWithdrawal(DataAccessBundle campus) {
+        final var leave = campus.leaveEventDataAccess();
+        assertEquals(Outcome.EVENT_NOT_FOUND, leave.leaveAtomically(VIEWER, "missing", NOW).getOutcome());
+        assertEquals(Outcome.ALREADY_STARTED, leave.leaveAtomically(VIEWER, "started", NOW).getOutcome());
+        assertTrue(campus.browseEventsDataAccess().hasUserJoined(VIEWER, "started"));
+        final Event cancelled = new Event("cancelled", "study", HOST, "Cancelled meetup", "", 1, NOW.plusSeconds(1));
+        campus.createEventDataAccess().saveEvent(cancelled.cancel());
+        assertEquals(Outcome.CANCELLED, leave.leaveAtomically(VIEWER, cancelled.getEventId(), NOW).getOutcome());
+        assertEquals(Outcome.LEFT, leave.leaveAtomically(VIEWER, BOOKED, NOW).getOutcome());
+        assertEquals(Outcome.NOT_JOINED, leave.leaveAtomically(VIEWER, BOOKED, NOW).getOutcome());
+        assertTrue(campus.agendaEventsDataAccess().findUpcomingEvents(VIEWER, NOW, false).isEmpty());
     }
 
     private static void checkDashboard(DataAccessBundle campus) {

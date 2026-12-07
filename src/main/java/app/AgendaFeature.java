@@ -2,6 +2,7 @@ package app;
 
 import java.time.Clock;
 import java.time.ZoneId;
+import java.util.concurrent.ForkJoinPool;
 import java.util.function.Consumer;
 
 import data_access.social.AgendaContextStore;
@@ -35,7 +36,7 @@ final class AgendaFeature {
                 owner -> controller.load(owner, true), openEvent, picks, openForYou);
         shell.addFeatureTab(view.getViewName(), "Today", view, () -> {
             view.refreshData();
-            recommendations.loadHomePicks(session.getState().getUserId());
+            recommendations.loadHomePicks(session.getState().getUserId(), ForkJoinPool.commonPool());
         });
     }
 }

@@ -25,7 +25,7 @@ final class ActivityDetails extends JPanel {
     private final JTextArea description = AgendaCards.copy("", CampusStyle.BODY, CampusStyle.MUTED);
     private final JLabel time = CampusStyle.label("", CampusStyle.BODY, false);
     private final JLabel host = CampusStyle.label("", CampusStyle.SMALL, false);
-    private final JLabel problem = CampusStyle.label("", CampusStyle.SMALL, false);
+    private final JLabel feedback = CampusStyle.label("", CampusStyle.SMALL, false);
     private final JScrollPane scroll;
     private final JButton plans = new JButton("View in My plans");
     private final JButton organizer = new JButton("Organizer profile");
@@ -75,19 +75,23 @@ final class ActivityDetails extends JPanel {
         card.add(body, BorderLayout.CENTER);
         final JPanel footer = CampusStyle.panel(CampusStyle.WHITE, 0);
         footer.add(attendance, BorderLayout.NORTH);
-        problem.setForeground(CampusStyle.ERROR);
-        problem.setVisible(false);
-        footer.add(problem, BorderLayout.SOUTH);
+        feedback.setVisible(false);
+        footer.add(feedback, BorderLayout.SOUTH);
         card.add(footer, BorderLayout.SOUTH);
         return card;
     }
 
-    void showProblem(String message, boolean error) {
-        problem.setText("");
+    void showFeedback(String message, boolean error) {
+        feedback.setText(message);
+        feedback.setForeground(CampusStyle.FOREST);
         if (error) {
-            problem.setText(message);
+            feedback.setForeground(CampusStyle.ERROR);
         }
-        problem.setVisible(error && message != null && !message.isBlank());
+        feedback.setVisible(message != null && !message.isBlank());
+    }
+
+    void enableCancellation(Runnable cancel) {
+        attendance.enableCancellation(cancel);
     }
 
     void resetScroll() {
@@ -112,9 +116,9 @@ final class ActivityDetails extends JPanel {
         attendance.display(shown, checking);
     }
 
-    void showRow(EventRow row, boolean checking) {
+    void showRow(EventRow row, EventRow pendingJoin) {
         shown = row;
-        showChecking(checking);
+        showChecking(row != null && pendingJoin != null && pendingJoin.getEventId().equals(row.getEventId()));
         cover.removeAll();
         cover.setVisible(row != null);
         if (row == null) {

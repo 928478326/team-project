@@ -19,6 +19,8 @@ import entity.Community;
 import entity.Event;
 import entity.User;
 import use_case.browse_events.BrowseEventsInputData;
+import use_case.join_event.JoinEventDataAccessInterface;
+import use_case.leave_event.LeaveEventDataAccessInterface;
 import use_case.view_agenda.AgendaEvent;
 
 /**
@@ -32,7 +34,7 @@ public final class SqliteEventDataAccess
         implements EventDataAccess {
 
     private static final String EVENT_COLUMNS = "e.event_id, e.community_id, e.creator_id, e.title, "
-            + "e.description, e.capacity, e.starts_at_ms";
+            + "e.description, e.capacity, e.starts_at_ms, e.cancelled";
 
     private static final String SELECT_EVENTS = "SELECT " + EVENT_COLUMNS + " FROM events e";
 
@@ -75,7 +77,8 @@ public final class SqliteEventDataAccess
                     + "community_id TEXT NOT NULL REFERENCES communities(community_id), "
                     + "creator_id TEXT NOT NULL REFERENCES users(user_id), "
                     + "title TEXT NOT NULL, description TEXT NOT NULL, "
-                    + "capacity INTEGER NOT NULL, starts_at_ms INTEGER NOT NULL)");
+                    + "capacity INTEGER NOT NULL, starts_at_ms INTEGER NOT NULL, "
+                    + "cancelled INTEGER NOT NULL DEFAULT 0)");
             sql.execute("CREATE TABLE IF NOT EXISTS participations ("
                     + "user_id TEXT NOT NULL REFERENCES users(user_id), "
                     + "event_id TEXT NOT NULL REFERENCES events(event_id), "
@@ -152,7 +155,8 @@ public final class SqliteEventDataAccess
             membershipJoin = "LEFT JOIN";
         }
         final String upcoming = AGENDA_COLUMNS + membershipJoin
-                + " participations mine ON mine.event_id=e.event_id AND mine.user_id=? WHERE e.starts_at_ms>?";
+                + " participations mine ON mine.event_id=e.event_id AND mine.user_id=? WHERE e.starts_at_ms>?"
+                + " AND e.cancelled=0";
         final String query = "SELECT * FROM (" + upcoming + ") WHERE joined OR joined_count < capacity"
                 + " ORDER BY starts_at_ms, event_id";
         final List<AgendaEvent> result = new ArrayList<>();
@@ -212,13 +216,14 @@ public final class SqliteEventDataAccess
     @Override
     public void saveEvent(Event event) {
         final String insert = "INSERT INTO events (event_id, community_id, creator_id, title, "
-                + "description, capacity, starts_at_ms) VALUES (?, ?, ?, ?, ?, ?, ?)";
+                + "description, capacity, starts_at_ms, cancelled) VALUES (?, ?, ?, ?, ?, ?, ?, ?)";
         try (Connection connection = database.openConnection();
                 PreparedStatement sql = connection.prepareStatement(insert)) {
             final int next = bindStrings(sql, event.getEventId(), event.getCommunityId(), event.getCreatorId(),
                     event.getTitle(), event.getDescription());
             sql.setInt(next, event.getCapacity());
             sql.setLong(next + 1, event.getStartsAt().toEpochMilli());
+            sql.setBoolean(next + 2, event.isCancelled());
             sql.executeUpdate();
         }
         catch (SQLException ex) {
@@ -250,12 +255,21 @@ public final class SqliteEventDataAccess
      */
     @Override
     public JoinAttemptResult joinAtomically(String userId, String eventId, Instant now) {
+        return updateAttendance(connection -> attemptJoin(connection, userId, eventId, now));
+    }
+
+    @Override
+    public LeaveAttemptResult leaveAtomically(String userId, String eventId, Instant now) {
+        return updateAttendance(connection -> attemptLeave(connection, userId, eventId, now));
+    }
+
+    private <T> T updateAttendance(AttendanceUpdate<T> update) {
         try (Connection connection = database.openConnection();
                 Statement transaction = connection.createStatement()) {
             transaction.execute("BEGIN IMMEDIATE");
             boolean committed = false;
             try {
-                final JoinAttemptResult result = attemptJoin(connection, userId, eventId, now);
+                final T result = update.apply(connection);
                 transaction.execute("COMMIT");
                 committed = true;
                 return result;
@@ -267,31 +281,64 @@ public final class SqliteEventDataAccess
             }
         }
         catch (SQLException ex) {
-            throw new IllegalStateException("Could not join the event.", ex);
+            throw new IllegalStateException("Could not update event attendance.", ex);
         }
+    }
+
+    private static LeaveAttemptResult attemptLeave(Connection connection, String userId, String eventId,
+            Instant now) throws SQLException {
+        final Event event = findEventIn(connection, eventId).orElse(null);
+        final LeaveEventDataAccessInterface.Outcome outcome;
+        if (event == null) {
+            outcome = LeaveEventDataAccessInterface.Outcome.EVENT_NOT_FOUND;
+        }
+        else if (event.isCancelled()) {
+            outcome = LeaveEventDataAccessInterface.Outcome.CANCELLED;
+        }
+        else if (event.hasStartedAt(now)) {
+            outcome = LeaveEventDataAccessInterface.Outcome.ALREADY_STARTED;
+        }
+        else {
+            try (PreparedStatement remove = connection.prepareStatement(
+                    "DELETE FROM participations WHERE user_id=? AND event_id=?")) {
+                bindStrings(remove, userId, eventId);
+                if (remove.executeUpdate() == 1) {
+                    outcome = LeaveEventDataAccessInterface.Outcome.LEFT;
+                }
+                else {
+                    outcome = LeaveEventDataAccessInterface.Outcome.NOT_JOINED;
+                }
+            }
+        }
+        return new LeaveAttemptResult(outcome, event);
     }
 
     private JoinAttemptResult attemptJoin(Connection connection, String userId, String eventId,
                                           Instant now) throws SQLException {
         final Optional<Event> found = findEventIn(connection, eventId);
-        JoinAttemptResult result = new JoinAttemptResult(Outcome.EVENT_NOT_FOUND, 0, 0, null);
+        JoinAttemptResult result = new JoinAttemptResult(JoinEventDataAccessInterface.Outcome.EVENT_NOT_FOUND,
+                0, 0, null);
         if (found.isPresent()) {
             final Event event = found.get();
             final int count = countRows(connection, COUNT_PARTICIPANTS, eventId);
             final Optional<Instant> joinedAt = findJoinedAt(connection, userId, eventId);
             if (joinedAt.isPresent()) {
                 result = new JoinAttemptResult(
-                        Outcome.ALREADY_JOINED, count, event.getCapacity(), joinedAt.get());
+                        JoinEventDataAccessInterface.Outcome.ALREADY_JOINED, count, event.getCapacity(),
+                        joinedAt.get());
             }
             else if (!event.isOpenAt(now)) {
-                result = new JoinAttemptResult(Outcome.EVENT_CLOSED, count, event.getCapacity(), null);
+                result = new JoinAttemptResult(JoinEventDataAccessInterface.Outcome.EVENT_CLOSED, count,
+                        event.getCapacity(), null);
             }
             else if (!event.hasRemainingSeat(count)) {
-                result = new JoinAttemptResult(Outcome.FULL, count, event.getCapacity(), null);
+                result = new JoinAttemptResult(JoinEventDataAccessInterface.Outcome.FULL, count,
+                        event.getCapacity(), null);
             }
             else {
                 insertParticipation(connection, userId, eventId, now);
-                result = new JoinAttemptResult(Outcome.JOINED, count + 1, event.getCapacity(), now);
+                result = new JoinAttemptResult(JoinEventDataAccessInterface.Outcome.JOINED, count + 1,
+                        event.getCapacity(), now);
             }
         }
         return result;
@@ -373,9 +420,14 @@ public final class SqliteEventDataAccess
     }
 
     private static Event readEvent(ResultSet rows) throws SQLException {
-        return new Event(rows.getString("event_id"), rows.getString("community_id"), rows.getString("creator_id"),
+        Event event = new Event(rows.getString("event_id"), rows.getString("community_id"),
+                rows.getString("creator_id"),
                 rows.getString("title"), rows.getString("description"), rows.getInt("capacity"),
                 Instant.ofEpochMilli(rows.getLong("starts_at_ms")));
+        if (rows.getBoolean("cancelled")) {
+            event = event.cancel();
+        }
+        return event;
     }
 
     private int countRows(String query, String... parameters) {
@@ -416,5 +468,14 @@ public final class SqliteEventDataAccess
             parameter++;
         }
         return parameter;
+    }
+
+    /**
+     * A participation change using the connection holding the SQLite write lock.
+     * @param <T> result returned after the transaction commits
+     */
+    @FunctionalInterface
+    private interface AttendanceUpdate<T> {
+        T apply(Connection connection) throws SQLException;
     }
 }

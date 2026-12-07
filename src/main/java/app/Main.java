@@ -20,19 +20,26 @@ public final class Main {
     /**
      * Launches the CampusBuddy desktop UI on the Swing Event Dispatch Thread.
      *
-     * @param args optional runtime flags ({@code --sqlite} or {@code --demo})
+     * @param args optional runtime flags ({@code --sqlite}, {@code --demo} or {@code --seed-demo})
      */
     public static void main(String[] args) {
         final Clock clock = Clock.systemUTC();
-        final List<String> options = Arrays.asList(args);
+        final DataAccessBundle bundle = openCampus(Arrays.asList(args), DEFAULT_SQLITE_PATH, clock);
+        SwingUtilities.invokeLater(() -> showApplication(bundle, clock));
+    }
+
+    static DataAccessBundle openCampus(List<String> options, String path, Clock clock) {
         final DataAccessBundle bundle;
-        if (options.contains("--demo") && !options.contains("--sqlite")) {
+        if (options.contains("--seed-demo")) {
+            bundle = SqliteDataAccessBundle.withSampleAccounts(path);
+        }
+        else if (options.contains("--demo") && !options.contains("--sqlite")) {
             bundle = new InMemoryDataAccessBundle(clock);
         }
         else {
-            bundle = SqliteDataAccessBundle.withSampleAccounts(DEFAULT_SQLITE_PATH);
+            bundle = new SqliteDataAccessBundle(path);
         }
-        SwingUtilities.invokeLater(() -> showApplication(bundle, clock));
+        return bundle;
     }
 
     static JFrame showApplication(DataAccessBundle bundle, Clock clock) {
