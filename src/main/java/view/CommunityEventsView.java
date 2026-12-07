@@ -3,10 +3,8 @@ package view;
 import java.awt.BorderLayout;
 import java.awt.CardLayout;
 import java.awt.Font;
-import java.awt.Point;
 import java.beans.PropertyChangeEvent;
 import java.beans.PropertyChangeListener;
-import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
 import java.util.stream.Collectors;
@@ -21,7 +19,6 @@ import javax.swing.SwingUtilities;
 import interface_adapter.SessionState;
 import interface_adapter.SessionViewModel;
 import interface_adapter.community.CommunityEventsState;
-import interface_adapter.community.CommunityEventsState.CommunityOption;
 import interface_adapter.community.CommunityEventsState.EventRow;
 import interface_adapter.community.CommunityEventsViewModel;
 import interface_adapter.community.CommunityFeedController;
@@ -78,13 +75,15 @@ public final class CommunityEventsView extends JPanel implements PropertyChangeL
     private final CommunityEventForm createForm = new CommunityEventForm();
     private final JLabel feedbackLabel = new JLabel(BLANK_LABEL);
 
-    private List<EventRow> rows = Collections.emptyList();
-    private List<CommunityOption> knownCommunities = Collections.emptyList();
+    private List<EventRow> rows = List.of();
+    private List<String> knownCommunityIds = List.of();
 
     private ActivityCardTracking tracking;
     private CommunityFeedController feedController;
     private CreateEventController createEventController;
     private JoinEventController joinEventController;
+    private ConflictJoinPrompt conflictJoinPrompt;
+    private boolean joinPending;
 
     public CommunityEventsView(
             CommunityEventsViewModel viewModel, SessionViewModel sessionViewModel) {
@@ -198,6 +197,14 @@ public final class CommunityEventsView extends JPanel implements PropertyChangeL
     }
 
     /**
+     * Installs the pre-join timetable check.
+     * @param conflictJoinPrompt asynchronous conflict confirmation
+     */
+    public void setConflictJoinPrompt(ConflictJoinPrompt conflictJoinPrompt) {
+        this.conflictJoinPrompt = conflictJoinPrompt;
+    }
+
+    /**
      * Reloads the event list for the selected community.
      * Triggered by {@link MainShellView} when this tab becomes visible, and after publish/join.
      */
@@ -282,7 +289,8 @@ public final class CommunityEventsView extends JPanel implements PropertyChangeL
         detailId = "";
         selectedRow = null;
         pages.show(contents, FEED);
-        scroll.getViewport().setViewPosition(new Point());
+        scroll.getHorizontalScrollBar().setValue(scroll.getHorizontalScrollBar().getMinimum());
+        scroll.getVerticalScrollBar().setValue(scroll.getVerticalScrollBar().getMinimum());
         showFeedback("", false);
         firePropertyChange(FILTER_SELECTED, null, filters.selected());
         refreshData();
@@ -301,15 +309,41 @@ public final class CommunityEventsView extends JPanel implements PropertyChangeL
     private void joinSelectedEvent() {
         final SessionState session = sessionViewModel.getState();
         final EventRow row = selectedRow;
-        if (joinEventController != null && session.isLoggedIn() && row != null) {
-            joinEventController.execute(session.getUserId(), row.getEventId());
-            if (CommunityFeedController.RECOMMENDED.equals(filters.selected())) {
-                openDirectory();
+        if (joinButton.isEnabled() && joinEventController != null && session.isLoggedIn() && row != null) {
+            final Runnable join = () -> {
+                joinEventController.execute(session.getUserId(), row.getEventId());
+                if (CommunityFeedController.RECOMMENDED.equals(filters.selected())) {
+                    openDirectory();
+                }
+                else {
+                    refreshData();
+                }
+            };
+            if (conflictJoinPrompt == null) {
+                join.run();
             }
             else {
-                refreshData();
+                joinPending = true;
+                joinButton.setEnabled(false);
+                conflictJoinPrompt.confirmAsync(this, session.getUserId(), row.getEventId(),
+                        () -> isCurrentJoin(session.getUserId(), row.getEventId()), approved -> {
+                            joinPending = false;
+                            showSelectedEvent();
+                            if (approved) {
+                                join.run();
+                            }
+                            else if (!isCurrentJoin(session.getUserId(), row.getEventId())) {
+                                showFeedback("Join canceled because the account or selected activity changed.", true);
+                            }
+                        });
             }
         }
+    }
+
+    private boolean isCurrentJoin(String userId, String eventId) {
+        final SessionState session = sessionViewModel.getState();
+        return session.isLoggedIn() && userId.equals(session.getUserId()) && eventId.equals(detailId)
+                && selectedRow != null && eventId.equals(selectedRow.getEventId());
     }
 
     @Override
@@ -360,10 +394,12 @@ public final class CommunityEventsView extends JPanel implements PropertyChangeL
         if (tracking != null) {
             tracking.clearDelivery();
         }
-        if (!sameCommunities(state.getCommunities())) {
-            knownCommunities = List.copyOf(state.getCommunities());
-            createForm.setCommunities(knownCommunities);
-            filters.setTopics(knownCommunities);
+        final List<String> communityIds = state.getCommunities().stream()
+                .map(option -> option.getCommunityId()).collect(Collectors.toList());
+        if (!communityIds.equals(knownCommunityIds)) {
+            knownCommunityIds = communityIds;
+            createForm.setCommunities(state.getCommunities());
+            filters.setTopics(state.getCommunities());
         }
         if (detailId.isEmpty()) {
             renderFeed(state);
@@ -391,7 +427,7 @@ public final class CommunityEventsView extends JPanel implements PropertyChangeL
         showRows();
         renderFeedback(state);
         final String id = state.getSelectedCommunityId();
-        if (knownCommunities.stream().anyMatch(option -> id.equals(option.getCommunityId()))) {
+        if (knownCommunityIds.contains(id)) {
             firePropertyChange(COMMUNITY_SHOWN, null, id);
         }
         if (tracking != null && !rows.isEmpty()) {
@@ -421,14 +457,6 @@ public final class CommunityEventsView extends JPanel implements PropertyChangeL
         count.setText(caption);
     }
 
-    private boolean sameCommunities(List<CommunityOption> communities) {
-        boolean same = communities.size() == knownCommunities.size();
-        for (int i = 0; same && i < communities.size(); i++) {
-            same = communities.get(i).getCommunityId().equals(knownCommunities.get(i).getCommunityId());
-        }
-        return same;
-    }
-
     private void showSelectedEvent() {
         final EventRow row = selectedRow;
         details.showRow(row);
@@ -439,7 +467,7 @@ public final class CommunityEventsView extends JPanel implements PropertyChangeL
         }
         else {
             joinButton.setText(joinButtonText(row));
-            joinButton.setEnabled(canJoin(row));
+            joinButton.setEnabled(!joinPending && canJoin(row));
         }
     }
 
@@ -496,7 +524,7 @@ public final class CommunityEventsView extends JPanel implements PropertyChangeL
             tracking.clearDelivery();
             tracking.closeDetail();
         }
-        rows = Collections.emptyList();
+        rows = List.of();
         noSuggestions = false;
         createFeedback.setText(BLANK_LABEL);
         closeDetail();

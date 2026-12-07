@@ -1,9 +1,12 @@
 package app;
 
+import java.awt.Component;
 import java.time.Clock;
 import java.time.ZoneId;
+import java.util.function.BiPredicate;
 
 import interface_adapter.SessionViewModel;
+import interface_adapter.check_conflicts.ConflictCheckState;
 import interface_adapter.community.CommunityEventsViewModel;
 import interface_adapter.community.CreateEventController;
 import interface_adapter.community.CreateEventPresenter;
@@ -17,11 +20,15 @@ import view.MainShellView;
 
 /** Assembles the Community screen and its use cases. */
 final class CommunityFeature {
+    private final MainShellView mainShell;
+    private final SessionViewModel activeSession;
     private final CommunityDirectoryFeature directory;
     private final CommunityEventsViewModel communityEventsViewModel;
     private final CommunityEventsView communityEventsView;
 
     CommunityFeature(MainShellView mainShellView, SessionViewModel sessionViewModel) {
+        mainShell = mainShellView;
+        activeSession = sessionViewModel;
         communityEventsViewModel = new CommunityEventsViewModel();
         communityEventsView = new CommunityEventsView(communityEventsViewModel, sessionViewModel);
         directory = new CommunityDirectoryFeature(communityEventsView, sessionViewModel);
@@ -46,6 +53,11 @@ final class CommunityFeature {
     }
 
     void wire(DataAccessBundle dataAccessBundle, Clock clock, ZoneId zoneId) {
+        wire(dataAccessBundle, clock, zoneId, null);
+    }
+
+    void wire(DataAccessBundle dataAccessBundle, Clock clock, ZoneId zoneId,
+            BiPredicate<Component, ConflictCheckState> decision) {
         directory.wire(dataAccessBundle, clock);
         ActivityFeedFeature.install(communityEventsView, communityEventsViewModel, dataAccessBundle, clock, zoneId);
         final var createPresenter = new CreateEventPresenter(communityEventsViewModel);
@@ -56,5 +68,6 @@ final class CommunityFeature {
         final var joinInteractor = new JoinEventInteractor(
                 dataAccessBundle.joinEventDataAccess(), joinPresenter, clock);
         communityEventsView.setJoinEventController(new JoinEventController(joinInteractor));
+        ConflictFeature.install(mainShell, activeSession, communityEventsView, dataAccessBundle, zoneId, decision);
     }
 }
