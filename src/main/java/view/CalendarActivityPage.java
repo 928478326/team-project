@@ -21,6 +21,8 @@ final class CalendarActivityPage extends JPanel {
     private static final int PEOPLE_WIDTH = 360;
     private final JTextArea about = AgendaCards.copy("", CampusStyle.BODY, CampusStyle.MUTED);
     private final JPanel list = AgendaCards.column();
+    private final JPanel details = CampusStyle.panel(CampusStyle.WHITE, CampusStyle.PAD);
+    private Runnable feedback;
     private final String owner;
     private final SocialController social;
 
@@ -29,7 +31,6 @@ final class CalendarActivityPage extends JPanel {
         this.owner = owner;
         this.social = social;
         setOpaque(false);
-        final JPanel details = CampusStyle.panel(CampusStyle.WHITE, CampusStyle.PAD);
         final JPanel heading = CampusStyle.panel(CampusStyle.WHITE, 0);
         heading.add(CampusStyle.label(when, CampusStyle.SMALL, false), BorderLayout.NORTH);
         final var name = AgendaCards.copy(title, CampusStyle.LARGE, CampusStyle.INK);
@@ -37,7 +38,9 @@ final class CalendarActivityPage extends JPanel {
         heading.add(name);
         heading.add(about, BorderLayout.SOUTH);
         details.add(heading, BorderLayout.NORTH);
-        final JScrollPane overview = new JScrollPane(details);
+        final JPanel content = CampusStyle.panel(CampusStyle.WHITE, 0);
+        content.add(details, BorderLayout.NORTH);
+        final JScrollPane overview = new JScrollPane(content);
         overview.setBorder(BorderFactory.createEmptyBorder());
         overview.setHorizontalScrollBarPolicy(JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
         add(overview);
@@ -51,11 +54,22 @@ final class CalendarActivityPage extends JPanel {
         add(scroll, BorderLayout.EAST);
     }
 
-    static void open(CalendarView source, String owner, String id, String title, String when, SocialController social,
-            CalendarRosterLoader loader) {
+    static CalendarActivityPage open(CalendarView source, String owner, String id, String title, String when,
+            SocialController social, CalendarRosterLoader loader) {
         final var roster = new CalendarActivityPage(owner, title, when, social);
         MainShellView.containing(source).showDetail(roster, "Back to calendar");
         roster.load(id, loader);
+        return roster;
+    }
+
+    void setFeedbackAction(Runnable action) {
+        feedback = action;
+    }
+
+    void setActivityAction(String caption, Runnable action) {
+        details.add(AgendaCards.actions(CampusStyle.button(caption, action, true)), BorderLayout.SOUTH);
+        details.revalidate();
+        details.repaint();
     }
 
     private void load(String eventId, CalendarRosterLoader source) {
@@ -86,6 +100,9 @@ final class CalendarActivityPage extends JPanel {
             Map<String, String> participants) {
         list.removeAll();
         about.setText(description);
+        if (feedback != null && participants.size() > 1) {
+            setActivityAction("Meetup feedback", feedback);
+        }
         label("Organizer");
         person(organizerId, organizer);
         label("Participants (" + participants.size() + ")");

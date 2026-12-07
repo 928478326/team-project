@@ -6,17 +6,18 @@ import java.util.List;
 public final class ViewAgendaOutputData {
     private final List<AgendaEvent> plans;
     private final List<AgendaEvent> suggestions;
+    private final List<AgendaEvent> discoveries;
     private final String freeTime;
-    private final long feedbackCount;
     private final boolean startsInWindow;
 
-    public ViewAgendaOutputData(List<AgendaEvent> plans, List<AgendaEvent> suggestions, String freeTime,
-            long feedbackCount, boolean startsInWindow) {
+    public ViewAgendaOutputData(List<AgendaEvent> plans, List<AgendaEvent> suggestions,
+            List<AgendaEvent> discoveries, String freeTime,
+            boolean startsInWindow) {
         this.plans = List.copyOf(plans);
         this.suggestions = List.copyOf(suggestions);
+        this.discoveries = List.copyOf(discoveries);
         this.freeTime = freeTime;
         this.startsInWindow = startsInWindow;
-        this.feedbackCount = feedbackCount;
     }
 
     /**
@@ -36,6 +37,14 @@ public final class ViewAgendaOutputData {
     }
 
     /**
+     * Lists open campus activities after today.
+     * @return nearby dates in chronological order
+     */
+    public List<AgendaEvent> discoveries() {
+        return discoveries;
+    }
+
+    /**
      * Reads the dashboard result.
      * @return weekly availability
      */
@@ -51,11 +60,4 @@ public final class ViewAgendaOutputData {
         return startsInWindow;
     }
 
-    /**
-     * Reads the dashboard result.
-     * @return number of unanswered meetups
-     */
-    public long feedbackCount() {
-        return feedbackCount;
-    }
 }

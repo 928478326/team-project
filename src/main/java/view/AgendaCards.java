@@ -24,6 +24,10 @@ final class AgendaCards {
     }
 
     static JPanel event(EventRow row, boolean feature, String caption, Runnable open) {
+        return event(row, feature, caption, "View activity", open);
+    }
+
+    static JPanel event(EventRow row, boolean feature, String caption, String action, Runnable open) {
         Color surface = CampusStyle.WHITE;
         Color text = CampusStyle.INK;
         Color accent = CampusStyle.MUTED;
@@ -54,7 +58,7 @@ final class AgendaCards {
                 + " of " + row.getCapacity() + " going", CampusStyle.SMALL, false);
         when.setForeground(text);
         footer.add(when, BorderLayout.CENTER);
-        footer.add(CampusStyle.button("View activity", open, !feature), BorderLayout.EAST);
+        footer.add(CampusStyle.button(action, open, !feature), BorderLayout.EAST);
         card.add(footer, BorderLayout.SOUTH);
         return card;
     }

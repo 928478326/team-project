@@ -19,6 +19,7 @@ import entity.CommonUserFactory;
 import entity.Event;
 import interface_adapter.agenda.AgendaController;
 import interface_adapter.agenda.AgendaPresenter;
+import use_case.leave_event.LeaveEventDataAccessInterface.Outcome;
 import use_case.view_agenda.AgendaEvent;
 import use_case.view_agenda.ViewAgendaInteractor;
 
@@ -62,16 +63,38 @@ class AgendaEventsTest {
         assertTrue(rows.get(1).isJoinedByCurrentUser());
         assertEquals(List.of(BOOKED), ids(agenda.findUpcomingEvents(VIEWER, NOW, false)));
         assertEquals(List.of(OPEN, "full"), ids(agenda.findUpcomingEvents(HOST, NOW, false)));
+        checkDashboard(campus);
+        checkWithdrawal(campus);
+    }
+
+    private static void checkWithdrawal(DataAccessBundle campus) {
+        final var leave = campus.leaveEventDataAccess();
+        assertEquals(Outcome.EVENT_NOT_FOUND, leave.leaveAtomically(VIEWER, "missing", NOW).getOutcome());
+        assertEquals(Outcome.ALREADY_STARTED, leave.leaveAtomically(VIEWER, "started", NOW).getOutcome());
+        assertTrue(campus.browseEventsDataAccess().hasUserJoined(VIEWER, "started"));
+        final Event cancelled = new Event("cancelled", "study", HOST, "Cancelled meetup", "", 1, NOW.plusSeconds(1));
+        campus.createEventDataAccess().saveEvent(cancelled.cancel());
+        assertEquals(Outcome.CANCELLED, leave.leaveAtomically(VIEWER, cancelled.getEventId(), NOW).getOutcome());
+        assertEquals(Outcome.LEFT, leave.leaveAtomically(VIEWER, BOOKED, NOW).getOutcome());
+        assertEquals(Outcome.NOT_JOINED, leave.leaveAtomically(VIEWER, BOOKED, NOW).getOutcome());
+        assertTrue(campus.agendaEventsDataAccess().findUpcomingEvents(VIEWER, NOW, false).isEmpty());
+    }
+
+    private static void checkDashboard(DataAccessBundle campus) {
         final var dashboard = new AgendaController(
-                new ViewAgendaInteractor(agenda, new AgendaContextStore(
-                        campus.socialTransactions(), campus.viewRateableBuddiesDataAccess()),
+                new ViewAgendaInteractor(campus.agendaEventsDataAccess(), new AgendaContextStore(
+                        campus.socialTransactions()),
                         Clock.fixed(NOW, ZoneOffset.UTC)), new AgendaPresenter(ZoneOffset.UTC));
         assertEquals(1, dashboard.load(VIEWER, false).plans().size());
         final var today = dashboard.load(VIEWER, true);
         assertEquals(2, today.suggestions().size());
         assertFalse(today.startsInWindow());
         assertEquals("", today.freeTime());
-        assertEquals(0, today.feedbackCount());
+        addEvent(campus, "tomorrow", NOW.plusSeconds(86400), 2);
+        final var refreshed = dashboard.load(VIEWER, true);
+        assertEquals(2, refreshed.suggestions().size());
+        assertEquals("tomorrow", refreshed.discoveries().get(0).getEventId());
+        assertEquals("started", refreshed.plans().get(0).getEventId());
     }
 
     private static void addEvent(DataAccessBundle campus, String id, Instant time, int capacity) {

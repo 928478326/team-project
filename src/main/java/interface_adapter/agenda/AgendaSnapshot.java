@@ -8,17 +8,17 @@ import interface_adapter.community.CommunityEventsState.EventRow;
 public final class AgendaSnapshot {
     private final List<EventRow> plans;
     private final List<EventRow> suggestions;
+    private final List<EventRow> discoveries;
     private final String freeTime;
-    private final long feedbackCount;
     private final boolean startsInWindow;
 
-    public AgendaSnapshot(List<EventRow> plans, List<EventRow> suggestions, String freeTime, long feedbackCount,
-            boolean startsInWindow) {
+    public AgendaSnapshot(List<EventRow> plans, List<EventRow> suggestions,
+            List<EventRow> discoveries, String freeTime, boolean startsInWindow) {
         this.plans = List.copyOf(plans);
         this.suggestions = List.copyOf(suggestions);
+        this.discoveries = List.copyOf(discoveries);
         this.freeTime = freeTime;
         this.startsInWindow = startsInWindow;
-        this.feedbackCount = feedbackCount;
     }
 
     /**
@@ -38,6 +38,14 @@ public final class AgendaSnapshot {
     }
 
     /**
+     * Lists open campus activities after today.
+     * @return nearby dates in chronological order
+     */
+    public List<EventRow> discoveries() {
+        return discoveries;
+    }
+
+    /**
      * Reads the dashboard result.
      * @return weekly availability
      */
@@ -53,11 +61,4 @@ public final class AgendaSnapshot {
         return startsInWindow;
     }
 
-    /**
-     * Reads the dashboard result.
-     * @return number of unanswered meetups
-     */
-    public long feedbackCount() {
-        return feedbackCount;
-    }
 }

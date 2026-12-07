@@ -1,4 +1,4 @@
--- Register gracie and henry in the SQLite app before running this fixture.
+-- Launch the SQLite app once to install the gracie and henry sample accounts.
 .bail on
 PRAGMA foreign_keys = ON;
 BEGIN;

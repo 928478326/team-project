@@ -2,11 +2,11 @@ package view;
 
 import java.awt.BorderLayout;
 import java.awt.CardLayout;
-import java.awt.Font;
 import java.beans.PropertyChangeEvent;
 import java.beans.PropertyChangeListener;
 import java.util.List;
 import java.util.Objects;
+import java.util.function.Consumer;
 import java.util.stream.Collectors;
 
 import javax.swing.BorderFactory;
@@ -16,7 +16,6 @@ import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.SwingUtilities;
 
-import interface_adapter.SessionState;
 import interface_adapter.SessionViewModel;
 import interface_adapter.community.CommunityEventsState;
 import interface_adapter.community.CommunityEventsState.EventRow;
@@ -24,6 +23,7 @@ import interface_adapter.community.CommunityEventsViewModel;
 import interface_adapter.community.CommunityFeedController;
 import interface_adapter.community.CreateEventController;
 import interface_adapter.community.JoinEventController;
+import interface_adapter.community.LeaveEventController;
 import interface_adapter.social.SocialController;
 
 /**
@@ -44,7 +44,6 @@ public final class CommunityEventsView extends JPanel implements PropertyChangeL
     private static final String DETAIL = "detail";
     /** A single space keeps an empty label at its normal height. */
     private static final String BLANK_LABEL = " ";
-    private static final String JOIN_TEXT = "Join event";
     private static final String EMPTY_HINT = "Try a different community or include past activities.";
     private static final String NOTHING_JOINABLE = "No joinable activities right now.";
     private static final int GAP = 8;
@@ -68,12 +67,15 @@ public final class CommunityEventsView extends JPanel implements PropertyChangeL
     private String detailId = "";
     private String owner;
     private final JLabel createFeedback = new JLabel(BLANK_LABEL);
-    private final JButton organizer = new JButton("Organizer profile");
-    private final JButton joinButton = new JButton(JOIN_TEXT);
+    private final JButton joinButton = CampusStyle.button("Join event", this::joinSelectedEvent, true);
 
-    private final ActivityDetails details = new ActivityDetails(organizer, joinButton);
+    private final ActivityDetails details = new ActivityDetails(CampusStyle.button("Back to activities", () -> {
+        final String previous = detailId;
+        openDirectory();
+        feed.focusActivity(previous);
+    }, false), joinButton);
     private final CommunityEventForm createForm = new CommunityEventForm();
-    private final JLabel feedbackLabel = new JLabel(BLANK_LABEL);
+    private final JLabel feedbackLabel = CampusStyle.label(BLANK_LABEL, CampusStyle.BODY, false);
 
     private List<EventRow> rows = List.of();
     private List<String> knownCommunityIds = List.of();
@@ -83,7 +85,7 @@ public final class CommunityEventsView extends JPanel implements PropertyChangeL
     private CreateEventController createEventController;
     private JoinEventController joinEventController;
     private ConflictJoinPrompt conflictJoinPrompt;
-    private boolean joinPending;
+    private EventRow pendingJoin;
 
     public CommunityEventsView(
             CommunityEventsViewModel viewModel, SessionViewModel sessionViewModel) {
@@ -97,13 +99,10 @@ public final class CommunityEventsView extends JPanel implements PropertyChangeL
         setLayout(new BorderLayout(GAP, GAP));
         setBorder(BorderFactory.createEmptyBorder(OUTER_MARGIN, OUTER_MARGIN, OUTER_MARGIN, OUTER_MARGIN));
         contents.add(buildFeed(), FEED);
-        contents.add(buildDetails(), DETAIL);
+        contents.add(details, DETAIL);
         add(contents, BorderLayout.CENTER);
-        feedbackLabel.setFont(feedbackLabel.getFont().deriveFont(Font.BOLD));
-        add(feedbackLabel, BorderLayout.SOUTH);
-        joinButton.addActionListener(event -> joinSelectedEvent());
         createForm.reset();
-        showSelectedEvent();
+        details.showRow(selectedRow, pendingJoin);
     }
 
     /**
@@ -128,20 +127,40 @@ public final class CommunityEventsView extends JPanel implements PropertyChangeL
         clearCommunityVisit();
         detailId = id;
         selectedRow = null;
-        showSelectedEvent();
+        pendingJoin = null;
+        details.resetScroll();
+        showFeedback("", false);
+        details.showRow(selectedRow, pendingJoin);
         pages.show(contents, DETAIL);
         refreshData();
     }
 
     /** Opens the directory using the student's last selected filters. */
     public void openDirectory() {
+        prepareDirectory(false);
+        refreshData();
+    }
+
+    /**
+     * Restores the list before the shell refreshes it for the signed-in account.
+     * @param forYou whether to select upcoming personal picks and scroll to the first card
+     */
+    public void prepareDirectory(boolean forYou) {
+        if (forYou) {
+            filters.reset(CommunityFeedController.RECOMMENDED, 0);
+            scroll.getVerticalScrollBar().setValue(0);
+        }
         clearCommunityVisit();
-        closeDetail();
+        if (tracking != null) {
+            tracking.closeDetail();
+        }
+        viewModel.getState().setStatusMessage("");
+        viewModel.getState().setErrorMessage("");
         detailId = "";
         selectedRow = null;
+        pendingJoin = null;
         pages.show(contents, FEED);
         showFeedback("", false);
-        refreshData();
     }
 
     private void openCard(EventRow row) {
@@ -149,13 +168,15 @@ public final class CommunityEventsView extends JPanel implements PropertyChangeL
         firePropertyChange(EVENT_OPENED, null, row);
         detailId = row.getEventId();
         selectedRow = row;
-        showSelectedEvent();
+        pendingJoin = null;
+        details.resetScroll();
+        details.showRow(selectedRow, pendingJoin);
         showFeedback("", false);
         pages.show(contents, DETAIL);
         if (tracking != null) {
             tracking.opened(row.getEventId(), row.getCommunityId());
         }
-        joinButton.requestFocusInWindow();
+        details.focusAction();
     }
 
     public String getViewName() {
@@ -163,16 +184,19 @@ public final class CommunityEventsView extends JPanel implements PropertyChangeL
     }
 
     /**
+     * Opens a confirmed activity's month in the student's calendar.
+     * @param open calendar navigation action
+     */
+    public void enablePlans(Consumer<EventRow> open) {
+        details.enablePlans(open);
+    }
+
+    /**
      * Enables opening the selected organizer's public card.
      * @param social authenticated social controller
      */
     public void enablePublicCards(SocialController social) {
-        organizer.addActionListener(event -> {
-            final EventRow row = selectedRow;
-            if (row != null) {
-                PublicProfilePage.open(this, social, row.getCreatorId(), "Back to activity");
-            }
-        });
+        details.enablePublicCards(social);
     }
 
     /**
@@ -188,12 +212,37 @@ public final class CommunityEventsView extends JPanel implements PropertyChangeL
         feedController = controller;
     }
 
+    /**
+     * Checks that an online response still belongs to the displayed feed.
+     * @param actor recipient of a pending ranking
+     * @return whether the same student is still browsing the personalized feed
+     */
+    public boolean isPersonalizedFeed(String actor) {
+        return isShowing() && actor.equals(sessionViewModel.getState().getUserId()) && detailId.isEmpty()
+                && CommunityFeedController.RECOMMENDED.equals(filters.selected());
+    }
+
     public void setCreateEventController(CreateEventController createEventController) {
         this.createEventController = createEventController;
     }
 
     public void setJoinEventController(JoinEventController joinEventController) {
         this.joinEventController = joinEventController;
+    }
+
+    /**
+     * Enables withdrawal from an upcoming activity displayed for the active account.
+     * @param controller attendance withdrawal action
+     */
+    public void setLeaveEventController(LeaveEventController controller) {
+        details.enableCancellation(() -> {
+            final var session = sessionViewModel.getState();
+            if (session.isLoggedIn() && owner.equals(session.getUserId()) && selectedRow != null
+                    && selectedRow.isJoinedByCurrentUser() && selectedRow.isOpenForJoin()) {
+                controller.execute(owner, selectedRow.getEventId());
+                refreshData();
+            }
+        });
     }
 
     /**
@@ -209,8 +258,8 @@ public final class CommunityEventsView extends JPanel implements PropertyChangeL
      * Triggered by {@link MainShellView} when this tab becomes visible, and after publish/join.
      */
     public void refreshData() {
-        final SessionState session = sessionViewModel.getState();
-        synchronizeAccount(session);
+        final var session = sessionViewModel.getState();
+        synchronizeAccount(session.getUserId());
         if (session.isLoggedIn() && feedController != null) {
             String filter = filters.selected();
             if (!detailId.isEmpty()) {
@@ -235,30 +284,14 @@ public final class CommunityEventsView extends JPanel implements PropertyChangeL
         scroll.setBorder(BorderFactory.createEmptyBorder());
         scroll.getViewport().setBackground(CampusStyle.PAPER);
         directory.add(scroll);
+        directory.add(feedbackLabel, BorderLayout.SOUTH);
         final JPanel message = AgendaCards.section("No activities here yet", emptyHint);
         message.add(AgendaCards.actions(CampusStyle.button("Show all activities", () -> {
-            filters.reset(1);
+            filters.reset(ActivityFilters.ALL, 1);
             changeFilter();
         }, false)), BorderLayout.SOUTH);
         empty.add(message, BorderLayout.NORTH);
         return directory;
-    }
-
-    private JPanel buildDetails() {
-        final JPanel page = CampusStyle.panel(CampusStyle.PAPER, GAP);
-        page.add(AgendaCards.actions(CampusStyle.button("Back to activities", () -> {
-            final String previous = detailId;
-            openDirectory();
-            feed.focusActivity(previous);
-        }, false)), BorderLayout.NORTH);
-        page.add(details, BorderLayout.CENTER);
-        return page;
-    }
-
-    private void closeDetail() {
-        if (tracking != null) {
-            tracking.closeDetail();
-        }
     }
 
     /** Enables the entry point to the ranked community directory. */
@@ -284,20 +317,15 @@ public final class CommunityEventsView extends JPanel implements PropertyChangeL
     }
 
     private void changeFilter() {
-        clearCommunityVisit();
-        closeDetail();
-        detailId = "";
-        selectedRow = null;
-        pages.show(contents, FEED);
+        prepareDirectory(false);
         scroll.getHorizontalScrollBar().setValue(scroll.getHorizontalScrollBar().getMinimum());
         scroll.getVerticalScrollBar().setValue(scroll.getVerticalScrollBar().getMinimum());
-        showFeedback("", false);
         firePropertyChange(FILTER_SELECTED, null, filters.selected());
         refreshData();
     }
 
     private void publishEvent() {
-        final SessionState session = sessionViewModel.getState();
+        final var session = sessionViewModel.getState();
         if (createEventController != null && session.isLoggedIn()) {
             createForm.publish(createEventController, session.getUserId());
             createFeedback.setText(feedbackLabel.getText());
@@ -307,43 +335,44 @@ public final class CommunityEventsView extends JPanel implements PropertyChangeL
     }
 
     private void joinSelectedEvent() {
-        final SessionState session = sessionViewModel.getState();
+        final var session = sessionViewModel.getState();
         final EventRow row = selectedRow;
         if (joinButton.isEnabled() && joinEventController != null && session.isLoggedIn() && row != null) {
-            final Runnable join = () -> {
-                joinEventController.execute(session.getUserId(), row.getEventId());
-                if (CommunityFeedController.RECOMMENDED.equals(filters.selected())) {
-                    openDirectory();
-                }
-                else {
-                    refreshData();
-                }
-            };
+            showFeedback("", false);
             if (conflictJoinPrompt == null) {
-                join.run();
+                finishJoin(session.getUserId(), row, true);
             }
             else {
-                joinPending = true;
-                joinButton.setEnabled(false);
+                pendingJoin = row;
+                details.showChecking(true);
+                final boolean onScreen = details.isShowing();
                 conflictJoinPrompt.confirmAsync(this, session.getUserId(), row.getEventId(),
-                        () -> isCurrentJoin(session.getUserId(), row.getEventId()), approved -> {
-                            joinPending = false;
-                            showSelectedEvent();
-                            if (approved) {
-                                join.run();
-                            }
-                            else if (!isCurrentJoin(session.getUserId(), row.getEventId())) {
-                                showFeedback("Join canceled because the account or selected activity changed.", true);
-                            }
-                        });
+                        () -> {
+                            return pendingJoin == row && isCurrentJoin(session.getUserId(), row.getEventId())
+                                    && (!onScreen || details.isShowing());
+                        }, approved -> finishJoin(session.getUserId(), row, approved));
             }
         }
     }
 
     private boolean isCurrentJoin(String userId, String eventId) {
-        final SessionState session = sessionViewModel.getState();
+        final var session = sessionViewModel.getState();
         return session.isLoggedIn() && userId.equals(session.getUserId()) && eventId.equals(detailId)
                 && selectedRow != null && eventId.equals(selectedRow.getEventId());
+    }
+
+    private void finishJoin(String actor, EventRow row, boolean approved) {
+        if (pendingJoin == row) {
+            pendingJoin = null;
+            details.showChecking(false);
+        }
+        if (approved) {
+            joinEventController.execute(actor, row.getEventId());
+            refreshData();
+        }
+        else if (!isCurrentJoin(actor, row.getEventId())) {
+            showFeedback("Join canceled because the account or selected activity changed.", true);
+        }
     }
 
     @Override
@@ -358,23 +387,20 @@ public final class CommunityEventsView extends JPanel implements PropertyChangeL
 
     private void handleChange(PropertyChangeEvent evt) {
         if (evt.getSource() == sessionViewModel) {
-            final SessionState session = (SessionState) evt.getNewValue();
-            if (session != null) {
-                synchronizeAccount(session);
-            }
+            synchronizeAccount(sessionViewModel.getState().getUserId());
         }
         else if (CommunityEventsViewModel.FEEDBACK_PROPERTY.equals(evt.getPropertyName())) {
             final var state = (CommunityEventsState) evt.getNewValue();
-            if (!state.getErrorMessage().isEmpty() && !rows.isEmpty()
-                    && !rows.get(0).getRecommendationOwner().isEmpty()
-                    && !CommunityFeedController.RECOMMENDED.equals(filters.selected())) {
+            if (!state.getErrorMessage().isEmpty() && detailId.isEmpty()
+                    && !state.getSelectedCommunityId().equals(filters.selected())) {
                 rows = List.of();
                 showRows();
             }
             renderFeedback(state);
         }
         else {
-            renderList((CommunityEventsState) evt.getNewValue());
+            renderList((CommunityEventsState) evt.getNewValue(),
+                    CommunityEventsViewModel.REFINED_PICKS.equals(evt.getPropertyName()));
         }
     }
 
@@ -390,8 +416,8 @@ public final class CommunityEventsView extends JPanel implements PropertyChangeL
         }
     }
 
-    private void renderList(CommunityEventsState state) {
-        if (tracking != null) {
+    private void renderList(CommunityEventsState state, boolean refined) {
+        if (tracking != null && !refined) {
             tracking.clearDelivery();
         }
         final List<String> communityIds = state.getCommunities().stream()
@@ -402,26 +428,26 @@ public final class CommunityEventsView extends JPanel implements PropertyChangeL
             filters.setTopics(state.getCommunities());
         }
         if (detailId.isEmpty()) {
-            renderFeed(state);
+            renderFeed(state, refined);
         }
         else {
             selectedRow = state.getEvents().stream().filter(row -> detailId.equals(row.getEventId()))
                     .findFirst().orElse(null);
-            showSelectedEvent();
+            details.showRow(selectedRow, pendingJoin);
             if (selectedRow == null) {
                 showFeedback("This activity is no longer available.", true);
             }
         }
     }
 
-    private void renderFeed(CommunityEventsState state) {
+    private void renderFeed(CommunityEventsState state, boolean refined) {
         rows = state.getEvents();
         final String recipient = rows.stream().findFirst().map(EventRow::getRecommendationOwner).orElse("");
         if (!recipient.isEmpty() && (!recipient.equals(sessionViewModel.getState().getUserId())
                 || !CommunityFeedController.RECOMMENDED.equals(filters.selected()))) {
             rows = List.of();
         }
-        noSuggestions = state.getEvents().isEmpty() && !state.hasRecommendationLoadError()
+        noSuggestions = recipient.isEmpty() && !state.hasRecommendationLoadError()
                 && CommunityFeedController.RECOMMENDED.equals(state.getSelectedCommunityId())
                 && CommunityFeedController.RECOMMENDED.equals(filters.selected());
         showRows();
@@ -431,7 +457,7 @@ public final class CommunityEventsView extends JPanel implements PropertyChangeL
             firePropertyChange(COMMUNITY_SHOWN, null, id);
         }
         if (tracking != null && !rows.isEmpty()) {
-            tracking.delivered(recipient);
+            tracking.delivered(recipient, refined);
         }
     }
 
@@ -454,45 +480,14 @@ public final class CommunityEventsView extends JPanel implements PropertyChangeL
         if (visible.size() == 1) {
             caption = "1 activity";
         }
+        if (noSuggestions && !visible.isEmpty()) {
+            caption = "No new picks to join  /  " + caption;
+        }
         count.setText(caption);
     }
 
-    private void showSelectedEvent() {
-        final EventRow row = selectedRow;
-        details.showRow(row);
-        organizer.setEnabled(row != null);
-        if (row == null) {
-            joinButton.setText(JOIN_TEXT);
-            joinButton.setEnabled(false);
-        }
-        else {
-            joinButton.setText(joinButtonText(row));
-            joinButton.setEnabled(!joinPending && canJoin(row));
-        }
-    }
-
-    private static boolean canJoin(EventRow row) {
-        return row.isOpenForJoin() && !row.isJoinedByCurrentUser() && !row.isFull();
-    }
-
-    private static String joinButtonText(EventRow row) {
-        final String text;
-        if (row.isJoinedByCurrentUser()) {
-            text = "You're going";
-        }
-        else if (!row.isOpenForJoin()) {
-            text = "Already started";
-        }
-        else if (row.isFull()) {
-            text = "Event is full";
-        }
-        else {
-            text = JOIN_TEXT;
-        }
-        return text;
-    }
-
     private void showFeedback(String message, boolean error) {
+        details.showFeedback(message, error);
         if (error) {
             feedbackLabel.setForeground(CampusStyle.ERROR);
         }
@@ -507,15 +502,10 @@ public final class CommunityEventsView extends JPanel implements PropertyChangeL
         }
     }
 
-    private void synchronizeAccount(SessionState session) {
-        if (!owner.equals(session.getUserId())) {
-            final boolean recommended = session.isLoggedIn() && CommunityFeedController.RECOMMENDED.equals(
-                    filters.selected());
-            owner = session.getUserId();
+    private void synchronizeAccount(String userId) {
+        if (!owner.equals(userId)) {
+            owner = userId;
             clearForLogout();
-            if (recommended) {
-                filters.select(CommunityFeedController.RECOMMENDED);
-            }
         }
     }
 
@@ -527,14 +517,14 @@ public final class CommunityEventsView extends JPanel implements PropertyChangeL
         rows = List.of();
         noSuggestions = false;
         createFeedback.setText(BLANK_LABEL);
-        closeDetail();
         detailId = "";
         selectedRow = null;
-        filters.reset(0);
+        pendingJoin = null;
+        filters.reset(CommunityFeedController.RECOMMENDED, 0);
         pages.show(contents, FEED);
         showRows();
         showFeedback("", false);
         createForm.reset();
-        showSelectedEvent();
+        details.showRow(selectedRow, pendingJoin);
     }
 }

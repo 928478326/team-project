@@ -115,7 +115,7 @@ public final class ConflictJoinPrompt {
 
     private void rejectTimetable(Component parent, Consumer<Boolean> finished) {
         decide.test(parent, new ConflictCheckState(List.of(), List.of(),
-                "Course Times are not ready. Resolve any save or reload error and retry Join."));
+                "Open My plans and check Course times, then try joining again."));
         finished.accept(false);
     }
 

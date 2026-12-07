@@ -22,6 +22,11 @@ public final class ProfileInteractor implements ProfileInputBoundary {
     }
 
     @Override
+    public ProfileCard recommendedProfile(String viewer, String target) {
+        return store.recommendedProfile(viewer, target);
+    }
+
+    @Override
     public ProfileCard introduction(String viewer, String target) {
         return store.introduction(viewer, target);
     }

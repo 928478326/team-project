@@ -4,8 +4,10 @@ import java.awt.BorderLayout;
 import java.beans.PropertyChangeEvent;
 import java.beans.PropertyChangeListener;
 import java.util.Collections;
+import java.util.List;
 import java.util.Objects;
 import java.util.concurrent.CompletableFuture;
+import java.util.stream.Collectors;
 
 import javax.swing.BorderFactory;
 import javax.swing.JButton;
@@ -31,7 +33,9 @@ public final class BuddyRatingView extends JPanel implements PropertyChangeListe
     private static final int MARGIN = 16;
     private final BuddyRatingViewModel viewModel;
     private final SessionViewModel sessionViewModel;
-    private final BuddyRatingTable table = new BuddyRatingTable();
+    private final MeetupBuddyPicker buddies = new MeetupBuddyPicker();
+    private final JLabel title = CampusStyle.label("", CampusStyle.LARGE, true);
+    private String eventId = "";
     private final JLabel status = new JLabel();
     private final JButton save = new JButton("Save feedback");
     private final BuddyRatingForm form = new BuddyRatingForm(this::draftChanged);
@@ -48,24 +52,14 @@ public final class BuddyRatingView extends JPanel implements PropertyChangeListe
         this.viewModel = Objects.requireNonNull(viewModel);
         this.sessionViewModel = Objects.requireNonNull(sessionViewModel);
         setBorder(BorderFactory.createEmptyBorder(MARGIN, MARGIN, MARGIN, MARGIN));
-        final JLabel buddies = new JLabel("After meeting, select the buddy and event, then choose Finish meetup.");
-        buddies.setLabelFor(table);
         final JPanel heading = CampusStyle.panel(CampusStyle.PAPER, 0);
-        heading.add(CampusStyle.label("Meetup feedback", CampusStyle.LARGE, true), BorderLayout.NORTH);
-        heading.add(buddies, BorderLayout.SOUTH);
+        heading.add(CampusStyle.label("Meetup feedback", CampusStyle.BODY, false), BorderLayout.NORTH);
+        heading.add(title);
         add(heading, BorderLayout.NORTH);
-        add(new JScrollPane(table), BorderLayout.CENTER);
 
-        final JPanel editor = new JPanel(new BorderLayout(GAP, GAP));
-        editor.add(form, BorderLayout.CENTER);
-        final JPanel actions = new JPanel(new BorderLayout(GAP, GAP));
-        actions.add(save, BorderLayout.WEST);
-        actions.add(status, BorderLayout.CENTER);
-        editor.add(actions, BorderLayout.SOUTH);
-        add(editor, BorderLayout.SOUTH);
-
-        table.getSelectionModel().addListSelectionListener(event -> {
-            if (!event.getValueIsAdjusting() && !busy) {
+        add(buildEditor());
+        buddies.addActionListener(event -> {
+            if (!busy) {
                 confirmation = "";
                 status.setText("");
                 showSelection();
@@ -79,8 +73,56 @@ public final class BuddyRatingView extends JPanel implements PropertyChangeListe
         updateControls();
     }
 
-    public String getViewName() {
-        return viewModel.getViewName();
+    private JScrollPane buildEditor() {
+        final JPanel editor = CampusStyle.panel(CampusStyle.WHITE, CampusStyle.PAD);
+        final JPanel selection = CampusStyle.panel(CampusStyle.WHITE, 0);
+        final JLabel who = CampusStyle.label("Buddy", CampusStyle.PAD, true);
+        who.setLabelFor(buddies);
+        selection.add(who, BorderLayout.NORTH);
+        selection.add(buddies);
+        editor.add(selection, BorderLayout.NORTH);
+        editor.add(form);
+        CampusButtonStyle.install(save);
+        CampusStyle.select(save, true);
+        final JPanel actions = CampusStyle.panel(CampusStyle.WHITE, 0);
+        actions.add(save, BorderLayout.WEST);
+        actions.add(status);
+        editor.add(actions, BorderLayout.SOUTH);
+        final JPanel content = CampusStyle.panel(CampusStyle.PAPER, 0);
+        content.add(editor, BorderLayout.NORTH);
+        final JScrollPane scroll = new JScrollPane(content);
+        scroll.setBorder(BorderFactory.createEmptyBorder());
+        scroll.getVerticalScrollBar().setUnitIncrement(CampusStyle.PAD);
+        return scroll;
+    }
+
+    /**
+     * Opens feedback for one event from its activity detail or reminder.
+     * @param shell navigation owner
+     * @param id selected event
+     * @param name event title when already loaded
+     * @param back return action label
+     */
+    public void openEvent(MainShellView shell, String id, String name, String back) {
+        synchronizeSession();
+        if (!eventId.equals(id)) {
+            clearContext();
+            eventId = id;
+        }
+        title.setText(name);
+        shell.showDetail(this, back);
+        refreshData();
+    }
+
+    private void clearContext() {
+        viewModel.clearSession();
+        eventId = "";
+        confirmation = "";
+        busy = true;
+        buddies.replaceRows(Collections.emptyList());
+        busy = false;
+        showSelection();
+        status.setText("");
     }
 
     /**
@@ -104,7 +146,7 @@ public final class BuddyRatingView extends JPanel implements PropertyChangeListe
      */
     public void refreshData() {
         synchronizeSession();
-        if (!userId.isEmpty() && !busy && listController != null) {
+        if (!userId.isEmpty() && !eventId.isEmpty() && !busy && listController != null) {
             loadRows("");
         }
     }
@@ -123,7 +165,7 @@ public final class BuddyRatingView extends JPanel implements PropertyChangeListe
 
     private void saveRating() {
         synchronizeSession();
-        final RateableBuddyRow selected = table.selectedBuddy();
+        final RateableBuddyRow selected = buddies.selectedBuddy();
         if (save.isEnabled() && selected != null) {
             confirmation = "";
             status.setText("Saving feedback...");
@@ -178,12 +220,7 @@ public final class BuddyRatingView extends JPanel implements PropertyChangeListe
         }
         if (!current.equals(userId)) {
             userId = current;
-            viewModel.clearSession();
-            confirmation = "";
-            busy = false;
-            table.replaceRows(Collections.emptyList());
-            showSelection();
-            status.setText("");
+            clearContext();
             if (userId.isEmpty()) {
                 status.setText("Signed out.");
             }
@@ -194,13 +231,22 @@ public final class BuddyRatingView extends JPanel implements PropertyChangeListe
     private void showResult(String property) {
         final BuddyRatingState state = viewModel.getState();
         if (BuddyRatingViewModel.ROWS_LOADED.equals(property)) {
-            final boolean sameBuddyAndEvent = table.replaceRows(state.getItems());
+            final List<RateableBuddyRow> rows = state.getItems().stream()
+                    .filter(row -> eventId.equals(row.getEventId()))
+                    .collect(Collectors.toList());
+            final boolean sameBuddyAndEvent = buddies.replaceRows(rows);
+            if (!rows.isEmpty()) {
+                title.setText(rows.get(0).getEventTitle());
+            }
             if (!sameBuddyAndEvent || !draftEdited || !confirmation.isEmpty()) {
                 showSelection();
             }
         }
         if (!state.getErrorMessage().isBlank()) {
             showError(state.getErrorMessage());
+        }
+        else if (BuddyRatingViewModel.ROWS_LOADED.equals(property) && buddies.getItemCount() == 0) {
+            status.setText("No shared participants to review for this activity.");
         }
         else if (!state.getStatusMessage().isBlank()) {
             status.setText(state.getStatusMessage());
@@ -217,7 +263,7 @@ public final class BuddyRatingView extends JPanel implements PropertyChangeListe
     }
 
     private void showSelection() {
-        form.showRating(table.selectedBuddy());
+        form.showRating(buddies.selectedBuddy());
         draftEdited = false;
         updateControls();
     }
@@ -232,8 +278,8 @@ public final class BuddyRatingView extends JPanel implements PropertyChangeListe
     }
 
     private void updateControls() {
-        final boolean editable = !busy && !userId.isEmpty() && table.selectedBuddy() != null;
-        table.setEnabled(!busy && table.getRowCount() > 0);
+        final boolean editable = !busy && !userId.isEmpty() && buddies.selectedBuddy() != null;
+        buddies.setEnabled(!busy && buddies.getItemCount() > 0);
         form.enableInputs(editable);
         save.setVisible(form.isOpen());
         save.setEnabled(editable && draftEdited && form.isComplete() && rateController != null);

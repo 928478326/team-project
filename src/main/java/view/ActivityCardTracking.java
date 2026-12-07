@@ -36,9 +36,11 @@ public final class ActivityCardTracking {
         scroll.getViewport().addChangeListener(event -> exposure.refresh());
     }
 
-    void delivered(String actor) {
+    void delivered(String actor, boolean refined) {
         if (!actor.isEmpty()) {
-            exposure.delivered(actor);
+            if (!refined) {
+                exposure.delivered(actor);
+            }
             SwingUtilities.invokeLater(exposure::refresh);
         }
     }

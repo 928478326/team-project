@@ -1,5 +1,6 @@
 package view;
 
+import static interface_adapter.community.FeaturedRowFixture.pick;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -78,7 +79,7 @@ class ActivityCardTrackingTest {
         private FeedViewport() {
             scroll.setSize(100, 100);
             scroll.doLayout();
-            table.display(List.of(row("a"), row("b"), row("c"), row("d")));
+            table.display(List.of(pick("viewer", "a"), pick("viewer", "b"), row("c"), row("d")));
             table.setSize(400, table.getPreferredSize().height);
             table.doLayout();
             scroll.getViewport().setExtentSize(new Dimension(400, 50));
@@ -91,15 +92,16 @@ class ActivityCardTrackingTest {
             final var tracker = new ActivityCardTracking(new ActiveDwellController(feature.views()),
                     new VisibleImpressionController(feature.impressions(), Surface.EVENT), component -> foreground[0]);
             tracker.bind(table, scroll, new JTextArea(), session);
-            tracker.delivered(actor);
+            tracker.delivered(actor, false);
             assertEquals(0, count.count(actor, Surface.EVENT));
             foreground[0] = true;
             scroll.getViewport().setViewPosition(new Point(0, table.getComponent(1).getY()));
             assertEquals(1, count.count(actor, Surface.EVENT));
+            tracker.delivered(actor, true);
             scroll.getViewport().setViewPosition(new Point(0, 0));
             scroll.getViewport().setViewPosition(new Point(0, table.getComponent(1).getY()));
             assertEquals(2, count.count(actor, Surface.EVENT));
-            tracker.delivered(actor);
+            tracker.delivered(actor, false);
             assertEquals(3, count.count(actor, Surface.EVENT));
             tracker.clearDelivery();
             scroll.getViewport().setViewPosition(new Point(0, table.getComponent(2).getY()));

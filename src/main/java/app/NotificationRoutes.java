@@ -1,32 +1,35 @@
 package app;
 
 import java.util.Objects;
+import java.util.function.Predicate;
 
-import interface_adapter.buddy_rating.BuddyRatingViewModel;
 import interface_adapter.community.CommunityEventsViewModel;
 import view.MainShellView;
 
-/** Routes to available feature tabs; target-level navigation awaits the shared route API. */
+/** Opens feedback reminders for their specific meetup and activity updates in the community. */
 final class NotificationRoutes {
     private final MainShellView shell;
 
-    NotificationRoutes(MainShellView shell) {
+    private final Predicate<String> feedback;
+
+    NotificationRoutes(MainShellView shell, Predicate<String> feedback) {
+        this.feedback = feedback;
         this.shell = Objects.requireNonNull(shell);
     }
 
     boolean open(String type, String targetId) {
         boolean opened = false;
         if (!targetId.startsWith("demo-")) {
-            opened = openFeature(type);
+            opened = openFeature(type, targetId);
         }
         return opened;
     }
 
-    private boolean openFeature(String type) {
+    private boolean openFeature(String type, String targetId) {
         boolean opened = true;
         switch (type) {
             case "FEEDBACK_REMINDER":
-                shell.showTab(BuddyRatingViewModel.VIEW_NAME);
+                opened = feedback.test(targetId);
                 break;
             case "EVENT_JOINED":
             case "EVENT_LEFT":

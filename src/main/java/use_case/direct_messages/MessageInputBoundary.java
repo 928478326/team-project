@@ -6,6 +6,21 @@ import java.util.Map;
 /** A student's inbox, ordered conversation history and message composer. */
 public interface MessageInputBoundary {
     /**
+     * Reads message bodies with their original direction and send time.
+     * @param actor signed-in student ID
+     * @param peer conversation partner
+     * @return conversation in send order
+     */
+    List<MessageItem> lines(String actor, String peer);
+
+    /**
+     * Reads the most recent message preview for each match.
+     * @param actor signed-in student ID
+     * @return previews keyed by the conversation partner
+     */
+    Map<String, String> previews(String actor);
+
+    /**
      * Lists conversations visible to the signed-in participant.
      * @param actor signed-in student ID
      * @return match IDs and names

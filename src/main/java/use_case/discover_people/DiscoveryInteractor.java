@@ -1,13 +1,11 @@
 package use_case.discover_people;
 
 import java.time.Clock;
-import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 
-/** Offers up to three new photo profiles on the first entry in a rolling 210-minute window. */
+/** Offers up to three eligible photo profiles on each sign-in. */
 public final class DiscoveryInteractor implements DiscoveryInputBoundary {
-    public static final Duration INTERVAL = Duration.ofMinutes(210);
     public static final int LIMIT = 3;
     private final DiscoveryDataAccessInterface store;
     private final Clock clock;
@@ -24,9 +22,14 @@ public final class DiscoveryInteractor implements DiscoveryInputBoundary {
     }
 
     @Override
+    public List<RecommendedPerson> recommendations(String actor) {
+        return store.recommendations(actor, clock.instant());
+    }
+
+    @Override
     public List<String> enter(String actor) {
         final Instant now = clock.instant();
-        final List<String> peers = store.claim(actor, now, now.minus(INTERVAL), LIMIT);
+        final List<String> peers = store.claim(actor, now, LIMIT);
         output.present(peers);
         return peers;
     }

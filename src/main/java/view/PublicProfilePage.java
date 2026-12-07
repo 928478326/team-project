@@ -32,29 +32,24 @@ final class PublicProfilePage extends JPanel {
     }
 
     static void open(Component source, SocialController controller, String id, String backLabel) {
-        open(source, controller, id, backLabel, false, () -> { });
+        open(source, () -> controller.card(id), backLabel, () -> { });
     }
 
-    static void open(Component source, SocialController controller, String id, String backLabel, boolean reserved,
-            Runnable restored) {
+    static void open(Component source, Supplier<PublicCardState> lookup, String backLabel, Runnable restored) {
         final var page = new PublicProfilePage();
         MainShellView.containing(source).showDetail(page, backLabel, restored);
-        page.load(controller, id, reserved);
+        page.load(lookup);
     }
 
-    private void load(SocialController controller, String id, boolean reserved) {
+    private void load(Supplier<PublicCardState> lookup) {
         showMessage("Loading profile...", null);
-        Supplier<PublicCardState> lookup = () -> controller.card(id);
-        if (reserved) {
-            lookup = () -> controller.introduction(id);
-        }
         CompletableFuture.supplyAsync(lookup).whenCompleteAsync((card, failure) -> {
             if (MainShellView.containing(this) != null && failure == null) {
                 render(card.getName(), card.getBio(), card.getPhotos(), card.getInterests(), card.getGoals(),
                         card.getFormats());
             }
             else if (MainShellView.containing(this) != null) {
-                loadFailed(failure.getCause(), () -> load(controller, id, reserved));
+                loadFailed(failure.getCause(), () -> load(lookup));
             }
         }, SwingUtilities::invokeLater);
     }

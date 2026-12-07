@@ -16,6 +16,7 @@ import use_case.edit_class_times.ClassTimesDataAccessInterface;
 import use_case.edit_profile.LlmProfileEnrichmentGateway;
 import use_case.edit_schedule.CourseCatalogGateway;
 import use_case.join_event.JoinEventDataAccessInterface;
+import use_case.leave_event.LeaveEventDataAccessInterface;
 import use_case.recommend_buddies.LlmRecommendationGateway;
 import use_case.recommend_events.RecommendEventsDataAccessInterface;
 import use_case.view_agenda.AgendaEventsDataAccessInterface;
@@ -97,6 +98,11 @@ abstract class AbstractGatewayBundle implements DataAccessBundle {
 
     @Override
     public JoinEventDataAccessInterface joinEventDataAccess() {
+        return eventDataAccess();
+    }
+
+    @Override
+    public LeaveEventDataAccessInterface leaveEventDataAccess() {
         return eventDataAccess();
     }
 

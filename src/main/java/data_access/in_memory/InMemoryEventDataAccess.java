@@ -15,6 +15,8 @@ import entity.Event;
 import entity.Participation;
 import entity.User;
 import use_case.browse_events.BrowseEventsInputData;
+import use_case.join_event.JoinEventDataAccessInterface;
+import use_case.leave_event.LeaveEventDataAccessInterface;
 import use_case.view_agenda.AgendaEvent;
 
 /**
@@ -151,7 +153,7 @@ public final class InMemoryEventDataAccess
             final Event event = store.eventsById().get(eventId);
             final JoinAttemptResult result;
             if (event == null) {
-                result = new JoinAttemptResult(Outcome.EVENT_NOT_FOUND, 0, 0, null);
+                result = new JoinAttemptResult(JoinEventDataAccessInterface.Outcome.EVENT_NOT_FOUND, 0, 0, null);
             }
             else {
                 result = joinExistingEvent(userId, event, now);
@@ -168,19 +170,45 @@ public final class InMemoryEventDataAccess
         final int capacity = event.getCapacity();
         final JoinAttemptResult result;
         if (existing != null) {
-            result = new JoinAttemptResult(Outcome.ALREADY_JOINED, count, capacity, existing.getJoinedAt());
+            result = new JoinAttemptResult(JoinEventDataAccessInterface.Outcome.ALREADY_JOINED, count,
+                    capacity, existing.getJoinedAt());
         }
         else if (!event.isOpenAt(now)) {
-            result = new JoinAttemptResult(Outcome.EVENT_CLOSED, count, capacity, null);
+            result = new JoinAttemptResult(JoinEventDataAccessInterface.Outcome.EVENT_CLOSED, count, capacity, null);
         }
         else if (!event.hasRemainingSeat(count)) {
-            result = new JoinAttemptResult(Outcome.FULL, count, capacity, null);
+            result = new JoinAttemptResult(JoinEventDataAccessInterface.Outcome.FULL, count, capacity, null);
         }
         else {
             store.putParticipation(new Participation(userId, eventId, now));
-            result = new JoinAttemptResult(Outcome.JOINED, count + 1, capacity, now);
+            result = new JoinAttemptResult(JoinEventDataAccessInterface.Outcome.JOINED, count + 1, capacity, now);
         }
         return result;
+    }
+
+    @Override
+    public LeaveAttemptResult leaveAtomically(String userId, String eventId, Instant now) {
+        synchronized (store) {
+            final Event event = store.eventsById().get(eventId);
+            final LeaveEventDataAccessInterface.Outcome outcome;
+            if (event == null) {
+                outcome = LeaveEventDataAccessInterface.Outcome.EVENT_NOT_FOUND;
+            }
+            else if (event.isCancelled()) {
+                outcome = LeaveEventDataAccessInterface.Outcome.CANCELLED;
+            }
+            else if (event.hasStartedAt(now)) {
+                outcome = LeaveEventDataAccessInterface.Outcome.ALREADY_STARTED;
+            }
+            else if (store.participationsByKey().remove(InMemoryCampusBuddyStore.participationKey(userId,
+                    eventId)) == null) {
+                outcome = LeaveEventDataAccessInterface.Outcome.NOT_JOINED;
+            }
+            else {
+                outcome = LeaveEventDataAccessInterface.Outcome.LEFT;
+            }
+            return new LeaveAttemptResult(outcome, event);
+        }
     }
 
     @Override

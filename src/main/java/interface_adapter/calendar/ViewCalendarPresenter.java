@@ -120,7 +120,7 @@ public final class ViewCalendarPresenter implements ViewCalendarOutputBoundary {
                             item.getCommunityName(),
                             item.getTitle(),
                             local.getDayOfMonth(),
-                            local.format(TIME_FORMATTER)));
+                            local.format(TIME_FORMATTER), item.getStartsAt()));
         }
         final List<CalendarState.HolidayRow> holidays = new ArrayList<>();
         for (ViewCalendarOutputData.HolidayItem holiday : outputData.getHolidays()) {

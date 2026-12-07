@@ -18,8 +18,8 @@ public final class AgendaPresenter {
     }
 
     AgendaSnapshot present(ViewAgendaOutputData result) {
-        return new AgendaSnapshot(rows(result.plans()), rows(result.suggestions()), result.freeTime(),
-                result.feedbackCount(), result.startsInWindow());
+        return new AgendaSnapshot(rows(result.plans()), rows(result.suggestions()), rows(result.discoveries()),
+                result.freeTime(), result.startsInWindow());
     }
 
     private List<EventRow> rows(List<AgendaEvent> events) {

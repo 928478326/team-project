@@ -12,6 +12,7 @@ import javax.swing.JPanel;
 
 import interface_adapter.community.CommunityEventsState.CommunityOption;
 import interface_adapter.community.CommunityEventsState.EventRow;
+import interface_adapter.community.CommunityFeedController;
 
 /** Community shortcuts and date range shared by the discovery and return-to-feed flow. */
 final class ActivityFilters extends JPanel {
@@ -20,7 +21,7 @@ final class ActivityFilters extends JPanel {
     private final JComboBox<String> dates = new JComboBox<>(new String[]{"Upcoming", "Any date", "Past"});
     private final Map<String, JButton> buttons = new LinkedHashMap<>();
     private final Runnable changed;
-    private String selected = ALL;
+    private String selected = CommunityFeedController.RECOMMENDED;
 
     ActivityFilters(Runnable changed, Runnable dateChanged, Runnable refresh) {
         super(new BorderLayout());
@@ -38,8 +39,8 @@ final class ActivityFilters extends JPanel {
     void setTopics(List<CommunityOption> options) {
         topics.removeAll();
         buttons.clear();
-        addTopic(ALL, "Explore");
-        addTopic("recommended", "For you");
+        addTopic(CommunityFeedController.RECOMMENDED, "For you");
+        addTopic(ALL, "All activities");
         options.forEach(option -> addTopic(option.getCommunityId(), option.getName()));
         highlight();
         topics.revalidate();
@@ -50,6 +51,9 @@ final class ActivityFilters extends JPanel {
         final JButton button = CampusStyle.button(name, () -> {
             selected = id;
             highlight();
+            if (CommunityFeedController.RECOMMENDED.equals(id) && "Past".equals(dates.getSelectedItem())) {
+                dates.setSelectedIndex(0);
+            }
             changed.run();
         }, false);
         buttons.put(id, button);
@@ -77,9 +81,8 @@ final class ActivityFilters extends JPanel {
         return dates.getSelectedIndex() == 1 || row.isOpenForJoin() == (dates.getSelectedIndex() == 0);
     }
 
-    void reset(int dateIndex) {
-        selected = ALL;
-        highlight();
+    void reset(String id, int dateIndex) {
+        select(id);
         dates.setSelectedIndex(dateIndex);
     }
 }

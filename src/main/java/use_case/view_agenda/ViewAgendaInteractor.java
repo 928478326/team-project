@@ -24,21 +24,28 @@ public final class ViewAgendaInteractor implements ViewAgendaInputBoundary {
     @Override
     public ViewAgendaOutputData load(String owner, boolean today) {
         final Instant now = clock.instant();
-        final List<AgendaEvent> all = events.findUpcomingEvents(owner, now, today);
+        final LocalDate date = now.atZone(clock.getZone()).toLocalDate();
         final ViewAgendaOutputData result;
         if (today) {
             final List<AgendaEvent> booked = new ArrayList<>();
+            final List<AgendaEvent> discoveries = new ArrayList<>();
             final List<AgendaEvent> suggestions = new ArrayList<>();
-            for (AgendaEvent event : all) {
+            final Instant midnight = date.atStartOfDay(clock.getZone()).toInstant();
+            for (AgendaEvent event : events.findUpcomingEvents(owner, midnight.minusMillis(1), true)) {
+                if (!event.getStartsAt().atZone(clock.getZone()).toLocalDate().equals(date)) {
+                    if (!event.isJoinedByCurrentUser() && discoveries.size() < 2) {
+                        discoveries.add(event);
+                    }
+                    continue;
+                }
                 if (event.isJoinedByCurrentUser()) {
                     booked.add(event);
                 }
-                else {
+                else if (event.getStartsAt().isAfter(now)) {
                     suggestions.add(event);
                 }
             }
             final String times = context.weeklyTimes(owner);
-            final LocalDate date = now.atZone(clock.getZone()).toLocalDate();
             final var scorer = context.eventScorer(owner);
             final Comparator<AgendaEvent> relevance = Comparator.comparingInt(event -> {
                 return scorer.applyAsInt(event.getCommunityId(), event.getStartsAt());
@@ -46,10 +53,11 @@ public final class ViewAgendaInteractor implements ViewAgendaInputBoundary {
             suggestions.sort(Comparator.comparing((AgendaEvent event) -> !fits(event, times, date))
                     .thenComparing(relevance.reversed()));
             final boolean available = !suggestions.isEmpty() && fits(suggestions.get(0), times, date);
-            result = new ViewAgendaOutputData(booked, suggestions, times, context.unanswered(owner, now), available);
+            result = new ViewAgendaOutputData(booked, suggestions, discoveries, times, available);
         }
         else {
-            result = new ViewAgendaOutputData(all, List.of(), "", 0, false);
+            result = new ViewAgendaOutputData(events.findUpcomingEvents(owner, now, false), List.of(), List.of(),
+                    "", false);
         }
         return result;
     }

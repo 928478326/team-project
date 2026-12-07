@@ -2,7 +2,9 @@ package interface_adapter.community;
 
 import java.time.ZoneId;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 import use_case.recommend_events.ActivityPreferences.Match;
 import use_case.recommend_events.RankedActivity;
@@ -21,13 +23,29 @@ public final class RecommendEventsPresenter implements RecommendEventsOutputBoun
 
     @Override
     public void present(RecommendEventsOutputData data) {
-        final List<CommunityEventsState.EventRow> rows = new ArrayList<>();
-        for (RankedActivity activity : data.getEvents()) {
+        presentFeed(data, data.getEvents(), List.of(), false);
+    }
+
+    /**
+     * Shows personal picks first and appends the rest of the catalog exactly once.
+     * @param data account and community labels for this request
+     * @param picks eligible featured activities
+     * @param catalog complete chronological listing
+     * @param online whether Gemini supplied these picks
+     */
+    public void presentFeed(RecommendEventsOutputData data, List<RankedActivity> picks,
+            List<CommunityEventsState.EventRow> catalog, boolean online) {
+        final Map<String, CommunityEventsState.EventRow> rows = new LinkedHashMap<>();
+        for (RankedActivity activity : picks) {
             final RecommendEventsOutputData.EventItem item = activity.getEvent();
             final String starts = BrowseEventsPresenter.formatTime(item.getStartsAt(), zone);
-            rows.add(new CommunityEventsState.EventRow(item, starts, data.getActor(),
-                    explain(activity.getMatch(), item.getCommunityName(), activity.isHistoryMatch())));
+            String reason = explain(activity.getMatch(), item.getCommunityName(), activity.isHistoryMatch());
+            if (online) {
+                reason += " Selected for you by Gemini.";
+            }
+            rows.put(item.getEventId(), new CommunityEventsState.EventRow(item, starts, data.getActor(), reason));
         }
+        catalog.forEach(row -> rows.putIfAbsent(row.getEventId(), row));
         final List<CommunityEventsState.CommunityOption> options = new ArrayList<>();
         data.getCommunities().forEach((id, name) -> options.add(new CommunityEventsState.CommunityOption(id, name)));
         final CommunityEventsState state = model.getState();
@@ -36,10 +54,15 @@ public final class RecommendEventsPresenter implements RecommendEventsOutputBoun
             state.setErrorMessage("");
         }
         state.setSelectedCommunityId(CommunityFeedController.RECOMMENDED);
-        state.setEvents(rows);
+        state.setEvents(List.copyOf(rows.values()));
         state.setCommunities(options);
         state.setClearCreateForm(false);
-        model.firePropertyChanged();
+        if (online) {
+            model.firePropertyChanged(CommunityEventsViewModel.REFINED_PICKS);
+        }
+        else {
+            model.firePropertyChanged();
+        }
         if (recovered) {
             model.firePropertyChanged(CommunityEventsViewModel.FEEDBACK_PROPERTY);
         }
@@ -65,8 +88,20 @@ public final class RecommendEventsPresenter implements RecommendEventsOutputBoun
 
     @Override
     public void fail(String message) {
+        showCatalogAfterFailure(message, List.of(), model.getState().getCommunities());
+    }
+
+    /**
+     * Keeps ordinary browsing available when personalization cannot be loaded.
+     * @param message load error
+     * @param catalog available activities
+     * @param communities available topic filters
+     */
+    public void showCatalogAfterFailure(String message, List<CommunityEventsState.EventRow> catalog,
+            List<CommunityEventsState.CommunityOption> communities) {
         final CommunityEventsState state = model.getState();
-        state.setEvents(List.of());
+        state.setEvents(catalog);
+        state.setCommunities(communities);
         state.setStatusMessage("");
         state.setRecommendationLoadError(message);
         state.setSelectedCommunityId(CommunityFeedController.RECOMMENDED);

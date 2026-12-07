@@ -57,7 +57,7 @@ public final class CheckConflictsInteractor implements CheckConflictsInputBounda
         final List<String> limitations = new ArrayList<>();
         final List<WeeklyClassTime> meetings = ClassTimes.parse(classes.loadClassTimes(userId));
         if (meetings.isEmpty()) {
-            limitations.add("No course times entered. Add your actual class times in Course Times.");
+            limitations.add("No course times entered. Add your class times under My plans.");
         }
         for (WeeklyClassTime meeting : meetings) {
             if (meeting.overlaps(target.getWindow(), zone)) {

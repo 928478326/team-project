@@ -15,13 +15,18 @@ import java.util.function.Predicate;
 import javax.swing.SwingUtilities;
 
 /** Swing test operations that run assertions and read controls on the event thread. */
-final class SwingTestSupport {
+public final class SwingTestSupport {
     private static final int WAIT_SECONDS = 5;
 
     private SwingTestSupport() {
     }
 
-    static void awaitControl(Callable<Boolean> ready) throws Exception {
+    /**
+     * Waits for an asynchronous update to reach Swing.
+     * @param ready condition evaluated on the event thread
+     * @throws Exception if the condition fails or waiting is interrupted
+     */
+    public static void awaitControl(Callable<Boolean> ready) throws Exception {
         final long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(WAIT_SECONDS);
         while (!onEdt(ready)) {
             assertTrue(System.nanoTime() < deadline, "Profile request did not finish");
@@ -29,7 +34,16 @@ final class SwingTestSupport {
         }
     }
 
-    static <T extends Component> T find(Container root, Class<T> type, Predicate<T> match) {
+    /**
+     * Locates a control in the component tree.
+     * @param <T> requested component type
+     * @param root search root
+     * @param type requested class
+     * @param match control selector
+     * @return the first matching control
+     * @throws AssertionError if the control is missing
+     */
+    public static <T extends Component> T find(Container root, Class<T> type, Predicate<T> match) {
         final T found = search(root, type, match);
         if (found == null) {
             throw new AssertionError("Missing " + type.getSimpleName());
@@ -53,7 +67,14 @@ final class SwingTestSupport {
         return found;
     }
 
-    static <T> T onEdt(Callable<T> call) throws Exception {
+    /**
+     * Runs an operation on the Swing event thread.
+     * @param <T> result type
+     * @param call operation to run
+     * @return operation result
+     * @throws Exception if the operation or dispatch fails
+     */
+    public static <T> T onEdt(Callable<T> call) throws Exception {
         final FutureTask<T> task = new FutureTask<>(call);
         SwingUtilities.invokeAndWait(task);
         return task.get();

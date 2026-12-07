@@ -5,6 +5,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.sql.Connection;
 import java.sql.DriverManager;
+import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
@@ -13,6 +14,9 @@ import java.util.Objects;
 import java.util.Properties;
 import java.util.Set;
 
+import data_access.demo.DemoActivities;
+import data_access.demo.DemoStudent;
+import data_access.social.CardStore;
 import entity.PasswordHasher;
 
 /**
@@ -140,10 +144,13 @@ public final class SqliteDatabase {
                 + "community_id TEXT NOT NULL REFERENCES communities(community_id), "
                 + "creator_id TEXT NOT NULL REFERENCES users(user_id), title TEXT NOT NULL, "
                 + "description TEXT NOT NULL, capacity INTEGER NOT NULL CHECK (capacity BETWEEN 1 AND 100), "
-                + "starts_at_ms INTEGER NOT NULL)");
+                + "starts_at_ms INTEGER NOT NULL, cancelled INTEGER NOT NULL DEFAULT 0)");
         sql.execute("CREATE TABLE IF NOT EXISTS participations (user_id TEXT NOT NULL REFERENCES users(user_id), "
                 + "event_id TEXT NOT NULL REFERENCES events(event_id), joined_at_ms INTEGER NOT NULL, "
                 + "PRIMARY KEY (user_id, event_id))");
+        if (!tableColumns(sql, "events").contains("cancelled")) {
+            sql.execute("ALTER TABLE events ADD COLUMN cancelled INTEGER NOT NULL DEFAULT 0");
+        }
         sql.execute("CREATE INDEX IF NOT EXISTS participants_by_event ON participations (event_id, user_id)");
         initializeRatings(sql);
         sql.execute("CREATE INDEX IF NOT EXISTS ratings_by_ratee ON buddy_ratings (ratee_id)");
@@ -180,15 +187,33 @@ public final class SqliteDatabase {
     }
 
     /**
-     * Seeds the 5 demo student accounts and initial demo data when the {@code users} table is empty.
-     *
-     * @param passwordHasher password hasher for demo account passwords
-     * @throws UnsupportedOperationException until the demo fixtures are implemented
+     * Adds missing sample accounts and installs the presentation setup in the same transaction.
+     * @param hasher password encoder for new sample accounts
+     * @throws IllegalStateException if the accounts or cards cannot be installed
      */
-    public void seedDemoDataIfEmpty(PasswordHasher passwordHasher) {
-        // TODO [Track A]: If SELECT COUNT(*) FROM users == 0, insert demo accounts
-        // (james, herry, gracie, henry, alex), sample events, participations, enrollments, ratings.
-        throw new UnsupportedOperationException("TODO [Track A]: Implement SqliteDatabase.seedDemoDataIfEmpty");
+    public void addSampleAccounts(PasswordHasher hasher) {
+        try (Connection connection = openConnection(); Statement transaction = connection.createStatement();
+                PreparedStatement existing = connection.prepareStatement(
+                        "SELECT 1 FROM users WHERE username=? OR user_id=?")) {
+            transaction.execute("BEGIN IMMEDIATE");
+            final SqliteSocialRows rows = new SqliteSocialRows(connection);
+            for (DemoStudent student : DemoStudent.values()) {
+                existing.setString(1, student.username());
+                existing.setString(2, student.id());
+                try (ResultSet found = existing.executeQuery()) {
+                    if (!found.next()) {
+                        SqliteUserDataAccess.insert(connection, student.account(hasher.hash(student.password())));
+                        CardStore.write(rows, student.id(), student.matchingCard());
+                    }
+                }
+            }
+            SqliteDemoSetup.install(connection, rows, hasher);
+            SqliteDemoActivities.install(connection, rows, java.time.LocalDate.now(DemoActivities.TORONTO));
+            transaction.execute("COMMIT");
+        }
+        catch (SQLException ex) {
+            throw new IllegalStateException("Could not initialize sample accounts.", ex);
+        }
     }
 
     private static void migrateUsersColumns(Statement sql) throws SQLException {

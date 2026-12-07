@@ -4,6 +4,7 @@ import java.time.Clock;
 import java.time.ZoneId;
 import java.util.concurrent.Executor;
 import java.util.concurrent.Executors;
+import java.util.function.Predicate;
 
 import javax.swing.SwingUtilities;
 
@@ -28,7 +29,7 @@ final class NotificationFeature {
     }
 
     static void install(MainShellView shell, SessionViewModel session, DataAccessBundle bundle,
-            ZoneId zoneId, Clock clock) {
+            ZoneId zoneId, Clock clock, Predicate<String> feedback) {
         final NotificationViewModel model = new NotificationViewModel(session, NotificationFeature::runOnEdt);
         final Executor worker = Executors.newSingleThreadExecutor(task -> {
             final Thread thread = new Thread(task, "notification-worker");
@@ -43,7 +44,7 @@ final class NotificationFeature {
                         new MarkNotificationReadPresenter(model)));
         final NotificationPanel panel = new NotificationPanel(model, viewController, readController, worker);
         configureReminders(panel, model, viewController, bundle, clock);
-        panel.setOpenAction(new NotificationRoutes(shell)::open);
+        panel.setOpenAction(new NotificationRoutes(shell, feedback)::open);
         shell.addFeatureTab(NotificationViewModel.VIEW_NAME, "Notifications", panel, panel::refreshData);
         final NotificationBell bell = new NotificationBell(model,
                 () -> {

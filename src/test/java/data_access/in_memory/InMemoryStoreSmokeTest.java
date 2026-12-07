@@ -18,13 +18,13 @@ import use_case.join_event.JoinEventDataAccessInterface;
 class InMemoryStoreSmokeTest {
 
     @Test
-    void testSeededStoreContainsFiveDemoAccountsAndFiveCommunities() {
+    void testSeededStoreContainsEightDemoAccountsAndFiveCommunities() {
         final Sha256PasswordHasher hasher = new Sha256PasswordHasher();
         final InMemoryCampusBuddyStore store = InMemoryCampusBuddyStore.createSeeded(hasher);
         final InMemoryUserDataAccess userDao = new InMemoryUserDataAccess(store);
         final InMemoryEventDataAccess eventDao = new InMemoryEventDataAccess(store);
 
-        assertEquals(5, store.usersById().size());
+        assertEquals(8, store.usersById().size());
         assertTrue(userDao.existsByUsername("james"));
         assertTrue(userDao.existsByUsername("herry"));
         assertTrue(userDao.existsByUsername("gracie"));

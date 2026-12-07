@@ -22,18 +22,59 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 import app.SqliteDataAccessBundle;
+import data_access.demo.DemoStudent;
+import data_access.social.CardStore;
+import data_access.social.MessageStore;
 import entity.CommonUserFactory;
 import entity.LlmPersona;
 import entity.PrivateProfile;
 import entity.PublicProfile;
 import entity.User;
 import entity.WeekendStyle;
+import use_case.social_profile.ProfileForm;
 
 class SqliteAccountTest {
 
     private static final int TIMEOUT_SECONDS = 10;
     private static final int LEGACY_USERNAME_LENGTH = 81;
     private static final int LEGACY_BIO_LENGTH = 520;
+
+    @Test
+    void upgradesOriginalHenryCredentialsAndPreservesTheNewInboxAcrossRestarts(@TempDir Path directory) {
+        final String path = directory.resolve("campus.db").toString();
+        final var previous = new SqliteDataAccessBundle(path);
+        final DemoStudent henry = DemoStudent.HENRY;
+        assertTrue(previous.signupDataAccess().saveUser(henry.account(previous.passwordHasher().hash("pass1234"))));
+        new CardStore(previous.socialTransactions()).write(henry.id(), henry.matchingCard());
+        final var upgraded = SqliteDataAccessBundle.withSampleAccounts(path);
+        final String hash = upgraded.loginDataAccess().findByUsername(henry.username()).orElseThrow().getPasswordHash();
+        assertTrue(upgraded.passwordHasher().matches("12345678", hash));
+        assertFalse(upgraded.passwordHasher().matches("pass1234", hash));
+        final var reopened = SqliteDataAccessBundle.withSampleAccounts(path);
+        assertEquals(hash, reopened.loginDataAccess().findByUsername(henry.username()).orElseThrow().getPasswordHash());
+        assertEquals(Set.of("u-gracie", "u-james", "u-herry"),
+                new MessageStore(reopened.socialTransactions()).contacts(henry.id()).keySet());
+    }
+
+    @Test
+    void installingSampleStudentsPreservesExistingIdentitiesAndEditedCards(@TempDir Path directory) {
+        final String path = directory.resolve("campus.db").toString();
+        final var original = new SqliteDataAccessBundle(path);
+        final User existing = new CommonUserFactory().create("prior-user", "henry", "original hash");
+        assertTrue(original.signupDataAccess().saveUser(existing));
+        final var campus = SqliteDataAccessBundle.withSampleAccounts(path);
+        assertTrue(campus.editProfileDataAccess().findUserById(DemoStudent.HENRY.id()).isEmpty());
+        assertTrue(new MessageStore(campus.socialTransactions()).contacts(existing.getUserId()).isEmpty());
+        assertEquals("original hash", campus.loginDataAccess().findByUsername("henry").orElseThrow().getPasswordHash());
+        final String id = DemoStudent.MAYA.id();
+        final var cards = new CardStore(campus.socialTransactions());
+        final ProfileForm initial = cards.read(id);
+        final var edited = new ProfileForm(initial.getGoals(), initial.getInterests(), initial.getFormats(),
+                ProfileForm.PRIVATE, "Updated profile", initial.getPhotos(), initial.getAvailability());
+        cards.write(id, edited);
+        final var reopened = SqliteDataAccessBundle.withSampleAccounts(path);
+        assertTrue(new CardStore(reopened.socialTransactions()).read(id).hasSameAnswers(edited));
+    }
 
     @Test
     void reopeningTheDatabasePreservesTheRegisteredIdentity(@TempDir Path directory) {

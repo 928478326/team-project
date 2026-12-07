@@ -26,6 +26,16 @@ public final class MessageInteractor implements MessageInputBoundary {
     }
 
     @Override
+    public List<MessageItem> lines(String actor, String peer) {
+        return store.lines(actor, peer);
+    }
+
+    @Override
+    public Map<String, String> previews(String actor) {
+        return store.previews(actor);
+    }
+
+    @Override
     public void send(String actor, String peer, String message) {
         final String text = message.strip();
         if (text.isEmpty() || text.length() > MAX_LENGTH || actor.equals(peer)) {

@@ -3,16 +3,16 @@ package view;
 import java.awt.BorderLayout;
 import java.awt.Component;
 import java.awt.Dimension;
-import java.awt.GridLayout;
+import java.awt.Font;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.YearMonth;
-import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
-import java.util.concurrent.CompletableFuture;
 import java.util.function.Consumer;
-import java.util.function.Function;
 
 import javax.swing.BorderFactory;
 import javax.swing.Box;
@@ -20,28 +20,22 @@ import javax.swing.JButton;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.SwingConstants;
-import javax.swing.SwingUtilities;
 
 import interface_adapter.calendar.CalendarState.CalendarEventRow;
 import interface_adapter.calendar.CalendarState.HolidayRow;
-import interface_adapter.community.CommunityEventsState.EventRow;
 
-/** Two scrollable agendas keep the current month and future bookings in reach at the same time. */
+/** Bookings for the selected month, with earlier meetups in reverse chronological order. */
 final class CalendarSidebar extends JPanel {
     private static final int WIDTH = 275;
     private static final DateTimeFormatter HOLIDAY_DATE = DateTimeFormatter.ofPattern("EEE MMM d", Locale.ENGLISH);
     private static final DateTimeFormatter BOOKING_DATE =
             DateTimeFormatter.ofPattern("EEE MMM d, yyyy", Locale.ENGLISH);
-    private static final DateTimeFormatter START_TIME = DateTimeFormatter.ofPattern("HH:mm", Locale.ENGLISH);
-    private int generation;
     private final JPanel monthList = AgendaCards.column();
-    private final JPanel upcomingList = AgendaCards.column();
 
     CalendarSidebar() {
-        super(new GridLayout(2, 1, 0, CampusStyle.GAP));
+        super(new BorderLayout());
         setPreferredSize(new Dimension(WIDTH, 0));
-        add(section("Upcoming", upcomingList));
-        add(section("This month", monthList));
+        add(section("Month agenda", monthList));
     }
 
     private static JPanel section(String title, JPanel list) {
@@ -57,74 +51,67 @@ final class CalendarSidebar extends JPanel {
         return section;
     }
 
-    void clearUpcoming(String message) {
-        generation++;
-        upcomingMessage(message);
-    }
-
-    void loadUpcoming(String owner, Function<String, List<EventRow>> source, Consumer<EventRow> open, ZoneId zone) {
-        final int request = ++generation;
-        upcomingMessage("Loading upcoming activities...");
-        CompletableFuture.supplyAsync(() -> source.apply(owner)).whenCompleteAsync((events, error) -> {
-            if (request == generation && error == null) {
-                showUpcoming(events, open, zone);
-            }
-            else if (request == generation) {
-                offerRetry(() -> loadUpcoming(owner, source, open, zone));
-            }
-        }, SwingUtilities::invokeLater);
-    }
-
-    private void offerRetry(Runnable retry) {
-        upcomingMessage("Could not load upcoming activities.");
-        upcomingList.add(CampusStyle.button("Try again", retry, false));
-        refresh(upcomingList);
-    }
-
-    static String upcomingTime(EventRow row, ZoneId zone) {
-        final var start = row.getStartsAt().atZone(zone);
-        return activityTime(start.toLocalDate(), start.format(START_TIME));
-    }
-
     static String activityTime(LocalDate date, String time) {
         return date.format(BOOKING_DATE) + " at " + time;
     }
 
-    private void upcomingMessage(String message) {
-        upcomingList.removeAll();
-        addLine(upcomingList, message);
-        refresh(upcomingList);
-    }
-
-    private void showUpcoming(List<EventRow> events, Consumer<EventRow> open, ZoneId zone) {
-        upcomingList.removeAll();
-        for (EventRow row : events) {
-            addActivity(upcomingList, upcomingTime(row, zone), row.getTitle(), () -> open.accept(row));
-        }
-        if (events.isEmpty()) {
-            addLine(upcomingList, "No upcoming activities.");
-        }
-        refresh(upcomingList);
-    }
-
-    void showMonth(YearMonth month, List<CalendarEventRow> events, List<HolidayRow> holidays,
+    void showMonth(YearMonth month, List<CalendarEventRow> events, List<HolidayRow> holidays, Instant now,
             Consumer<CalendarEventRow> open) {
         monthList.removeAll();
+        final List<CalendarEventRow> past = new ArrayList<>();
+        final List<CalendarEventRow> future = new ArrayList<>();
         for (CalendarEventRow row : events) {
-            addActivity(monthList, row.getFormattedDateTime() + "  /  " + row.getCommunityName(), row.getTitle(),
-                    () -> open.accept(row));
+            if (row.getStartsAt().isAfter(now)) {
+                future.add(row);
+            }
+            else {
+                past.add(row);
+            }
         }
+        Collections.reverse(past);
+        addGroup("Coming up", future, open);
+        addGroup("Past meetups", past, open);
         if (events.isEmpty()) {
-            addLine(monthList, "No activities this month.");
+            addLine(monthList, "No activities booked this month.");
         }
         if (!holidays.isEmpty()) {
-            addLine(monthList, "Ontario holidays");
+            heading("Ontario holidays");
             for (HolidayRow holiday : holidays) {
                 addLine(monthList, month.atDay(holiday.getDayOfMonth()).format(HOLIDAY_DATE) + "  "
                         + holiday.getName());
             }
         }
         refresh(monthList);
+    }
+
+    void loadingMonth() {
+        monthList.removeAll();
+        addLine(monthList, "Loading bookings...");
+        refresh(monthList);
+    }
+
+    void reportError() {
+        monthList.removeAll();
+        addLine(monthList, "Bookings unavailable.");
+        refresh(monthList);
+    }
+
+    private void addGroup(String title, List<CalendarEventRow> events, Consumer<CalendarEventRow> open) {
+        if (!events.isEmpty()) {
+            heading(title);
+            for (CalendarEventRow row : events) {
+                addActivity(monthList, row.getFormattedDateTime(), row.getTitle(), () -> open.accept(row));
+            }
+        }
+    }
+
+    private void heading(String title) {
+        final var heading = CampusStyle.label(title, CampusStyle.BODY, false);
+        heading.setFont(heading.getFont().deriveFont(Font.BOLD));
+        heading.setAlignmentX(Component.LEFT_ALIGNMENT);
+        monthList.add(Box.createVerticalStrut(CampusStyle.GAP));
+        monthList.add(heading);
+        monthList.add(Box.createVerticalStrut(CampusStyle.GAP));
     }
 
     private static void addLine(JPanel list, String text) {
@@ -141,6 +128,7 @@ final class CalendarSidebar extends JPanel {
         button.setHorizontalAlignment(SwingConstants.LEADING);
         button.setAlignmentX(Component.LEFT_ALIGNMENT);
         button.setToolTipText(title);
+        button.getAccessibleContext().setAccessibleName(title + ", " + when);
         button.setMaximumSize(new Dimension(Integer.MAX_VALUE, button.getPreferredSize().height));
         list.add(button);
         list.add(Box.createVerticalStrut(CampusStyle.GAP));

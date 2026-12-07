@@ -14,6 +14,7 @@ public final class NotificationBell extends JButton {
     public NotificationBell(NotificationViewModel viewModel, Runnable onOpen) {
         this.viewModel = Objects.requireNonNull(viewModel);
         Objects.requireNonNull(onOpen);
+        CampusButtonStyle.install(this);
         setName("notificationBell");
         setToolTipText("Open notification center");
         addActionListener(event -> {
@@ -26,7 +27,10 @@ public final class NotificationBell extends JButton {
     }
 
     private void refreshLabel() {
-        setText(BELL + " Notifications (" + viewModel.getState().getUnreadCount() + ")");
+        final long unread = viewModel.getState().getUnreadCount();
+        setText(BELL + " (" + unread + ")");
+        getAccessibleContext().setAccessibleName("Notifications (" + unread + ")");
+        setToolTipText("Notifications (" + unread + " unread)");
         setEnabled(!viewModel.currentUserId().isEmpty());
     }
 }

@@ -32,4 +32,12 @@ public interface ProfileInputBoundary {
      * @return public details of the still-eligible student
      */
     ProfileCard introduction(String viewer, String target);
+
+    /**
+     * Opens a profile from the ranked list after checking its current eligibility.
+     * @param viewer signed-in student
+     * @param target selected student
+     * @return current public profile
+     */
+    ProfileCard recommendedProfile(String viewer, String target);
 }

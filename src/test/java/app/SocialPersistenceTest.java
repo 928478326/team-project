@@ -91,6 +91,11 @@ class SocialPersistenceTest {
         assertEquals(List.of("You: Hello!", "buddy: Meet at Robarts?"), newInbox.thread(OWNER, PEER));
         assertEquals(List.of("reader: Hello!", "You: Meet at Robarts?"), newInbox.thread(PEER, OWNER));
         assertEquals(Set.of(PEER), newInbox.inbox(OWNER).keySet());
+        assertEquals("Meet at Robarts?", newInbox.previews(OWNER).get(PEER));
+        assertEquals("You: Meet at Robarts?", newInbox.previews(PEER).get(OWNER));
+        assertTrue(newInbox.lines(OWNER, PEER).get(0).isOutgoing());
+        assertFalse(newInbox.lines(PEER, OWNER).get(0).isOutgoing());
+        assertEquals(NOW, newInbox.lines(OWNER, PEER).get(0).getTime());
         assertThrows(IllegalArgumentException.class, () -> newInbox.thread("hidden", PEER));
         final var newProfiles = new ProfileInteractor(new CardStore(reopened.socialTransactions()));
         assertEquals(List.of(photo), newProfiles.edit(PEER).getPhotos());
@@ -101,11 +106,11 @@ class SocialPersistenceTest {
     }
 
     @Test
-    void twoInstancesCanOnlyClaimOneBatchAndCutoffIsInclusive(@TempDir Path folder) throws Exception {
+    void concurrentSignInsRotateThreeCardsAndDecisionsSurviveLaterRounds(@TempDir Path folder) throws Exception {
         final String file = folder.resolve("campus.db").toString();
         final var first = new SqliteDataAccessBundle(file);
         final var profiles = new ProfileInteractor(new CardStore(first.socialTransactions()));
-        for (String id : List.of(OWNER, "alpha", "bravo", "charlie", "delta", "echo")) {
+        for (String id : List.of(OWNER, "alpha", "bravo", "charlie", "delta", "echo", "foxtrot")) {
             first.signupDataAccess().saveUser(new CommonUserFactory().create(id, id, "demo hash"));
             profiles.save(id, profiles.edit(id), form(ProfileForm.MATCH, List.of(samplePhoto())));
         }
@@ -124,20 +129,20 @@ class SocialPersistenceTest {
         finally {
             pool.shutdownNow();
         }
-        assertEquals(3, new HashSet<>(seen).size());
-        assertEquals(3, seen.size());
-        final String peer = seen.get(0);
+        assertEquals(6, new HashSet<>(seen).size());
+        assertEquals(6, seen.size());
+        final List<String> next = new DiscoveryInteractor(other, CLOCK).enter(OWNER);
+        assertEquals(3, new HashSet<>(next).size());
+        final String peer = next.get(0);
+        final String closed = seen.stream().filter(id -> !next.contains(id)).findFirst().orElseThrow();
+        assertThrows(IllegalArgumentException.class, () -> store.choose(OWNER, closed, true, NOW));
         final int prior = new DiscoveryStore(first.socialTransactions()).eventScorer(OWNER).applyAsInt(INTEREST, NOW);
         new DiscoveryInteractor(store, CLOCK).decide(OWNER, peer, false);
         assertEquals(prior, new DiscoveryStore(first.socialTransactions()).eventScorer(OWNER)
                 .applyAsInt(INTEREST, NOW));
-        final Instant boundary = NOW.plus(DiscoveryInteractor.INTERVAL);
-        assertTrue(new DiscoveryInteractor(store, Clock.fixed(boundary.minusMillis(1), ZoneOffset.UTC))
-                .enter(OWNER).isEmpty());
-        final List<String> next = new DiscoveryInteractor(other, Clock.fixed(boundary, ZoneOffset.UTC)).enter(OWNER);
-        assertEquals(2, next.size());
-        assertFalse(next.stream().anyMatch(seen::contains));
-        assertThrows(IllegalArgumentException.class, () -> store.choose(OWNER, seen.get(1), true, boundary));
+        final List<String> later = new DiscoveryInteractor(other, CLOCK).enter(OWNER);
+        assertEquals(3, later.size());
+        assertFalse(later.contains(peer));
     }
 
     @Test

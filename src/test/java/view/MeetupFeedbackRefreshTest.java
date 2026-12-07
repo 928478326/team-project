@@ -30,7 +30,7 @@ import use_case.view_rateable_buddies.ViewRateableBuddiesOutputData.SharedMeetup
 class MeetupFeedbackRefreshTest {
     private final List<RateableBuddyItem> available = new CopyOnWriteArrayList<>();
     private BuddyRatingView view;
-    private BuddyRatingTable table;
+    private MeetupBuddyPicker picker;
     private JPanel host;
 
     @Test
@@ -38,22 +38,22 @@ class MeetupFeedbackRefreshTest {
         available.add(pending("first"));
         try {
             onEdt(this::openRatings);
-            awaitControl(() -> table.getRowCount() == 1 && table.isEnabled());
+            awaitControl(() -> picker.getItemCount() == 1 && picker.isEnabled());
             onEdt(() -> {
                 assertTrue(view.isShowing());
-                find(view, JButton.class, item -> "Finish meetup".equals(item.getText())).doClick();
+                find(view, JButton.class, item -> "We met".equals(item.getText())).doClick();
                 combo("Recommendation score").setSelectedItem(5);
                 view.setVisible(false);
                 assertFalse(view.isShowing());
-                available.add(0, pending("second"));
+                addNewParticipants();
                 view.refreshData();
                 return null;
             });
-            awaitControl(() -> table.getRowCount() == 2 && table.isEnabled());
+            awaitControl(() -> picker.getItemCount() == 2 && picker.isEnabled());
             onEdt(() -> {
                 view.setVisible(true);
-                assertEquals("second", table.getValueAt(0, 1));
-                assertEquals("first", table.selectedBuddy().getEventId());
+                assertEquals("Morgan", picker.getItemAt(0));
+                assertEquals("first", picker.selectedBuddy().getEventId());
                 assertTrue(combo("Recommendation score").isShowing());
                 assertEquals(5, combo("Recommendation score").getSelectedItem());
                 return null;
@@ -69,6 +69,12 @@ class MeetupFeedbackRefreshTest {
         }
     }
 
+    private void addNewParticipants() {
+        available.add(0, pending("second"));
+        available.add(0, new RateableBuddyItem(new SharedMeetup("first", "first", Instant.EPOCH),
+                "other-buddy", "Morgan", null));
+    }
+
     private Void openRatings() {
         final BuddyRatingViewModel model = new BuddyRatingViewModel();
         final SessionViewModel session = new SessionViewModel();
@@ -77,11 +83,12 @@ class MeetupFeedbackRefreshTest {
         view = new BuddyRatingView(model, session);
         view.setViewRateableBuddiesController(new ViewRateableBuddiesController(
                 input -> presenter.prepareSuccessView(new ViewRateableBuddiesOutputData(available))));
-        host = new JPanel();
-        host.add(view);
+        final MainShellView shell = new MainShellView(session);
+        shell.addFeatureTab("calendar", "Calendar", new JPanel(), null);
+        host = shell;
         host.addNotify();
-        table = find(view, BuddyRatingTable.class, item -> true);
-        view.refreshData();
+        view.openEvent(shell, "first", "first", "Back to calendar");
+        picker = find(view, MeetupBuddyPicker.class, item -> true);
         return null;
     }
 

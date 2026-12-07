@@ -53,6 +53,14 @@ public final class CardStore implements ProfileDataAccessInterface {
     }
 
     @Override
+    public ProfileCard recommendedProfile(String actor, String peer) {
+        return transactions.transact(false, rows -> {
+            IntroductionStore.requireEligible(rows, actor, peer, clock.instant());
+            return new ProfileCard(peer, rows.name(peer), read(rows, peer));
+        });
+    }
+
+    @Override
     public ProfileCard introduction(String actor, String peer) {
         return transactions.transact(false, rows -> {
             IntroductionStore.activeCard(rows, actor, peer, clock.instant());
@@ -86,10 +94,19 @@ public final class CardStore implements ProfileDataAccessInterface {
      * @param form profile for the account
      */
     public void write(String id, ProfileForm form) {
-        transactions.transact(true, rows -> write(rows, id, form));
+        transactions.transact(true, rows -> {
+            write(rows, id, form);
+            return null;
+        });
     }
 
-    private static Void write(SocialRows rows, String id, ProfileForm form) {
+    /**
+     * Writes matching answers and roster eligibility in the caller's account transaction.
+     * @param rows transaction-local campus data
+     * @param id account ID
+     * @param form matching questionnaire
+     */
+    public static void write(SocialRows rows, String id, ProfileForm form) {
         final JSONObject meta = new JSONObject().put(GOALS, new JSONArray(form.getGoals()))
                 .put(FORMATS, new JSONArray(form.getFormats())).put(VISIBILITY, form.getVisibility())
                 .put(TIMES, form.getAvailability().getTimes()).put(PLACE, form.getAvailability().getPlace());
@@ -98,7 +115,6 @@ public final class CardStore implements ProfileDataAccessInterface {
         rows.put(GALLERY, id, "photos", new JSONArray(form.getPhotos()).toString());
         rows.put("roster", "", id, Boolean.toString(ProfileForm.MATCH.equals(form.getVisibility())
                 && !form.getPhotos().isEmpty()));
-        return null;
     }
 
     @Override

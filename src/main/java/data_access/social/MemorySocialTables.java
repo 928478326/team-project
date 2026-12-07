@@ -4,6 +4,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
+import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -12,6 +13,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.function.Function;
 
+import data_access.demo.DemoStudent;
 import data_access.in_memory.InMemoryCampusBuddyStore;
 import entity.ActivityEvidence;
 import entity.ActivityEvidence.Kind;
@@ -30,6 +32,21 @@ public final class MemorySocialTables implements SocialTransactions, SocialRows 
 
     public MemorySocialTables(InMemoryCampusBuddyStore accounts) {
         this.accounts = accounts;
+    }
+
+    /**
+     * Opens the temporary social directory with matching cards for its seeded accounts.
+     * @param accounts sample student directory
+     * @return the directory with its initial cards
+     */
+    public static MemorySocialTables withSampleCards(InMemoryCampusBuddyStore accounts) {
+        final var tables = new MemorySocialTables(accounts);
+        final var cards = new CardStore(tables);
+        for (DemoStudent student : DemoStudent.values()) {
+            cards.write(student.id(), student.matchingCard());
+        }
+        DemoConversations.install(tables, EnumSet.allOf(DemoStudent.class));
+        return tables;
     }
 
     @Override

@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static view.SwingTestSupport.awaitControl;
 import static view.SwingTestSupport.find;
 import static view.SwingTestSupport.onEdt;
+import static view.SwingTestSupport.search;
 
 import java.awt.GraphicsEnvironment;
 import java.nio.file.Path;
@@ -29,6 +30,7 @@ import entity.Event;
 
 /** Exercises the finish action, survey controls and restart against the same SQLite file. */
 class MeetupSurveySqliteTest {
+    private static final Clock CLOCK = Clock.fixed(Instant.parse("2027-01-06T18:00:00Z"), AppBuilder.TORONTO_ZONE);
     private static final String AUTHOR = "gracie";
     private static final String BUDDY = "henry";
     private static final String OTHER = "Quiet venues";
@@ -50,7 +52,7 @@ class MeetupSurveySqliteTest {
                 return null;
             });
             awaitControl(() -> {
-                return !finish().isVisible() && !save().isEnabled()
+                return combo(FOCUS).isEnabled() && !finish().isVisible() && !save().isEnabled()
                         && data.recommendBuddiesDataAccess().findAllRatings().size() == 1;
             });
             close();
@@ -64,10 +66,13 @@ class MeetupSurveySqliteTest {
                 save().doClick();
                 return null;
             });
-            awaitControl(() -> data.recommendBuddiesDataAccess().findAllRatings().get(0).getScore() == 4);
-            assertTrue(data.viewRateableBuddiesDataAccess().findRateableBuddies(AUTHOR, Instant.now())
+            awaitControl(() -> {
+                return combo(FOCUS).isEnabled() && data.recommendBuddiesDataAccess().findAllRatings()
+                        .get(0).getScore() == 4;
+            });
+            assertTrue(data.viewRateableBuddiesDataAccess().findRateableBuddies(AUTHOR, CLOCK.instant())
                     .get(0).isAnswered());
-            assertFalse(data.viewRateableBuddiesDataAccess().findRateableBuddies(BUDDY, Instant.now())
+            assertFalse(data.viewRateableBuddiesDataAccess().findRateableBuddies(BUDDY, CLOCK.instant())
                     .get(0).isAnswered());
         }
         finally {
@@ -91,7 +96,7 @@ class MeetupSurveySqliteTest {
         for (String user : List.of(AUTHOR, BUDDY)) {
             assertTrue(data.signupDataAccess().saveUser(new CommonUserFactory().create(user, user, "demo-hash")));
         }
-        final Instant start = Instant.EPOCH;
+        final Instant start = Instant.parse("2026-12-02T19:00:00Z");
         final Event meetup = new Event("study-1", "study", AUTHOR, "Study meetup", "", 2, start);
         data.createEventDataAccess().saveEvent(meetup);
         for (String user : List.of(AUTHOR, BUDDY)) {
@@ -101,9 +106,10 @@ class MeetupSurveySqliteTest {
 
     private void launch(SqliteDataAccessBundle data) throws Exception {
         frame = onEdt(() -> {
-            final JFrame window = new AppBuilder(data, Clock.systemUTC(), AppBuilder.TORONTO_ZONE)
-                    .addAccountAndShellViews().addCourseMatchAndRatingViews()
-                    .addAuthUseCases().addCourseMatchAndRatingUseCases().preAuthenticateDevUser(AUTHOR).build();
+            final JFrame window = new AppBuilder(data, CLOCK, AppBuilder.TORONTO_ZONE)
+                    .addAccountAndShellViews().addCommunityAndCalendarViews().addCourseMatchAndRatingViews()
+                    .addAuthUseCases().addCommunityAndCalendarUseCases().addCourseMatchAndRatingUseCases()
+                    .preAuthenticateDevUser(AUTHOR).build();
             window.pack();
             window.setVisible(true);
             return window;
@@ -111,14 +117,32 @@ class MeetupSurveySqliteTest {
     }
 
     private void openRatings() throws Exception {
+        clickVisible("My plans");
+        awaitControl(() -> {
+            return search(frame, CalendarMonthPicker.class, picker -> picker.isShowing() && picker.isEnabled()) != null;
+        });
         onEdt(() -> {
-            find(frame, MainShellView.class, shell -> true).showTab(CampusRoute.RATINGS.key());
+            find(frame, CalendarMonthPicker.class, picker -> picker.isShowing()).doClick();
+            return null;
+        });
+        for (String label : List.of("Previous year", "Dec", "Study meetup", "Meetup feedback")) {
+            clickVisible(label);
+        }
+    }
+
+    private void clickVisible(String label) throws Exception {
+        awaitControl(() -> {
+            return search(frame, JButton.class, button -> button.isShowing() && label.equals(button.getText()))
+                    != null;
+        });
+        onEdt(() -> {
+            find(frame, JButton.class, button -> button.isShowing() && label.equals(button.getText())).doClick();
             return null;
         });
     }
 
     private JButton finish() {
-        return find(frame, JButton.class, button -> "Finish meetup".equals(button.getText()));
+        return find(frame, JButton.class, button -> "We met".equals(button.getText()));
     }
 
     private JButton save() {

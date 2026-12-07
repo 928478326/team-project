@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.awt.Component;
 import java.awt.Container;
+import java.time.Clock;
 import java.time.Instant;
 import java.time.YearMonth;
 import java.time.ZoneId;
@@ -50,13 +51,13 @@ class CalendarViewSessionTest {
     void lateResultForThePreviousStudentNeverReachesTheNextStudent() throws Exception {
         final CalendarView[] holder = new CalendarView[1];
         SwingUtilities.invokeAndWait(() -> {
-            holder[0] = new CalendarView(calendarViewModel, session);
+            holder[0] = new CalendarView(calendarViewModel, session, Clock.system(TORONTO));
             holder[0].setViewCalendarController(new ViewCalendarController(new ViewCalendarInteractor(
                     new SlowForAliceDataAccess(), (year, country) -> List.of(), (events, zone, path) -> { },
                     new ViewCalendarPresenter(calendarViewModel, session, SwingUtilities::invokeLater), TORONTO)));
         });
         final CalendarView view = holder[0];
-        final JButton nextMonth = findButton(view, "Next >");
+        final JButton nextMonth = findButton(view, "Next");
 
         signIn(ALICE);
         SwingUtilities.invokeAndWait(view::refreshData);
@@ -88,13 +89,13 @@ class CalendarViewSessionTest {
         final CalendarView[] calendar = new CalendarView[1];
         SwingUtilities.invokeAndWait(() -> {
             final MainShellView shell = new MainShellView(session);
-            calendar[0] = new CalendarView(calendarViewModel, session);
+            calendar[0] = new CalendarView(calendarViewModel, session, Clock.system(TORONTO));
             calendar[0].setViewCalendarController(new ViewCalendarController(new ViewCalendarInteractor(
                     new SlowForAliceDataAccess(), (year, country) -> List.of(), (events, zone, path) -> { },
                     new ViewCalendarPresenter(calendarViewModel, session, SwingUtilities::invokeLater), TORONTO)));
             shell.addFeatureTab("calendar", "Calendar", calendar[0], calendar[0]::refreshData);
         });
-        final JButton nextMonth = findButton(calendar[0], "Next >");
+        final JButton nextMonth = findButton(calendar[0], "Next");
         try {
             signIn(ALICE);
             SwingUtilities.invokeAndWait(() -> {

@@ -1,6 +1,7 @@
 package interface_adapter.calendar;
 
 import java.time.DateTimeException;
+import java.time.Instant;
 import java.time.YearMonth;
 import java.time.ZoneId;
 import java.util.ArrayList;
@@ -134,6 +135,7 @@ public final class CalendarState {
         private final String title;
         private final int dayOfMonth;
         private final String timeText;
+        private final Instant startsAt;
 
         /**
          * Creates a row.
@@ -143,6 +145,7 @@ public final class CalendarState {
          * @param communityName community display name
          * @param title event title
          * @param dayOfMonth local day of the month (1..31) the event starts on
+         * @param startsAt exact start for comparing bookings with the campus clock
          * @param timeText local start time, e.g. {@code 14:00}
          */
         public CalendarEventRow(
@@ -151,13 +154,14 @@ public final class CalendarState {
                 String communityName,
                 String title,
                 int dayOfMonth,
-                String timeText) {
+                String timeText, Instant startsAt) {
             this.eventId = eventId;
             this.formattedDateTime = formattedDateTime;
             this.communityName = communityName;
             this.title = title;
             this.dayOfMonth = dayOfMonth;
             this.timeText = timeText;
+            this.startsAt = startsAt;
         }
 
         public String getEventId() {
@@ -178,6 +182,10 @@ public final class CalendarState {
 
         public int getDayOfMonth() {
             return dayOfMonth;
+        }
+
+        public Instant getStartsAt() {
+            return startsAt;
         }
 
         public String getTimeText() {

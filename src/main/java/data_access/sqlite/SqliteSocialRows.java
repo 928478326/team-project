@@ -61,6 +61,18 @@ final class SqliteSocialRows implements SocialRows {
     }
 
     @Override
+    public int count(String bucket, String owner) {
+        try (PreparedStatement sql = prepare("SELECT COUNT(*) FROM social_data WHERE bucket=? AND owner=?",
+                bucket, owner); ResultSet row = sql.executeQuery()) {
+            row.next();
+            return row.getInt(1);
+        }
+        catch (SQLException ex) {
+            throw failure(ex);
+        }
+    }
+
+    @Override
     public void put(String bucket, String owner, String key, String value) {
         try (PreparedStatement sql = prepare("INSERT INTO social_data(bucket,owner,item,value) VALUES(?,?,?,?) "
                 + "ON CONFLICT(bucket,owner,item) DO UPDATE SET value=excluded.value", bucket, owner, key, value)) {

@@ -16,11 +16,13 @@ import interface_adapter.ViewModel;
  * <p><b>Owner: Track B (Community &amp; Calendar Lead)</b>
  */
 public final class CommunityEventsViewModel extends ViewModel<CommunityEventsState> {
+    public static final String LOADING_PICKS = "loadingPicks";
 
     public static final String VIEW_NAME = "community_events";
 
     /** Property fired when {@link CommunityEventsState#getStatusMessage()} or the error changes. */
     public static final String FEEDBACK_PROPERTY = "feedback";
+    public static final String REFINED_PICKS = "refinedPicks";
 
     public CommunityEventsViewModel() {
         super(VIEW_NAME);
