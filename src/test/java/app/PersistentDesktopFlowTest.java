@@ -62,7 +62,6 @@ class PersistentDesktopFlowTest {
                 login(second, contact);
                 onEdt(() -> {
                     click(second, "Activities");
-                    click(second, "Explore");
                     label(second, EVENT);
                     replyToHenry(second, contact);
                     click(second, "Profile");
@@ -152,8 +151,10 @@ class PersistentDesktopFlowTest {
     }
 
     private static void historyContains(JFrame frame, String text) {
-        final var history = find(frame, JTextArea.class, area -> area.isShowing() && !area.isEditable());
-        assertTrue(history.getText().contains(text), history.getText());
+        find(frame, JTextArea.class, area -> {
+            return area.isShowing() && !area.isEditable()
+                    && text.equals(area.getAccessibleContext().getAccessibleName());
+        });
     }
 
     private static void label(JFrame frame, String text) {

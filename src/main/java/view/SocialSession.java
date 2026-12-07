@@ -22,6 +22,7 @@ public final class SocialSession {
     private final JPanel messages = new JPanel(new BorderLayout());
     private final JButton resume = new JButton("Continue introductions");
     private final JLabel introStatus = CampusStyle.label("", CampusStyle.BODY, false);
+    private final RecommendedPeoplePanel people;
     private String owner = "";
     private DiscoveryDeck deck;
 
@@ -31,17 +32,10 @@ public final class SocialSession {
         this.session = session;
         this.controller = controller;
         shell.addFeatureTab("messages", "Messages", messages, null);
-        final JPanel introPage = CampusStyle.panel(CampusStyle.PAPER, CampusStyle.PAD);
-        introPage.add(CampusStyle.label("Introductions", CampusStyle.LARGE, true), BorderLayout.NORTH);
-        final JPanel card = AgendaCards.section("Your introductions", introStatus);
-        resume.addActionListener(event -> showPending());
-        card.add(AgendaCards.actions(resume,
-                CampusStyle.button("Open messages", () -> shell.showTab(CampusRoute.MESSAGES.key()), false)),
-                BorderLayout.SOUTH);
-        final JPanel body = CampusStyle.panel(CampusStyle.PAPER, 0);
-        body.add(card, BorderLayout.NORTH);
-        introPage.add(body, BorderLayout.CENTER);
-        shell.addFeatureTab(CampusRoute.INTRO.key(), "Introductions", introPage, this::updateIntroductions);
+        shell.addFeatureTab(CampusRoute.INTRO.key(), "Introductions",
+                introPage("Introductions", introStatus, resume, "Back to introductions"), this::updateIntroductions);
+        people = new RecommendedPeoplePanel(controller);
+        shell.addFeatureTab(CampusRoute.ADD_PEOPLE.key(), "Recommended people", people, people::refresh);
         presenter.addPropertyChangeListener(event -> {
             deck = new DiscoveryDeck(controller, presenter.getState(), this::updateIntroductions,
                     session, impressions, openers, ForkJoinPool.commonPool());
@@ -50,6 +44,7 @@ public final class SocialSession {
         controller.addMatchingListener(event -> {
             if (Boolean.FALSE.equals(event.getNewValue())) {
                 deck = null;
+                people.clear();
                 updateIntroductions();
             }
         });
@@ -63,10 +58,25 @@ public final class SocialSession {
         });
     }
 
+    private JPanel introPage(String title, JLabel status, JButton button, String back) {
+        final JPanel introPage = CampusStyle.panel(CampusStyle.PAPER, CampusStyle.PAD);
+        introPage.add(CampusStyle.label(title, CampusStyle.LARGE, true), BorderLayout.NORTH);
+        final JPanel card = AgendaCards.section("Your introductions", status);
+        button.addActionListener(event -> showDeck(back));
+        card.add(AgendaCards.actions(button,
+                CampusStyle.button("Open messages", () -> shell.showTab(CampusRoute.MESSAGES.key()), false)),
+                BorderLayout.SOUTH);
+        final JPanel body = CampusStyle.panel(CampusStyle.PAPER, 0);
+        body.add(card, BorderLayout.NORTH);
+        introPage.add(body, BorderLayout.CENTER);
+        return introPage;
+    }
+
     private void sessionChanged() {
         final String id = session.getState().getUserId();
         if (!owner.equals(id)) {
             owner = id;
+            people.clear();
             deck = null;
             updateIntroductions();
             messages.removeAll();
@@ -126,10 +136,6 @@ public final class SocialSession {
                     BorderLayout.EAST);
             shell.setTodayNotice(notice);
         }
-    }
-
-    private void showPending() {
-        showDeck("Back to introductions");
     }
 
     private void showDeck(String back) {

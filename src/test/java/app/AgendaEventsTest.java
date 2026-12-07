@@ -62,16 +62,24 @@ class AgendaEventsTest {
         assertTrue(rows.get(1).isJoinedByCurrentUser());
         assertEquals(List.of(BOOKED), ids(agenda.findUpcomingEvents(VIEWER, NOW, false)));
         assertEquals(List.of(OPEN, "full"), ids(agenda.findUpcomingEvents(HOST, NOW, false)));
+        checkDashboard(campus);
+    }
+
+    private static void checkDashboard(DataAccessBundle campus) {
         final var dashboard = new AgendaController(
-                new ViewAgendaInteractor(agenda, new AgendaContextStore(
-                        campus.socialTransactions(), campus.viewRateableBuddiesDataAccess()),
+                new ViewAgendaInteractor(campus.agendaEventsDataAccess(), new AgendaContextStore(
+                        campus.socialTransactions()),
                         Clock.fixed(NOW, ZoneOffset.UTC)), new AgendaPresenter(ZoneOffset.UTC));
         assertEquals(1, dashboard.load(VIEWER, false).plans().size());
         final var today = dashboard.load(VIEWER, true);
         assertEquals(2, today.suggestions().size());
         assertFalse(today.startsInWindow());
         assertEquals("", today.freeTime());
-        assertEquals(0, today.feedbackCount());
+        addEvent(campus, "tomorrow", NOW.plusSeconds(86400), 2);
+        final var refreshed = dashboard.load(VIEWER, true);
+        assertEquals(2, refreshed.suggestions().size());
+        assertEquals("tomorrow", refreshed.discoveries().get(0).getEventId());
+        assertEquals("started", refreshed.plans().get(0).getEventId());
     }
 
     private static void addEvent(DataAccessBundle campus, String id, Instant time, int capacity) {

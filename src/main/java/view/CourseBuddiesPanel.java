@@ -19,7 +19,7 @@ import interface_adapter.course_match.CourseMatchState;
 import interface_adapter.course_match.CourseMatchState.EnrollmentRow;
 import interface_adapter.course_match.CourseMatchState.MatchRow;
 
-/** Course and section filters with the saved overlap, score and contact for each classmate. */
+/** Course and section filters with shared classes and contact details for each classmate. */
 final class CourseBuddiesPanel extends JPanel {
     private static final String ALL = "All my courses";
     private static final String[] MODES = {"ALL", "SAME_LEC", "SAME_TUT"};
@@ -116,11 +116,9 @@ final class CourseBuddiesPanel extends JPanel {
     private JPanel card(MatchRow row, List<String> overlaps) {
         final JPanel details = CampusStyle.panel(CampusStyle.WHITE, 0);
         details.add(AgendaCards.copy(String.join(", ", overlaps), CampusStyle.BODY, CampusStyle.INK));
-        String extra = "Match score " + row.getMatchScore();
         if (!row.getContactInfo().isBlank()) {
-            extra += "     /     " + row.getContactInfo();
+            details.add(CampusStyle.label(row.getContactInfo(), CampusStyle.SMALL, false), BorderLayout.SOUTH);
         }
-        details.add(CampusStyle.label(extra, CampusStyle.SMALL, false), BorderLayout.SOUTH);
         final JPanel card = AgendaCards.section(row.getDisplayName(), details);
         if (openProfile != null) {
             final JButton open = CampusStyle.button("View profile", () -> openProfile.accept(row.getUserId()), false);

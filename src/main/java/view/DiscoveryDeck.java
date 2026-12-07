@@ -73,7 +73,8 @@ final class DiscoveryDeck extends JPanel {
         card.add(information);
         add(card, BorderLayout.NORTH);
         full.addActionListener(event -> {
-            PublicProfilePage.open(this, controller, remaining.getFirst(), "Back to introduction", true, this::render);
+            final String id = remaining.getFirst();
+            PublicProfilePage.open(this, () -> controller.introduction(id), "Back to introduction", this::render);
         });
         bind("LEFT", pass, false);
         bind("RIGHT", like, true);

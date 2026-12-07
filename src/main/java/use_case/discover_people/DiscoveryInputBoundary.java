@@ -5,6 +5,13 @@ import java.util.List;
 /** Entry-only discovery batch and feedback on its displayed cards. */
 public interface DiscoveryInputBoundary {
     /**
+     * Browses the full ranked pool of eligible students.
+     * @param actor signed-in student
+     * @return public summaries in recommendation order
+     */
+    List<RecommendedPerson> recommendations(String actor);
+
+    /**
      * Opens the account's next eligible set of introductions.
      * @param actor signed-in student ID
      * @return eligible profile IDs in display order

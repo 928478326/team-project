@@ -57,6 +57,11 @@ final class CommunityDirectoryFeature {
         feed.selectEvent(id);
     }
 
+    void prepareForYou() {
+        layout.show(panel, feed.getViewName());
+        feed.prepareDirectory(true);
+    }
+
     void refresh() {
         if (directory.isVisible()) {
             directory.refreshData();

@@ -8,6 +8,7 @@ import static view.SwingTestSupport.awaitControl;
 import static view.SwingTestSupport.find;
 import static view.SwingTestSupport.onEdt;
 
+import java.awt.Component;
 import java.awt.GraphicsEnvironment;
 import java.awt.Window;
 import java.time.Clock;
@@ -70,7 +71,10 @@ class IntroductionPageTest {
         }
         final JFrame again = onEdt(() -> launch(campus));
         try {
+            openRecommendedProfile(again);
             onEdt(() -> {
+                click(again, "Back to Find people");
+                verifyPeopleTabs(again);
                 openProfileIntroductions(again);
                 assertTrue(find(again, JButton.class, item -> "Continue introductions".equals(item.getText()))
                         .isEnabled());
@@ -99,7 +103,12 @@ class IntroductionPageTest {
             });
             onEdt(() -> {
                 verifyOptOut(frame);
+                click(frame, "Find people");
                 return null;
+            });
+            awaitControl(() -> {
+                return SwingTestSupport.search(frame, JLabel.class,
+                        label -> label.isShowing() && "No recommendations right now".equals(label.getText())) != null;
             });
         }
         finally {
@@ -129,6 +138,33 @@ class IntroductionPageTest {
                 .isShowing());
     }
 
+    private static void verifyPeopleTabs(JFrame frame) {
+        click(frame, "Course buddies");
+        assertNull(SwingTestSupport.search(frame, JLabel.class, IntroductionPageTest::showsScore));
+        click(frame, "Recommended people");
+        assertTrue(find(frame, RecommendedPeoplePanel.class, Component::isShowing).isShowing());
+    }
+
+    private static void openRecommendedProfile(JFrame frame) throws Exception {
+        onEdt(() -> {
+            click(frame, "Find people");
+            return null;
+        });
+        awaitControl(() -> {
+            return SwingTestSupport.search(frame, JButton.class,
+                    item -> item.isShowing() && "View profile".equals(item.getText())) != null;
+        });
+        onEdt(() -> {
+            assertNull(SwingTestSupport.search(frame, JLabel.class, IntroductionPageTest::showsScore));
+            click(frame, "View profile");
+            return null;
+        });
+        awaitControl(() -> {
+            return SwingTestSupport.search(frame, JLabel.class,
+                    label -> label.isShowing() && "Public profile".equals(label.getText())) != null;
+        });
+    }
+
     private static void clickChoice(DiscoveryDeck deck, int card) {
         String action = "Left / Pass";
         if (card == 2) {
@@ -138,10 +174,16 @@ class IntroductionPageTest {
         find(deck, JButton.class, button -> label.equals(button.getText())).doClick();
     }
 
+    private static boolean showsScore(JLabel label) {
+        return label.isShowing() && label.getText() != null && label.getText().contains("Match score");
+    }
+
     private static JFrame launch(InMemoryDataAccessBundle campus) {
         final JFrame frame = new AppBuilder(campus, Clock.systemUTC(), AppBuilder.TORONTO_ZONE)
-                .addAccountAndShellViews().addCommunityAndCalendarViews().addProfileAndRecommendView()
-                .addAuthUseCases().addCommunityAndCalendarUseCases().addProfileAndRecommendUseCases()
+                .addAccountAndShellViews().addCommunityAndCalendarViews().addCourseMatchAndRatingViews()
+                .addProfileAndRecommendView()
+                .addAuthUseCases().addCommunityAndCalendarUseCases().addCourseMatchAndRatingUseCases()
+                .addProfileAndRecommendUseCases()
                 .preAuthenticateDevUser("henry").build();
         frame.pack();
         frame.setVisible(true);

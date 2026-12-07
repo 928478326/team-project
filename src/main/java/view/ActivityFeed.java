@@ -41,7 +41,8 @@ final class ActivityFeed extends JPanel implements Scrollable {
         final List<String> ids = new ArrayList<>();
         final Rectangle viewport = getVisibleRect();
         for (int index = 0; index < rows.size(); index++) {
-            if (viewport.intersects(getComponent(index).getBounds())) {
+            if (!rows.get(index).getRecommendationOwner().isEmpty() && viewport.intersects(
+                    getComponent(index).getBounds())) {
                 ids.add(rows.get(index).getEventId());
             }
         }

@@ -15,6 +15,7 @@ import entity.MeetupFeedback.Focus;
 import entity.MeetupRanking;
 import use_case.discover_people.DiscoveryDataAccessInterface;
 import use_case.discover_people.IcebreakerGateway.Topic;
+import use_case.discover_people.RecommendedPerson;
 import use_case.recommendation_history.BehaviorHistoryGateway;
 import use_case.recommendation_history.CandidateInput;
 
@@ -34,6 +35,24 @@ public final class IntroductionStore implements DiscoveryDataAccessInterface {
     }
 
     @Override
+    public List<RecommendedPerson> recommendations(String actor, Instant now) {
+        return transactions.transact(false, rows -> {
+            List<RecommendedPerson> result = List.of();
+            if (CardStore.matching(rows, actor)) {
+                final Set<String> interests = rows.interests(actor);
+                result = ranked(rows, actor, now, Set.of()).stream().map(peer -> summary(rows, peer, interests))
+                        .collect(Collectors.toUnmodifiableList());
+            }
+            return result;
+        });
+    }
+
+    private static RecommendedPerson summary(SocialRows rows, String peer, Set<String> interests) {
+        final String shared = rows.interests(peer).stream().filter(interests::contains).sorted().findFirst().orElse("");
+        return new RecommendedPerson(peer, rows.name(peer), rows.bio(peer), shared);
+    }
+
+    @Override
     public List<String> claim(String actor, Instant now, int limit) {
         return transactions.transact(true, rows -> reserve(rows, actor, now, limit));
     }
@@ -41,21 +60,11 @@ public final class IntroductionStore implements DiscoveryDataAccessInterface {
     private List<String> reserve(SocialRows rows, String actor, Instant now, int limit) {
         List<String> batch = List.of();
         if (CardStore.matching(rows, actor)) {
-            final var signals = rows.meetupSignals(actor);
-            final var history = new MeetupRanking(actor, signals, now);
-            final Focus focus = MeetupRanking.latestFocus(actor, signals, now);
-            final var own = CardStore.signals(rows, actor);
-            final Map<String, DiscoverySignals> available = candidates(rows, actor, history);
-            final Map<String, CandidateInput> inputs = new HashMap<>();
-            available.forEach((peer, other) -> {
-                final var factors = own.match(other, focus, history.positiveExperience(peer));
-                inputs.put(peer, new CandidateInput(other.getInterests(), factors));
-            });
             final Map<String, Instant> lastShown = new HashMap<>();
             rows.entries(SEEN, actor).forEach((peer, snapshot) -> {
                 lastShown.put(peer, Instant.parse(new JSONObject(snapshot).getString(START)));
             });
-            batch = ranker.order(actor, now, rows::activityHistory, inputs).stream()
+            batch = ranked(rows, actor, now, rows.entries(LIKES, actor).keySet()).stream()
                     .sorted(Comparator.comparing(peer -> lastShown.getOrDefault(peer, Instant.MIN)))
                     .limit(limit).collect(Collectors.toUnmodifiableList());
             final String previous = rows.entry(ROUND, actor, START);
@@ -72,11 +81,24 @@ public final class IntroductionStore implements DiscoveryDataAccessInterface {
         return batch;
     }
 
-    private static Map<String, DiscoverySignals> candidates(SocialRows rows, String actor, MeetupRanking history) {
+    private List<String> ranked(SocialRows rows, String actor, Instant now, Set<String> excluded) {
+        final var signals = rows.meetupSignals(actor);
+        final var history = new MeetupRanking(actor, signals, now);
+        final Focus focus = MeetupRanking.latestFocus(actor, signals, now);
+        final var own = CardStore.signals(rows, actor);
+        final Map<String, CandidateInput> inputs = new HashMap<>();
+        candidates(rows, actor, history, excluded).forEach((peer, other) -> {
+            final var factors = own.match(other, focus, history.positiveExperience(peer));
+            inputs.put(peer, new CandidateInput(other.getInterests(), factors));
+        });
+        return ranker.order(actor, now, rows::activityHistory, inputs);
+    }
+
+    private static Map<String, DiscoverySignals> candidates(SocialRows rows, String actor, MeetupRanking history,
+            Set<String> excluded) {
         final Map<String, DiscoverySignals> result = new HashMap<>();
-        final Set<String> decided = rows.entries(LIKES, actor).keySet();
         rows.entries(ROSTER, "").forEach((peer, eligible) -> {
-            if (Boolean.parseBoolean(eligible) && !actor.equals(peer) && !decided.contains(peer)
+            if (Boolean.parseBoolean(eligible) && !actor.equals(peer) && !excluded.contains(peer)
                     && permitsPair(rows, actor, peer, history)) {
                 result.put(peer, CardStore.signals(rows, peer));
             }
@@ -90,11 +112,17 @@ public final class IntroductionStore implements DiscoveryDataAccessInterface {
                 && !"false".equals(rows.entry(LIKES, actor, peer));
     }
 
+    static void requireEligible(SocialRows rows, String actor, String peer, Instant now) {
+        if (actor.equals(peer) || !Boolean.parseBoolean(rows.entry(ROSTER, "", peer))
+                || !permitsPair(rows, actor, peer, new MeetupRanking(actor, rows.meetupSignals(actor), now))) {
+            throw new IllegalArgumentException("This introduction is no longer available.");
+        }
+    }
+
     static JSONObject activeCard(SocialRows rows, String actor, String peer, Instant now) {
+        requireEligible(rows, actor, peer, now);
         final String saved = rows.entry(SEEN, actor, peer);
-        if (saved == null || !Boolean.parseBoolean(rows.entry(ROSTER, "", peer))
-                || !permitsPair(rows, actor, peer, new MeetupRanking(actor, rows.meetupSignals(actor), now))
-                || rows.entry(LIKES, actor, peer) != null) {
+        if (saved == null || rows.entry(LIKES, actor, peer) != null) {
             throw new IllegalArgumentException("This introduction is no longer available.");
         }
         final JSONObject reservation = new JSONObject(saved);

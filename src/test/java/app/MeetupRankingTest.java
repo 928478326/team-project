@@ -14,6 +14,7 @@ import java.util.Base64;
 import java.util.List;
 import java.util.Objects;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -30,6 +31,7 @@ import interface_adapter.buddy_rating.BuddyRatingViewModel;
 import interface_adapter.buddy_rating.RateBuddyController;
 import interface_adapter.buddy_rating.RateBuddyPresenter;
 import use_case.discover_people.DiscoveryInteractor;
+import use_case.discover_people.RecommendedPerson;
 import use_case.rate_buddy.RateBuddyInteractor;
 import use_case.social_profile.Availability;
 import use_case.social_profile.ProfileForm;
@@ -42,6 +44,54 @@ class MeetupRankingTest {
     private static final String EVENT = "study-meetup";
     private static final String TIME = "MON 09:00-12:00";
     private static final Instant START = Instant.parse("2026-11-30T13:00:00Z");
+
+    @Test
+    void likedProfilesStayBrowsableUntilEitherStudentWithdraws(@TempDir Path folder) throws IOException {
+        final var campus = new SqliteDataAccessBundle(folder.resolve("liked.db").toString());
+        final String photo = samplePhoto();
+        add(campus, VIEWER, "gaming", TIME, photo);
+        add(campus, PRIOR, "gaming", TIME, photo);
+        final var discovery = deck(campus, START);
+        discovery.enter(VIEWER);
+        discovery.decide(VIEWER, PRIOR, true);
+        assertTrue(discovery.enter(VIEWER).isEmpty());
+        assertEquals(PRIOR, discovery.recommendations(VIEWER).get(0).getId());
+        final var cards = new CardStore(campus.socialTransactions(), Clock.fixed(START, ZoneOffset.UTC));
+        assertEquals(PRIOR, cards.recommendedProfile(VIEWER, PRIOR).getId());
+        discovery.enter(PRIOR);
+        discovery.decide(PRIOR, VIEWER, false);
+        assertTrue(discovery.recommendations(VIEWER).isEmpty());
+        assertThrows(IllegalArgumentException.class, () -> cards.recommendedProfile(VIEWER, PRIOR));
+    }
+
+    @Test
+    void fullListUsesMatchOrderAndPreservesTheReservedRound(@TempDir Path folder) throws IOException {
+        final var campus = new SqliteDataAccessBundle(folder.resolve("people.db").toString());
+        final String photo = samplePhoto();
+        add(campus, VIEWER, "gaming", TIME, photo);
+        add(campus, "zoe", "gaming", TIME, photo);
+        for (String id : List.of("amy", "ben", "cat")) {
+            add(campus, id, "sports", "", photo);
+        }
+        final var discovery = deck(campus, START);
+        final var profiles = new ProfileInteractor(new CardStore(campus.socialTransactions(),
+                Clock.fixed(START, ZoneOffset.UTC)));
+        final var ranked = discovery.recommendations(VIEWER);
+        final List<String> ids = List.of("zoe", "amy", "ben", "cat");
+        assertEquals(ids, ranked.stream().map(RecommendedPerson::getId).collect(Collectors.toList()));
+        assertEquals("gaming", ranked.get(0).getSharedInterest());
+        assertTrue(campus.socialTransactions().transact(false, rows -> rows.entries("round", VIEWER)).isEmpty());
+        assertEquals(ids.subList(0, 3), discovery.enter(VIEWER));
+        assertEquals("cat", profiles.recommendedProfile(VIEWER, "cat").getName());
+        assertThrows(IllegalArgumentException.class, () -> discovery.decide(VIEWER, "cat", true));
+        assertEquals(ids, discovery.recommendations(VIEWER).stream().map(RecommendedPerson::getId)
+                .collect(Collectors.toList()));
+        discovery.decide(VIEWER, "zoe", false);
+        assertThrows(IllegalArgumentException.class, () -> profiles.recommendedProfile(VIEWER, "zoe"));
+        assertEquals(List.of("amy", "ben", "cat"), discovery.recommendations(VIEWER).stream()
+                .map(RecommendedPerson::getId).collect(Collectors.toList()));
+        assertTrue(discovery.recommendations("zoe").stream().noneMatch(row -> VIEWER.equals(row.getId())));
+    }
 
     @ParameterizedTest
     @CsvSource({"false, AVAILABILITY", "true, AVAILABILITY", "true, MAJOR_OR_COURSES"})

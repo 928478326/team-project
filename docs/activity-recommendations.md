@@ -2,15 +2,17 @@
 
 **Student story.** I want to find an event I can still join that fits my interests, free time or recent activities.
 
-Open **Community → Recommended for you**, select an event to read its explanation, then choose **Join event**. The feed includes future events in listed communities with a free seat that the student has yet to reserve. A successful reservation removes the event from the feed. **All communities** and individual community filters retain chronological browsing.
+Open **Today → For you** for your first pick, or **Activities → For you** for up to three joinable activities. Select a card to read its match reasons. The rest of the catalog follows in chronological order. **All activities** opens the chronological feed. After joining, the activity stays in the catalog with a **You're going** status. Community and date filters also apply to booked and full activities.
+
+When there are multiple candidates and `CAMPUSBUDDY_LLM_API_KEY` is configured, Gemini chooses the featured slots from up to twelve locally ranked candidates. The request contains anonymous slot numbers, community IDs and verified match signals. Local picks appear immediately and remain available if the online request fails.
 
 | Before joining a study event | After signing in again |
 | --- | --- |
 | 1. Game night | 1. Study hall |
 | 2. Study hall | 2. Game night |
-| 3. Register for review | The registration is saved and the remaining study event rises. |
+| 3. Register for review | 3. Register for review (You're going) |
 
-The automated example uses three events with equal start times and seats. Its account has no matching interest or availability, so the first order follows the event IDs. A second account with the same starting preferences retains that order.
+The automated example uses the local ranking and three events with equal start times and seats. Its account has no matching interest or availability, so the first order follows the event IDs. A second account with the same starting preferences retains that order.
 
 ## What determines the order
 
@@ -45,7 +47,7 @@ classDiagram
     CommunityEventsView ..> CommunityEventsViewModel : observes
 ```
 
-**Team responsibilities.** James (Evier-C) owns the community and event workflows, including browsing, publishing and joining. Gracie connects the shared ranking algorithm to the existing Recommended for you entry point. The activity use case supplies eligible events, and the existing Community table displays the results. [James’s Track B PR #6](https://github.com/928478326/team-project/pull/6)
+**Team responsibilities.** James (Evier-C) owns the community and event workflows, including browsing, publishing and joining. Gracie connected the shared ranking algorithm to activity recommendations. The Activities feed combines these recommendations with the catalog. [James’s Track B PR #6](https://github.com/928478326/team-project/pull/6)
 
 **Single responsibility.** The ranking policy reads the student's preferences once and scores the eligible events. The recommendation presenter adds a reason to each personalized row. A Swing observer records visible recommendations and clears personal details when the account changes.
 
@@ -55,11 +57,11 @@ classDiagram
 
 To show the change using only the app, start with a fresh SQLite campus and create a student account. Select **chill** as the required interest and leave weekly free time blank.
 
-1. Open **Community → Recommended for you**. The empty feed says “No joinable activities right now.”
-2. Use **Publish event** to create two Food and two Study events with distinct titles. Give all four the same future Toronto start time and leave their capacity at four.
-3. Note the first recommended event’s community. Select an event from the other community and choose **Join event**. The reservation confirmation appears, the joined row disappears, and the remaining event from that community moves to the top. Select it to read “This activity fits topics you have explored.”
-4. Sign out and sign in again to see the saved order. A second fresh account with the same preferences sees all four events in their original order.
+1. Open **Activities** and look for the **For you** labels in the default feed.
+2. Use **+ New activity** to create two Food and two Study events with distinct titles. Give all four the same future Toronto start time and leave their capacity at four.
+3. Join a featured event and return to the list. It appears once, marked **You're going**. Open another featured event to see its match reasons.
+4. Sign out and sign in as another student. Their own preferences, attendance and history determine the picks they see.
 
-Run `mvn -Dtest=ActivityRecommendationsFeatureTest test` to reproduce the before/after table. Run `mvn -Dtest=IntroductionActivityFeedTest test` to verify that tied events keep their order after a profile like and a restart with legacy weights. The activity walkthrough opens the normal Swing Community screen, selects the recommendation filter, joins the third event, and reopens the same SQLite file in a new session. It checks the new order, the on-screen explanation and a second account's results.
+Run `mvn -Dtest=ActivityRecommendationsFeatureTest test` to reproduce the before/after table. The walkthrough opens Activities, joins the third event, and reopens the same SQLite file in a new session. Run `mvn -Dtest=GeminiActivityRankingTest test` to exercise online ordering and invalid responses against a local HTTP fixture.
 
 Run `mvn -Dtest=ActivityPreferencesTest,BrowseEventsInteractorTest,RecommendEventsInteractorTest,PersonalActivityRankingTest,ActivityTableTrackingTest test` for the weekly-time boundary, survey focus, full and started events, deliberate selections and SQLite impression counts while scrolling a clipped table. The [shared scoring policy](shared-recommendation-core.md) specifies the decay and weights.

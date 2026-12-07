@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static view.SwingTestSupport.onEdt;
 
 import java.awt.Component;
 import java.awt.Container;
@@ -58,15 +59,22 @@ class ActivityRecommendationsFeatureTest {
         seed(campus, "b", "study", STUDY);
         seed(campus, "c", "study", REGISTER);
         joinThroughFeed(campus);
-        SwingUtilities.invokeAndWait(() -> {
-            final var reopened = new SqliteDataAccessBundle(file);
-            assertEquals(STUDY, firstEvent(open(reopened, ACTOR)));
-            assertEquals(GAMES, firstEvent(open(reopened, OBSERVER)));
+        final var reopened = new SqliteDataAccessBundle(file);
+        final var screens = onEdt(() -> List.of(open(reopened, ACTOR), open(reopened, OBSERVER)));
+        onEdt(() -> {
+            assertEquals(STUDY, firstEvent(screens.get(0)));
+            assertEquals(GAMES, firstEvent(screens.get(1)));
+            return null;
+        });
+        awaitControl(() -> {
+            return screens.stream().allMatch(screen -> {
+                return find(screen, JButton.class, button -> "saveClassTimes".equals(button.getName())).isEnabled();
+            });
         });
     }
 
     @Test
-    void losingTheLastSeatKeepsTheJoinErrorAfterTheRecommendedListRefreshes(@TempDir Path folder)
+    void losingTheLastSeatShowsTheFailureOnTheActivityAndRefreshesRecommendationsOnReturn(@TempDir Path folder)
             throws Exception {
         final var campus = accounts(folder.resolve("last-seat.db").toString());
         campus.createEventDataAccess().saveEvent(new Event("last", "study", OBSERVER, STUDY, "", 1,
@@ -79,7 +87,7 @@ class ActivityRecommendationsFeatureTest {
         SwingUtilities.invokeAndWait(() -> tryLastSeat(first));
         awaitControl(() -> {
             return search(first, JLabel.class,
-                    label -> label.getText().equals("You joined the event (1/1 spots filled).")) != null;
+                    label -> label.isVisible() && label.getText().endsWith("You're going")) != null;
         });
         SwingUtilities.invokeAndWait(() -> tryLastSeat(second));
         awaitControl(() -> {
@@ -87,10 +95,14 @@ class ActivityRecommendationsFeatureTest {
                     label -> label.getText().equals("This event is full (1/1 spots filled).")) != null;
         });
         SwingUtilities.invokeAndWait(() -> {
-            assertNull(search(first, JButton.class, ActivityRecommendationsFeatureTest::isTile));
-            assertNull(search(second, JButton.class, ActivityRecommendationsFeatureTest::isTile));
-            find(first, JLabel.class, label -> label.getText().equals("You joined the event (1/1 spots filled)."));
-            find(second, JLabel.class, label -> label.getText().equals("This event is full (1/1 spots filled)."));
+            find(second, JLabel.class, label -> label.isVisible() && "Event is full".equals(label.getText()));
+            assertNull(search(second, JLabel.class, label -> label.getText().endsWith("You're going")));
+            button(first, "Back to activities").doClick();
+            button(second, "Back to activities").doClick();
+            assertEquals(1, tileCount(first));
+            assertEquals(1, tileCount(second));
+            find(first, JLabel.class, label -> "You're going".equals(label.getText()));
+            find(second, JLabel.class, label -> "Full".equals(label.getText()));
         });
     }
 
@@ -121,7 +133,7 @@ class ActivityRecommendationsFeatureTest {
     }
 
     @Test
-    void failedRecommendedRefreshClearsStaleRowsAndRetriesTheChosenFilter(@TempDir Path folder) throws Exception {
+    void failedPersonalizationKeepsCatalogAndRefreshRestoresPicks(@TempDir Path folder) throws Exception {
         final String file = folder.resolve("retry.db").toString();
         final var campus = accounts(file);
         seed(campus, "open", "study", STUDY);
@@ -132,10 +144,9 @@ class ActivityRecommendationsFeatureTest {
         final MainShellView shell = setup.get();
         executeSql(file, "ALTER TABLE activity_views RENAME TO unavailable_views");
         SwingUtilities.invokeAndWait(() -> {
-            button(shell, "Explore").doClick();
+            button(shell, "Refresh").doClick();
             assertEquals(STUDY, firstEvent(shell));
-            button(shell, RECOMMENDED).doClick();
-            assertNull(search(shell, JButton.class, ActivityRecommendationsFeatureTest::isTile));
+            assertNull(search(shell, JLabel.class, label -> label.getText().endsWith("/   For you")));
             assertTrue(button(shell, RECOMMENDED).isSelected());
             find(shell, JLabel.class, label -> label.getText().contains("Could not load"));
             assertNull(search(shell, JLabel.class, label -> NOTHING_JOINABLE.equals(label.getText())));
@@ -152,16 +163,16 @@ class ActivityRecommendationsFeatureTest {
     }
 
     @Test
-    void anEmptyForYouListSaysNothingIsJoinableRightNow(@TempDir Path folder) throws Exception {
+    void pastActivitiesRemainDiscoverableWithoutAnyPersonalPicks(@TempDir Path folder) throws Exception {
         final var campus = accounts(folder.resolve("empty.db").toString());
         campus.createEventDataAccess().saveEvent(new Event("past", "gaming", OBSERVER, GAMES, "", 4,
                 NOW.minusSeconds(3600)));
         SwingUtilities.invokeAndWait(() -> {
             final var shell = open(campus, ACTOR);
             assertEquals(0, tileCount(shell));
-            find(shell, JLabel.class, label -> NOTHING_JOINABLE.equals(label.getText()));
-            button(shell, "Explore").doClick();
-            assertEquals(0, tileCount(shell));
+            button(shell, "Show all activities").doClick();
+            assertEquals(1, tileCount(shell));
+            assertEquals(GAMES, firstEvent(shell));
             assertNull(search(shell, JLabel.class, label -> NOTHING_JOINABLE.equals(label.getText())));
         });
     }
@@ -177,7 +188,7 @@ class ActivityRecommendationsFeatureTest {
         executeSql(file, "ALTER TABLE events RENAME TO unavailable_events");
 
         SwingUtilities.invokeAndWait(() -> {
-            button(shell, "Explore").doClick();
+            button(shell, "Study").doClick();
             assertNull(search(shell, JButton.class, ActivityRecommendationsFeatureTest::isTile));
             find(shell, JLabel.class, item -> item.getText().contains("Could not load events"));
         });
@@ -190,7 +201,7 @@ class ActivityRecommendationsFeatureTest {
         seed(campus, "open", "study", STUDY);
         final var setup = new FutureTask<>(() -> {
             final var shell = open(campus, ACTOR);
-            button(shell, "Explore").doClick();
+            button(shell, "Study").doClick();
             assertEquals(STUDY, firstEvent(shell));
             return shell;
         });
@@ -254,7 +265,8 @@ class ActivityRecommendationsFeatureTest {
 
         session.setState(SessionState.loggedIn(OBSERVER, OBSERVER, OBSERVER));
         session.firePropertyChanged();
-        assertNull(search(shell, JButton.class, ActivityRecommendationsFeatureTest::isTile));
+        assertEquals(1, tileCount(shell));
+        find(shell, JLabel.class, label -> "You're going".equals(label.getText()));
         assertNull(search(shell, JTextArea.class, area -> area.getText().contains("Open event in")));
     }
 
@@ -295,13 +307,11 @@ class ActivityRecommendationsFeatureTest {
         });
         SwingUtilities.invokeAndWait(setup);
         final var shell = setup.get();
-        awaitControl(() -> {
-            return tileCount(shell) == 2
-                    && search(shell, JButton.class, value -> tileName(REGISTER).equals(accessibleName(value))) == null;
-        });
+        awaitControl(() -> search(shell, JLabel.class, label -> label.getText().endsWith("You're going")) != null);
         SwingUtilities.invokeAndWait(() -> {
-            assertNull(search(shell, JButton.class, value -> tileName(REGISTER).equals(accessibleName(value))));
-            assertEquals(2, tileCount(shell));
+            button(shell, "Back to activities").doClick();
+            find(tile(shell, REGISTER), JLabel.class, label -> "You're going".equals(label.getText()));
+            assertEquals(3, tileCount(shell));
             assertEquals(STUDY, firstEvent(shell));
             tile(shell, STUDY).doClick();
             find(shell, JTextArea.class, area -> area.getText().contains("fits topics you have explored"));
@@ -360,7 +370,6 @@ class ActivityRecommendationsFeatureTest {
             return true;
         });
         shell.showTab("community_events");
-        button(shell, RECOMMENDED).doClick();
         return shell;
     }
 

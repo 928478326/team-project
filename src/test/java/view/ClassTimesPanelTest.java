@@ -15,7 +15,8 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 import javax.swing.JButton;
-import javax.swing.JTextArea;
+import javax.swing.JComboBox;
+import javax.swing.JTextField;
 import javax.swing.SwingUtilities;
 
 import org.junit.jupiter.api.Test;
@@ -134,6 +135,34 @@ class ClassTimesPanelTest {
         assertEquals(DRAFT, fixture.store.saved);
     }
 
+    @Test
+    void addsAndRemovesWeeklyMeetingsUsingTheForm() throws Exception {
+        final Fixture fixture = new Fixture();
+        fixture.completeNext();
+        SwingUtilities.invokeAndWait(() -> {
+            replaceMeeting(fixture.editor);
+            field(fixture.editor, "Course and section").setText("CSC207H1F LEC0101");
+            field(fixture.editor, "From").setText("10:00");
+            field(fixture.editor, "Until").setText("11:00");
+            field(fixture.editor, "First date").setText("2026-09-01");
+            field(fixture.editor, "Last date").setText("2026-12-07");
+            SwingTestSupport.find(fixture.editor, JComboBox.class, box -> true).setSelectedItem("Friday");
+            fixture.save.doClick();
+        });
+        fixture.completeNext();
+        assertEquals(SAVED.replace("MONDAY", "FRIDAY"), fixture.store.saved);
+    }
+
+    private static void replaceMeeting(ClassTimesEditor editor) {
+        SwingTestSupport.find(editor, JButton.class, button -> "Remove".equals(button.getText())).doClick();
+        SwingTestSupport.find(editor, JButton.class, button -> "Add class".equals(button.getText())).doClick();
+    }
+
+    private static JTextField field(ClassTimesEditor editor, String label) {
+        return SwingTestSupport.find(editor, JTextField.class,
+                input -> label.equals(input.getAccessibleContext().getAccessibleName()));
+    }
+
     private static Component find(Component component, String name) {
         Component found = null;
         if (name.equals(component.getName())) {
@@ -155,7 +184,7 @@ class ClassTimesPanelTest {
         private final Store store = new Store();
         private final Deque<Runnable> tasks = new ArrayDeque<>();
         private final AtomicBoolean updatesOnEdt = new AtomicBoolean(true);
-        private JTextArea editor;
+        private ClassTimesEditor editor;
         private JButton save;
         private JButton reload;
 
@@ -174,7 +203,7 @@ class ClassTimesPanelTest {
                     new ClassTimesPresenter(model, session, SwingUtilities::invokeLater));
             final ClassTimesPanel panel = new ClassTimesPanel(model, session, new ClassTimesController(interactor),
                     tasks::addLast);
-            editor = (JTextArea) find(panel, "classTimesEditor");
+            editor = (ClassTimesEditor) find(panel, "classTimesEditor");
             save = (JButton) find(panel, "saveClassTimes");
             reload = (JButton) find(panel, "reloadClassTimes");
         }

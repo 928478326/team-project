@@ -17,11 +17,11 @@ The sections below describe the implemented user-facing behavior and shared exte
 
 | Destination | What you can do |
 | --- | --- |
-| Today | Open your next joined activity or a recommendation. Check today's saved free time and pending feedback. |
+| Today | See today's bookings, same-day activity suggestions and free time in Toronto. |
 | Activities | Browse the two-column photo feed, filter by community and date, open an organizer's card, and join. Use **+ New activity** to publish a general activity or start with the study-table template. |
-| Find people | Find classmates by course, lecture or tutorial. Open **Courses & free time** to edit your schedule and availability. |
-| My plans | Review upcoming activities, open the monthly calendar, export an ICS file, or revisit meetup feedback. |
-| Messages | Reopen a mutual match and continue your conversation. |
+| Find people | Browse eligible profiles in personalized match order, including people you have liked. Open a profile or choose **Course buddies** to find classmates by course, lecture or tutorial. |
+| My plans | Scroll up and down through calendar months, manage weekly course times, export an ICS file, or open a past meetup to give feedback. |
+| Messages | Select a conversation to see its messages, reply, or open the other student's profile. Drafts follow each conversation while signed in. |
 | Profile | Edit the public card, matching preferences, contact sharing and private account details. Under **Introductions**, resume the remaining cards from this sign-in. Use **Logout** to switch accounts. |
 | Course Times | Enter actual weekly class times for pre-join conflict checks. |
 | Notification bell | View reminders, unread counts and read states. |
@@ -50,11 +50,11 @@ The sections below describe the implemented user-facing behavior and shared exte
 
 | Use case | What the student does | Result |
 | --- | --- | --- |
-| Browse events | Open **Activities** and select a community chip, or choose **Explore** for all communities. | Choose **Any date** to list upcoming and past events by start time, with the organizer, spots taken out of the limit, and whether the student has joined. |
+| Browse events | **Today → For you** shows your first pick. **See all picks** opens **Activities → For you**, with up to three picks followed by the rest of the catalog. Select **All activities** to browse by date. | Choose **Any date** to include past events. Booked and full activities remain visible with their attendance status. |
 | Publish an event | Open **+ New activity** and fill in the form: community, title, optional description, maximum number of people (1–100), and a start time in Toronto time. | The event appears in the list for everyone. A missing title, an invalid limit, or a start time that is not in the future keeps the form as typed and explains what to fix. The organizer is not added automatically. |
 | Join an event | Select an event and choose **Join event**. | The student takes one spot. Joining again changes nothing. An event that is full or has already started cannot be joined, even if two students try for the last spot at the same moment. |
 | View my calendar | Open **My plans → Calendar** and move between months. | Every joined event appears on its day in Toronto time, together with Ontario public holidays. |
-| Export my calendar | In **My plans → Calendar**, choose **Export month to .ics...** and pick a file. | The month's joined events are saved as a calendar file that Google Calendar and Apple Calendar can import. |
+| Export my calendar | In **My plans → Calendar**, choose **Export .ics** and pick a file. | The month's joined events are saved as a calendar file that Google Calendar and Apple Calendar can import. |
 
 **External API:** [Nager.Date](https://date.nager.at/) public holidays (`GET /api/v3/PublicHolidays/{year}/CA`). CampusBuddy keeps only holidays observed in Ontario. If the API cannot be reached, the calendar still opens without holidays.
 
@@ -114,7 +114,7 @@ Use Java 11 and Maven. From an IDE, run `app.Main` with the program argument `--
 mvn compile org.codehaus.mojo:exec-maven-plugin:3.5.0:java -Dexec.mainClass=app.Main -Dexec.args=--sqlite
 ```
 
-Register a new account, log out, close the app, and run it again from the same directory. Log in with the original password. Accounts are saved in `data/campusbuddy.db`. Every launch opens the login screen. The persistent campus includes eight sample accounts: `henry`, `gracie`, `james`, `herry`, `alex`, `maya`, `noor` and `ravi`. The presentation account is `henry` with password `12345678`. The other sample accounts use `pass1234`. If a username is already in use, its existing password and profile are preserved. Use `--demo` for a temporary campus with the same sample logins and example activities.
+Register a new account, log out, close the app, and run it again from the same directory. Log in with the original password. Accounts are saved in `data/campusbuddy.db`. Every launch opens the login screen. The persistent campus includes eight sample accounts: `henry`, `gracie`, `james`, `herry`, `alex`, `maya`, `noor` and `ravi`. The presentation account is `henry` with password `12345678`. The other sample accounts use `pass1234`. If a username is already in use, its existing password and profile are preserved. The persistent campus also includes the Bahen review, weekend board games, a completed hotpot meetup, and Henry's dated Robarts study tables. Use `--demo` for a temporary campus with the same sample logins and example activities.
 
 Run `mvn clean verify` for the tests, including the architecture dependency check. The coverage report is generated at `target/site/jacoco/index.html`.
 
@@ -126,7 +126,7 @@ As a student, I want to record how a meetup went and whether I would meet that b
 
 | Use case | What the student sees |
 | --- | --- |
-| Find a buddy to rate | Open **My plans → Meetup feedback** after meeting a buddy. Select their name and the shared event, then click **Finish meetup** to open that survey. Each buddy at the event has a separate row. |
+| Find a buddy to rate | In **My plans**, open an activity under **Past meetups**. Choose **Meetup feedback**, select a buddy from that activity, and click **We met**. |
 | Rate or update a meetup | Rate this meetup (1–5), choose what matters for your next match, and indicate whether you would meet this buddy again (Yes / Not sure / No). Select a saved response to edit it. |
 
 ### Try the ratings demo
@@ -135,7 +135,7 @@ Every introduction round uses the student's profile and recent activity. After a
 
 For example, a student who likes gaming sees another gamer first. After choosing **Overlapping free time**, a new buddy who is free at the same time can appear ahead of a gamer whose schedule does not overlap.
 
-For a quick walkthrough, run `app.Main --demo` and log in as `gracie` with `pass1234`. Open **My plans → Meetup feedback**, and select Alex or Henry at **Post-Midterm Hotpot Hangout**.
+For a quick walkthrough, run `app.Main --demo` and log in as `gracie` with `pass1234`. In **My plans**, open **Post-Midterm Hotpot Hangout** on yesterday's date. Choose **Meetup feedback** and select Alex or Henry.
 
 To demonstrate persistence with a fresh SQLite database, start in the project root with Java 11, Maven and the `sqlite3` command available. Run these commands in one shell and keep it open for the walkthrough.
 
@@ -152,8 +152,8 @@ run_demo
 
 1. Start the app once to install the sample accounts, then close it.
 2. Load the shared Robarts study meetup by running `sqlite3 data/campusbuddy.db < "$project_dir/demo/rating-meetup.sql"`.
-3. Run `run_demo` again. Log in as `gracie`, open **My plans → Meetup feedback**, and select `henry` at **Robarts study meetup**. Click **Finish meetup**, answer the three questions, select **Save feedback**, and close the app.
-4. Run `run_demo` once more. Log in as `gracie` and select the same row in **My plans → Meetup feedback** to see or edit the saved answers. Log out and sign in as `henry` to see his own **Finish meetup** action for `gracie`.
+3. Run `run_demo` again. Log in as `gracie` and open **My plans**. Use the month heading to jump to January 2025, then open **Robarts study meetup → Meetup feedback**. Select Henry, choose **We met**, answer the three questions and save.
+4. Close the app and run `run_demo` once more. Reopen Henry's feedback from the same activity to see or edit the saved answers. Log in as `henry` to give his own feedback about Gracie.
 
 Run `mvn -Dtest=MeetupRankingTest test` to replay two introduction rounds across a SQLite restart. The test compares the next deck after your own survey with one where only the other student answered.
 
@@ -209,8 +209,8 @@ As a student, I want to find people who share my goals and message the ones who 
 | Complete registration | Choose current goals, interests, preferred group formats and card visibility. The options are private, public, or public with matching enabled. Registration resumes here after an interrupted first visit. |
 | Edit a card | Open **Profile → Edit matching profile**. Add an optional bio and up to five JPEG/PNG photos. Click a thumbnail to remove it. Public profiles open within the main window from introductions, messages, course buddies and activity rosters. Use the back button to return to the same person, conversation or activity. |
 | Add private availability | Enter weekly Toronto-time free blocks and an optional preferred meeting place. To preview free time from a UofT timetable, select a PDF, PNG or JPEG, confirm sending it to Gemini, then edit the proposed times before saving. Manual entry works offline. |
-| Meet people | On each sign-in with matching enabled, view three eligible profiles when available. Unseen profiles come first, then the least recently shown undecided cards. Open **View introductions** on Today or **Profile → Introductions** to resume the deck. Use the left/right arrow keys or click **Pass** or **Like**. After the last choice you return to the page where you opened the deck. Fewer available people produce fewer cards. |
-| Find activities | Select **Recommended for you** in Community. The feed ranks upcoming events with space that you have yet to join. Declared interests, Toronto free time, survey focus and recent activity determine the order. [Activity scoring and demo](docs/activity-recommendations.md) |
+| Meet people | Open **Find people** for the ranked profile list and shared interests. From **Today** or **Profile → Introductions**, resume up to three introductions from this sign-in and choose **Pass** or **Like**. |
+| Find activities | Set `CAMPUSBUDDY_LLM_API_KEY` before starting the app to enable Gemini picks in **Activities**. Gemini receives category and match signals for up to twelve eligible activities. Missing credentials, a timeout or an invalid answer use the local ranking. [Activity scoring and demo](docs/activity-recommendations.md) |
 | Send a message | After a mutual like, open **Messages** in the top navigation. Select a match, type a message and press Enter or **Send**. An open conversation refreshes as the other student replies. Pausing matching pauses new messages, and both participants retain their history. |
 
 ### Desktop walkthrough

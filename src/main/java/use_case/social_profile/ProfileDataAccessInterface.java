@@ -27,6 +27,14 @@ public interface ProfileDataAccessInterface {
     ProfileCard introduction(String viewer, String target);
 
     /**
+     * Reads public details in the same transaction as the recommendation consent check.
+     * @param viewer signed-in student
+     * @param target selected student
+     * @return current public profile
+     */
+    ProfileCard recommendedProfile(String viewer, String target);
+
+    /**
      * Returns the student's display name.
      * @param id student ID
      * @return current display name

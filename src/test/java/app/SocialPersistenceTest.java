@@ -91,6 +91,11 @@ class SocialPersistenceTest {
         assertEquals(List.of("You: Hello!", "buddy: Meet at Robarts?"), newInbox.thread(OWNER, PEER));
         assertEquals(List.of("reader: Hello!", "You: Meet at Robarts?"), newInbox.thread(PEER, OWNER));
         assertEquals(Set.of(PEER), newInbox.inbox(OWNER).keySet());
+        assertEquals("Meet at Robarts?", newInbox.previews(OWNER).get(PEER));
+        assertEquals("You: Meet at Robarts?", newInbox.previews(PEER).get(OWNER));
+        assertTrue(newInbox.lines(OWNER, PEER).get(0).isOutgoing());
+        assertFalse(newInbox.lines(PEER, OWNER).get(0).isOutgoing());
+        assertEquals(NOW, newInbox.lines(OWNER, PEER).get(0).getTime());
         assertThrows(IllegalArgumentException.class, () -> newInbox.thread("hidden", PEER));
         final var newProfiles = new ProfileInteractor(new CardStore(reopened.socialTransactions()));
         assertEquals(List.of(photo), newProfiles.edit(PEER).getPhotos());

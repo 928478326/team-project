@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.Supplier;
+import java.util.stream.Collectors;
 
 import use_case.direct_messages.MessageInputBoundary;
 import use_case.discover_people.DiscoveryInputBoundary;
@@ -82,6 +83,23 @@ public final class SocialController {
     }
 
     /**
+     * Lists all eligible profiles in the current account's recommendation order.
+     * @return public profile summaries
+     */
+    public List<PersonRow> recommendations() {
+        return discovery.recommendations(actor()).stream().map(PersonRow::new).collect(Collectors.toUnmodifiableList());
+    }
+
+    /**
+     * Opens the currently eligible profile selected from the recommendation list.
+     * @param peer selected student
+     * @return current public profile
+     */
+    public PublicCardState recommendedProfile(String peer) {
+        return new PublicCardState(profiles.recommendedProfile(actor(), peer));
+    }
+
+    /**
      * Records a decision on a previously presented card.
      * @param peer other student ID
      * @param like true for a like and false for a pass
@@ -105,6 +123,23 @@ public final class SocialController {
      */
     public List<String> thread(String peer) {
         return messages.thread(actor(), peer);
+    }
+
+    /**
+     * Reads the selected thread for the bubble view.
+     * @param peer other participant
+     * @return the ordered messages
+     */
+    public List<ChatLine> chat(String peer) {
+        return messages.lines(actor(), peer).stream().map(ChatLine::new).collect(java.util.stream.Collectors.toList());
+    }
+
+    /**
+     * Reads the inbox excerpts.
+     * @return latest message preview for each conversation
+     */
+    public Map<String, String> previews() {
+        return messages.previews(actor());
     }
 
     /**

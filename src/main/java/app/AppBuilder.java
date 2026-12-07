@@ -73,7 +73,8 @@ public final class AppBuilder {
      */
     public AppBuilder addCommunityAndCalendarViews() {
         communityFeature = new CommunityFeature(mainShellView, sessionViewModel);
-        calendarFeature = new CalendarFeature(mainShellView, sessionViewModel);
+        calendarFeature = new CalendarFeature(mainShellView, sessionViewModel, clock.withZone(zoneId));
+        communityFeature.enablePlans(calendarFeature::openActivityMonth);
         return this;
     }
 
@@ -113,7 +114,7 @@ public final class AppBuilder {
         communityFeature.wire(dataAccessBundle, clock, zoneId);
         final var agenda = new AgendaFeature(dataAccessBundle, clock, zoneId);
         communityFeature.installAgenda(mainShellView, sessionViewModel, agenda);
-        calendarFeature.wire(dataAccessBundle, zoneId, sessionViewModel, agenda);
+        calendarFeature.wire(dataAccessBundle, zoneId, sessionViewModel, communityFeature::openActivity);
         return this;
     }
 
@@ -152,7 +153,13 @@ public final class AppBuilder {
      * @return this builder
      */
     public AppBuilder addNotificationUseCases() {
-        NotificationFeature.install(mainShellView, sessionViewModel, dataAccessBundle, zoneId, clock);
+        NotificationFeature.install(mainShellView, sessionViewModel, dataAccessBundle, zoneId, clock, id -> {
+            final boolean available = ratingsFeature != null && calendarFeature != null;
+            if (available) {
+                ratingsFeature.openReminder(id);
+            }
+            return available;
+        });
         return this;
     }
 
@@ -183,6 +190,9 @@ public final class AppBuilder {
      * @return ready-to-display Swing application window
      */
     public JFrame build() {
+        if (calendarFeature != null && ratingsFeature != null) {
+            calendarFeature.setFeedbackAction(ratingsFeature::openEvent);
+        }
         final JFrame application = new JFrame("CampusBuddy " + "\u2014" + " UofT Student Buddy Finder");
         application.setDefaultCloseOperation(WindowConstants.EXIT_ON_CLOSE);
         application.setMinimumSize(new Dimension(MIN_WIDTH, MIN_HEIGHT));

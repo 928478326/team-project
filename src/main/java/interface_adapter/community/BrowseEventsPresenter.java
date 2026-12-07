@@ -49,6 +49,9 @@ public final class BrowseEventsPresenter implements BrowseEventsOutputBoundary {
             options.add(new CommunityEventsState.CommunityOption(option.getCommunityId(), option.getName()));
         }
         final CommunityEventsState state = viewModel.getState();
+        if (state.hasRecommendationLoadError()) {
+            state.setErrorMessage("");
+        }
         state.setSelectedCommunityId(outputData.getSelectedCommunityId());
         state.setEvents(rows);
         state.setCommunities(options);

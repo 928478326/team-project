@@ -9,8 +9,8 @@ import java.time.format.TextStyle;
 import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.ExecutionException;
-import java.util.function.BiFunction;
 import java.util.function.Consumer;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 
 import javax.swing.BorderFactory;
@@ -23,8 +23,9 @@ import javax.swing.SwingWorker;
 import interface_adapter.SessionViewModel;
 import interface_adapter.agenda.AgendaSnapshot;
 import interface_adapter.community.CommunityEventsState.EventRow;
+import interface_adapter.community.CommunityEventsViewModel;
 
-/** Today and Upcoming render account-specific event data off the Swing event thread. */
+/** Displays today's bookings and suggestions in campus time. */
 public final class CampusAgendaView extends JPanel {
     private static final DateTimeFormatter DATE = DateTimeFormatter.ofPattern("EEEE, MMMM d", Locale.ENGLISH);
     private static final int SIDEBAR_WIDTH = 265;
@@ -32,34 +33,32 @@ public final class CampusAgendaView extends JPanel {
     private final SessionViewModel session;
     private final MainShellView shell;
     private final Clock clock;
-    private final boolean today;
-    private final BiFunction<String, Boolean, AgendaSnapshot> loader;
+    private final Function<String, AgendaSnapshot> loader;
     private final Consumer<String> open;
     private final JPanel body = CampusStyle.panel(CampusStyle.PAPER, 0);
     private final JLabel date = CampusStyle.label("", CampusStyle.BODY, false);
     private int generation;
     private boolean loading;
 
-    public CampusAgendaView(MainShellView shell, SessionViewModel session, Clock clock, boolean today,
-            BiFunction<String, Boolean, AgendaSnapshot> loader, Consumer<String> open) {
+    public CampusAgendaView(MainShellView shell, SessionViewModel session, Clock clock,
+            Function<String, AgendaSnapshot> loader, Consumer<String> open, CommunityEventsViewModel picks,
+            Runnable openForYou) {
         super(new BorderLayout());
         this.session = session;
         this.shell = shell;
         this.clock = clock;
-        this.today = today;
         this.loader = loader;
         this.open = open;
         final JPanel page = CampusStyle.panel(CampusStyle.PAPER, CampusStyle.PAD);
         final JPanel heading = CampusStyle.panel(CampusStyle.PAPER, 0);
         heading.add(date, BorderLayout.NORTH);
-        String title = "Your upcoming plans";
-        if (today) {
-            title = "Today on campus";
-        }
-        heading.add(CampusStyle.label(title, PAGE_SIZE, true));
+        heading.add(CampusStyle.label("Today on campus", PAGE_SIZE, true));
+        heading.add(action("Open my calendar", CampusRoute.CALENDAR), BorderLayout.EAST);
+        heading.add(new TodayForYou(picks, session, open, openForYou), BorderLayout.SOUTH);
         page.add(heading, BorderLayout.NORTH);
         page.add(body, BorderLayout.CENTER);
         final JScrollPane scroll = new JScrollPane(page);
+        scroll.setHorizontalScrollBarPolicy(JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
         scroll.setBorder(BorderFactory.createEmptyBorder());
         scroll.getVerticalScrollBar().setUnitIncrement(CampusStyle.PAD);
         add(scroll);
@@ -74,11 +73,7 @@ public final class CampusAgendaView extends JPanel {
      * @return the navigation key
      */
     public String getViewName() {
-        String key = CampusRoute.UPCOMING.key();
-        if (today) {
-            key = CampusRoute.TODAY.key();
-        }
-        return key;
+        return CampusRoute.TODAY.key();
     }
 
     /** Refreshes the current screen and discards results from earlier requests or accounts. */
@@ -91,7 +86,7 @@ public final class CampusAgendaView extends JPanel {
         new SwingWorker<AgendaSnapshot, Void>() {
             @Override
             protected AgendaSnapshot doInBackground() {
-                return loader.apply(owner, today);
+                return loader.apply(owner);
             }
 
             @Override
@@ -127,50 +122,56 @@ public final class CampusAgendaView extends JPanel {
 
     private void render(AgendaSnapshot snapshot) {
         final JPanel stack = AgendaCards.column();
-        if (today) {
-            addToday(stack, snapshot);
-        }
-        else {
-            for (EventRow row : snapshot.plans()) {
-                append(stack, AgendaCards.event(row, false, "Going", () -> open.accept(row.getEventId())));
-            }
-            if (snapshot.plans().isEmpty()) {
-                append(stack, empty("Nothing booked yet", "Activities you join will appear here."));
-            }
-        }
+        addToday(stack, snapshot);
         body.removeAll();
         final JPanel columns = CampusStyle.panel(CampusStyle.PAPER, 0);
         columns.add(stack, BorderLayout.CENTER);
-        if (today) {
-            columns.add(sidebar(snapshot), BorderLayout.EAST);
-        }
+        columns.add(sidebar(snapshot), BorderLayout.EAST);
         body.add(columns, BorderLayout.NORTH);
         body.revalidate();
         body.repaint();
     }
 
     private void addToday(JPanel stack, AgendaSnapshot snapshot) {
-        String context = "Recommended for you";
+        String context = "Happening today";
         if (snapshot.startsInWindow()) {
             context = "Starts during your free time today";
         }
         int skip = 1;
         List<EventRow> featured = snapshot.suggestions();
-        if (!snapshot.plans().isEmpty()) {
-            featured = snapshot.plans();
+        final var upcoming = snapshot.plans().stream().filter(row -> row.getStartsAt().isAfter(clock.instant()))
+                .collect(Collectors.toList());
+        if (!upcoming.isEmpty()) {
+            featured = upcoming;
             context = "Your next plan";
             skip = 0;
         }
-        if (featured.isEmpty()) {
-            append(stack, empty("Your day is open", "Explore community activities or publish a plan of your own."));
+        int shownDiscoveries = 0;
+        if (featured.isEmpty() && !snapshot.discoveries().isEmpty()) {
+            featured = snapshot.discoveries();
+            context = "Coming up on campus";
+            shownDiscoveries = 1;
         }
-        else {
+        if (featured.isEmpty() && snapshot.plans().isEmpty()) {
+            append(stack, openDay());
+        }
+        else if (!featured.isEmpty()) {
             final EventRow row = featured.get(0);
             append(stack, AgendaCards.event(row, true, context,
                     () -> open.accept(row.getEventId())));
         }
+        upcoming.stream().skip(1).forEach(row -> {
+            append(stack, AgendaCards.event(row, false, "Later today", () -> open.accept(row.getEventId())));
+        });
         snapshot.suggestions().stream().skip(skip).limit(2).forEach(row -> {
             append(stack, AgendaCards.event(row, false, "Also on campus", () -> open.accept(row.getEventId())));
+        });
+        snapshot.plans().stream().filter(row -> !row.getStartsAt().isAfter(clock.instant())).forEach(row -> {
+            append(stack, AgendaCards.event(row, false, "Earlier today", "Open calendar",
+                    () -> shell.showTab(CampusRoute.CALENDAR.key())));
+        });
+        snapshot.discoveries().stream().skip(shownDiscoveries).forEach(row -> {
+            append(stack, AgendaCards.event(row, false, "Coming up on campus", () -> open.accept(row.getEventId())));
         });
     }
 
@@ -187,17 +188,9 @@ public final class CampusAgendaView extends JPanel {
         }
         final JPanel schedule = AgendaCards.section("Your free time",
                 AgendaCards.copy(detail, CampusStyle.BODY, CampusStyle.MUTED));
-        schedule.add(action("Manage schedule", CampusRoute.COURSES), BorderLayout.SOUTH);
+        schedule.add(action("Edit free time", CampusRoute.COURSES), BorderLayout.SOUTH);
         append(stack, schedule);
-        final String next = snapshot.plans().stream().findFirst().map(EventRow::getStartsAtDisplay)
-                .orElse("No upcoming activities yet.");
-        final JPanel agenda = AgendaCards.section("On your calendar",
-                AgendaCards.copy(next, CampusStyle.BODY, CampusStyle.MUTED));
-        agenda.add(action("See my plans", CampusRoute.UPCOMING), BorderLayout.SOUTH);
-        append(stack, agenda);
-        if (snapshot.feedbackCount() > 0) {
-            append(stack, action("Meetup feedback (" + snapshot.feedbackCount() + ")", CampusRoute.RATINGS));
-        }
+
         side.add(stack, BorderLayout.NORTH);
         side.setPreferredSize(new Dimension(SIDEBAR_WIDTH, side.getPreferredSize().height));
         return side;
@@ -207,8 +200,13 @@ public final class CampusAgendaView extends JPanel {
         return AgendaCards.actions(CampusStyle.button(text, () -> shell.showTab(route.key()), false));
     }
 
-    private JPanel empty(String heading, String text) {
-        final JPanel panel = AgendaCards.section(heading, AgendaCards.copy(text, CampusStyle.BODY, CampusStyle.MUTED));
+    private JPanel openDay() {
+        final JPanel panel = CampusStyle.panel(CampusStyle.FOREST, CampusStyle.LARGE);
+        final JLabel heading = CampusStyle.label("Your day is open", PAGE_SIZE, true);
+        heading.setForeground(CampusStyle.WHITE);
+        panel.add(heading, BorderLayout.NORTH);
+        panel.add(AgendaCards.copy("Browse campus activities to find your next meetup.",
+                CampusStyle.BODY, CampusStyle.MINT));
         panel.add(action("Browse activities", CampusRoute.EVENTS), BorderLayout.SOUTH);
         return panel;
     }

@@ -66,7 +66,11 @@ final class ActivityTile extends JButton {
         final JLabel title = CampusStyle.label(row.getTitle(), TITLE_SIZE, true);
         final JPanel headline = CampusStyle.panel(CampusStyle.WHITE, 0);
         headline.setOpaque(false);
-        final JLabel category = CampusStyle.label(row.getCommunityName(), CampusStyle.SMALL, false);
+        String categoryText = row.getCommunityName();
+        if (!row.getRecommendationOwner().isEmpty()) {
+            categoryText += "   /   For you";
+        }
+        final JLabel category = CampusStyle.label(categoryText, CampusStyle.SMALL, false);
         category.setForeground(CampusStyle.FOREST);
         category.setFont(category.getFont().deriveFont(Font.BOLD));
         headline.add(category, BorderLayout.NORTH);

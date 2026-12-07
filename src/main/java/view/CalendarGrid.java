@@ -3,12 +3,12 @@ package view;
 import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.Cursor;
+import java.awt.FlowLayout;
 import java.awt.Font;
 import java.awt.GridLayout;
 import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.YearMonth;
-import java.time.ZoneId;
 import java.time.format.TextStyle;
 import java.util.List;
 import java.util.Locale;
@@ -23,7 +23,6 @@ import javax.swing.JMenuItem;
 import javax.swing.JPanel;
 import javax.swing.JPopupMenu;
 import javax.swing.SwingConstants;
-import javax.swing.border.Border;
 
 import interface_adapter.calendar.CalendarState.CalendarEventRow;
 import interface_adapter.calendar.CalendarState.HolidayRow;
@@ -31,8 +30,8 @@ import interface_adapter.calendar.CalendarState.HolidayRow;
 /** Renders weekday headings and event and holiday cells for one calendar month. */
 final class CalendarGrid {
     private static final int DAYS_PER_WEEK = 7;
-    private static final int CELL_GAP = 2;
-    private static final int CELL_PADDING = 3;
+    private static final int CELL_GAP = 1;
+    private static final int CELL_PADDING = 5;
     private static final Color HOLIDAY_COLOR = new Color(145, 64, 42);
     private final Consumer<CalendarEventRow> open;
     private final JPanel weekdayHeader = new JPanel(new GridLayout(1, DAYS_PER_WEEK, CELL_GAP, 0));
@@ -48,6 +47,8 @@ final class CalendarGrid {
             final JLabel header = new JLabel(day.getDisplayName(TextStyle.SHORT, Locale.ENGLISH),
                     SwingConstants.CENTER);
             header.setFont(header.getFont().deriveFont(Font.BOLD));
+            header.setForeground(CampusStyle.MUTED);
+            header.setBorder(BorderFactory.createEmptyBorder(CELL_PADDING, 0, CELL_PADDING, 0));
             weekdayHeader.add(header);
         }
         gridPanel.setBackground(CampusStyle.LINE);
@@ -59,13 +60,12 @@ final class CalendarGrid {
         return panel;
     }
 
-    void renderGrid(YearMonth month, ZoneId zone, List<CalendarEventRow> events, List<HolidayRow> holidays) {
+    void renderGrid(YearMonth month, LocalDate today, List<CalendarEventRow> events, List<HolidayRow> holidays) {
         gridPanel.removeAll();
         // DayOfWeek values run Monday=1..Sunday=7; the grid starts on Sunday.
         final int leadingBlanks = month.atDay(1).getDayOfWeek().getValue() % DAYS_PER_WEEK;
         final int usedCells = leadingBlanks + month.lengthOfMonth();
         final int totalCells = (usedCells + DAYS_PER_WEEK - 1) / DAYS_PER_WEEK * DAYS_PER_WEEK;
-        final LocalDate today = LocalDate.now(zone);
         for (int cell = 0; cell < totalCells; cell++) {
             final int day = cell - leadingBlanks + 1;
             if (day >= 1 && day <= month.lengthOfMonth()) {
@@ -101,10 +101,20 @@ final class CalendarGrid {
             }
         }
         cell.setLayout(new BorderLayout());
-        cell.setBorder(dayBorder(today));
+        cell.setBorder(BorderFactory.createEmptyBorder(CELL_PADDING, CELL_PADDING, CELL_PADDING, CELL_PADDING));
         final JLabel number = CampusStyle.label(String.valueOf(day), CampusStyle.BODY, false);
         number.setFont(number.getFont().deriveFont(Font.BOLD));
-        cell.add(number, BorderLayout.NORTH);
+        final JPanel date = new JPanel(new FlowLayout(FlowLayout.LEADING, 0, 0));
+        date.setOpaque(false);
+        number.setBorder(BorderFactory.createEmptyBorder(1, CELL_PADDING, 1, CELL_PADDING));
+        if (today) {
+            number.setOpaque(true);
+            number.setBackground(CampusStyle.FOREST);
+            number.setForeground(CampusStyle.WHITE);
+            number.getAccessibleContext().setAccessibleName("Today, " + day);
+        }
+        date.add(number);
+        cell.add(date, BorderLayout.NORTH);
         cell.add(lines, BorderLayout.CENTER);
         return cell;
     }
@@ -141,25 +151,6 @@ final class CalendarGrid {
             }
             choices.show(anchor, 0, anchor.getHeight());
         }
-    }
-
-    /**
-     * Builds the cell border: plain padding, or a blue outline around today's cell.
-     *
-     * @param isToday whether the cell shows today's date
-     * @return the border for the cell
-     */
-    private static Border dayBorder(boolean isToday) {
-        final Border border;
-        if (isToday) {
-            final int inner = CELL_PADDING - 2;
-            border = BorderFactory.createCompoundBorder(BorderFactory.createLineBorder(CampusStyle.FOREST, 2),
-                    BorderFactory.createEmptyBorder(inner, inner, inner, inner));
-        }
-        else {
-            border = BorderFactory.createEmptyBorder(CELL_PADDING, CELL_PADDING, CELL_PADDING, CELL_PADDING);
-        }
-        return border;
     }
 
 }

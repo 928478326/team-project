@@ -19,11 +19,4 @@ public interface AgendaContextGateway {
      */
     ToIntBiFunction<String, Instant> eventScorer(String owner);
 
-    /**
-     * Counts shared meetups awaiting a response.
-     * @param owner signed-in account
-     * @param now agenda request time
-     * @return number of unanswered entries
-     */
-    long unanswered(String owner, Instant now);
 }

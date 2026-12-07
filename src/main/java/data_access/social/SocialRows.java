@@ -29,6 +29,16 @@ public interface SocialRows {
     String entry(String bucket, String owner, String key);
 
     /**
+     * Counts the entries in one collection.
+     * @param bucket record collection
+     * @param owner collection owner
+     * @return number of records
+     */
+    default int count(String bucket, String owner) {
+        return entries(bucket, owner).size();
+    }
+
+    /**
      * Inserts or replaces a named record.
      * @param bucket record collection
      * @param owner profile owner ID

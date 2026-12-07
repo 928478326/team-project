@@ -16,17 +16,23 @@ import view.MainShellView;
 
 /** Assembles the Ratings screen and its use cases. */
 final class RatingsFeature {
+    private final MainShellView shell;
     private final BuddyRatingViewModel buddyRatingViewModel;
     private final BuddyRatingView buddyRatingView;
 
     RatingsFeature(MainShellView mainShellView, SessionViewModel sessionViewModel) {
+        shell = mainShellView;
         buddyRatingViewModel = new BuddyRatingViewModel();
         buddyRatingView = new BuddyRatingView(buddyRatingViewModel, sessionViewModel);
-        mainShellView.addFeatureTab(
-                buddyRatingView.getViewName(),
-                "Ratings",
-                buddyRatingView,
-                buddyRatingView::refreshData);
+    }
+
+    void openEvent(String id, String title) {
+        buddyRatingView.openEvent(shell, id, title, "Back to activity");
+    }
+
+    void openReminder(String id) {
+        shell.showTab("calendar");
+        buddyRatingView.openEvent(shell, id, "", "Back to calendar");
     }
 
     void wire(DataAccessBundle dataAccessBundle, ZoneId zoneId, Clock clock) {

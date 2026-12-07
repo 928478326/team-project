@@ -4,6 +4,8 @@ import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.FlowLayout;
 import java.awt.Font;
+import java.awt.event.ComponentAdapter;
+import java.awt.event.ComponentEvent;
 import java.util.EnumSet;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -23,6 +25,8 @@ final class CampusNavigation extends JPanel {
     private final JPanel actions = new JPanel(new FlowLayout(FlowLayout.RIGHT, 4, 0));
     private final JPanel featureActions = new JPanel(new FlowLayout(FlowLayout.RIGHT, 4, 0));
     private final JPanel top = new JPanel(new BorderLayout());
+    private final JPanel headerRow = new JPanel(new BorderLayout());
+    private final JLabel brand = CampusStyle.label("CampusBuddy", BRAND_SIZE, true);
     private final JButton logout;
     private final Consumer<String> open;
     private final EnumSet<CampusRoute> routes = EnumSet.noneOf(CampusRoute.class);
@@ -34,21 +38,39 @@ final class CampusNavigation extends JPanel {
         super(new BorderLayout(0, CampusStyle.GAP));
         this.open = open;
         logout = CampusStyle.button("Logout", signOut, false);
-        final JLabel brand = CampusStyle.label("CampusBuddy", BRAND_SIZE, true);
         brand.setIcon(new CampusMark());
         brand.setIconTextGap(CampusStyle.GAP);
         brand.setFont(brand.getFont().deriveFont(Font.BOLD));
         brand.setBorder(BorderFactory.createEmptyBorder(0, 0, 0, MARGIN));
-        top.add(brand, BorderLayout.WEST);
-        top.add(primary, BorderLayout.CENTER);
-        top.add(actions, BorderLayout.EAST);
+        headerRow.add(brand, BorderLayout.WEST);
+        headerRow.add(primary, BorderLayout.CENTER);
+        headerRow.add(actions, BorderLayout.EAST);
+        top.add(headerRow, BorderLayout.NORTH);
         add(top, BorderLayout.NORTH);
-        final JPanel context = new JPanel(new BorderLayout());
-        context.add(secondary, BorderLayout.CENTER);
-        context.add(featureActions, BorderLayout.EAST);
-        add(context, BorderLayout.SOUTH);
+        add(secondary, BorderLayout.SOUTH);
+        addComponentListener(new ComponentAdapter() {
+            @Override
+            public void componentResized(ComponentEvent event) {
+                arrangeHeader();
+            }
+        });
         setBorder(BorderFactory.createCompoundBorder(BorderFactory.createMatteBorder(0, 0, 1, 0, CampusStyle.LINE),
                 BorderFactory.createEmptyBorder(MARGIN, MARGIN, CampusStyle.GAP, MARGIN)));
+    }
+
+    private void arrangeHeader() {
+        final int available = getWidth() - getInsets().left - getInsets().right;
+        final int needed = brand.getPreferredSize().width + primary.getPreferredSize().width
+                + actions.getPreferredSize().width;
+        final boolean wrap = primary.isVisible() && available > 0 && available < needed;
+        if (wrap && primary.getParent() == headerRow) {
+            top.add(primary, BorderLayout.SOUTH);
+            revalidate();
+        }
+        else if (!wrap && primary.getParent() == top) {
+            headerRow.add(primary, BorderLayout.CENTER);
+            revalidate();
+        }
     }
 
     void register(String key, String label) {
@@ -80,9 +102,11 @@ final class CampusNavigation extends JPanel {
             primary.add(CampusStyle.button(label, () -> open.accept(id), id.equals(selected)));
         });
         updateActions(registering);
+        actions.add(featureActions);
         primary.setVisible(!registering);
         featureActions.setVisible(!registering && featureActions.getComponentCount() > 0);
         secondary.setVisible(!registering && secondary.getComponentCount() > 1);
+        arrangeHeader();
         revalidate();
         repaint();
     }
@@ -127,6 +151,7 @@ final class CampusNavigation extends JPanel {
 
     private JButton primaryLink(CampusRoute route, boolean active) {
         final JButton tab = link(route, route.group(), false);
+        tab.setUI(new javax.swing.plaf.basic.BasicButtonUI());
         tab.setBackground(CampusStyle.PAPER);
         Color line = CampusStyle.PAPER;
         if (active) {

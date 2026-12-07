@@ -2,8 +2,10 @@ package app;
 
 import java.awt.Component;
 import java.time.Clock;
+import java.time.Instant;
 import java.time.ZoneId;
 import java.util.function.BiPredicate;
+import java.util.function.Consumer;
 
 import interface_adapter.SessionViewModel;
 import interface_adapter.check_conflicts.ConflictCheckState;
@@ -42,14 +44,23 @@ final class CommunityFeature {
     }
 
     void installAgenda(MainShellView shell, SessionViewModel session, AgendaFeature agenda) {
-        agenda.install(shell, session, id -> {
+        agenda.install(shell, session, this::openActivity, () -> {
+            directory.prepareForYou();
             shell.showTab(communityEventsView.getViewName());
-            directory.openEvent(id);
         });
+    }
+
+    void openActivity(String id) {
+        mainShell.showTab(communityEventsView.getViewName());
+        directory.openEvent(id);
     }
 
     void enablePublicCards(SocialController social) {
         communityEventsView.enablePublicCards(social);
+    }
+
+    void enablePlans(Consumer<Instant> openMonth) {
+        communityEventsView.enablePlans(row -> openMonth.accept(row.getStartsAt()));
     }
 
     void wire(DataAccessBundle dataAccessBundle, Clock clock, ZoneId zoneId) {

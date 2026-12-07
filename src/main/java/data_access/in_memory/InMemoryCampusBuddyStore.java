@@ -1,14 +1,13 @@
 package data_access.in_memory;
 
 import java.time.Clock;
-import java.time.DayOfWeek;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
-import java.time.temporal.TemporalAdjusters;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
+import data_access.demo.DemoActivities;
 import data_access.demo.DemoStudent;
 import entity.ActivityEvidence;
 import entity.BuddyRating;
@@ -37,12 +36,7 @@ public final class InMemoryCampusBuddyStore {
 
     private static final ZoneId TORONTO = ZoneId.of("America/Toronto");
     private static final int HOUR_NOON = 12;
-    private static final int HOUR_TWO_PM = 14;
-    private static final int HOUR_FOUR_PM = 16;
     private static final int HOUR_SIX_PM = 18;
-    private static final int CAPACITY_THREE = 3;
-    private static final int CAPACITY_FOUR = 4;
-    private static final int CAPACITY_FIVE = 5;
     private static final int FIVE_STAR_RATING = 5;
 
     private final Map<String, User> usersById = new LinkedHashMap<>();
@@ -89,37 +83,12 @@ public final class InMemoryCampusBuddyStore {
 
     private static void seedEventsAndSocialGraph(InMemoryCampusBuddyStore store, LocalDate today) {
         final LocalDate yesterday = today.minusDays(1);
-        final LocalDate nextSaturday = today.with(TemporalAdjusters.next(DayOfWeek.SATURDAY));
-        final Instant review = today.plusDays(1).atTime(HOUR_TWO_PM, 0).atZone(TORONTO).toInstant();
-        final Instant boardgames = nextSaturday.atTime(HOUR_SIX_PM, 0).atZone(TORONTO).toInstant();
-        final Instant hotpot = yesterday.atTime(HOUR_FOUR_PM, 0).atZone(TORONTO).toInstant();
         final Instant joinedTime = yesterday.minusDays(1).atTime(HOUR_NOON, 0).atZone(TORONTO).toInstant();
         final Instant ratedTime = yesterday.atTime(HOUR_SIX_PM, 0).atZone(TORONTO).toInstant();
 
-        final Event reviewEvent = new Event(
-                "e-csc207-review",
-                Community.STUDY_ID,
-                USER_JAMES,
-                "CSC207 Final Review @ Bahen",
-                "Reviewing Clean Architecture, SOLID, and Design Patterns.",
-                CAPACITY_FOUR,
-                review);
-        final Event boardgameEvent = new Event(
-                "e-boardgame-night",
-                Community.GAMING_ID,
-                USER_GRACIE,
-                "Weekend Boardgame Night",
-                "Catan & Codenames near St. George campus.",
-                CAPACITY_THREE,
-                boardgames);
-        final Event pastHotpotEvent = new Event(
-                "e-midterm-hotpot",
-                Community.FOOD_ID,
-                USER_JAMES,
-                "Post-Midterm Hotpot Hangout",
-                "Celebrating finishing CSC207 Midterm 2!",
-                CAPACITY_FIVE,
-                hotpot);
+        final Event reviewEvent = DemoActivities.review(today);
+        final Event boardgameEvent = DemoActivities.games(today);
+        final Event pastHotpotEvent = DemoActivities.hotpot(today);
 
         store.putEvent(reviewEvent);
         store.putEvent(boardgameEvent);

@@ -1,8 +1,10 @@
 package view;
 
 import java.awt.BorderLayout;
+import java.awt.FlowLayout;
 import java.awt.GridLayout;
 
+import javax.swing.BorderFactory;
 import javax.swing.BoxLayout;
 import javax.swing.JButton;
 import javax.swing.JComboBox;
@@ -21,9 +23,9 @@ final class BuddyRatingForm extends JPanel {
     private static final int MAX_STARS = 5;
     private static final int MAX_OTHER = 120;
     private static final int MAX_NOTE = 300;
-    private static final int ROW_GAP = 4;
+    private static final int ROW_GAP = 8;
 
-    private final JButton finish = new JButton("Finish meetup");
+    private final JButton finish = new JButton("We met");
     private final JLabel meetup = new JLabel();
     private final JComboBox<Integer> stars = new JComboBox<>();
     private final JComboBox<Option> focus = choices(Option.INTERESTS, Option.MAJOR_OR_COURSES,
@@ -42,19 +44,24 @@ final class BuddyRatingForm extends JPanel {
     BuddyRatingForm(Runnable edited) {
         super(new BorderLayout(0, ROW_GAP));
         this.edited = edited;
+        setOpaque(false);
+        questions.setOpaque(false);
         questions.setLayout(new BoxLayout(questions, BoxLayout.PAGE_AXIS));
         for (int value = 1; value <= MAX_STARS; value++) {
             stars.addItem(value);
         }
-        final JPanel header = new JPanel(new BorderLayout(ROW_GAP, 0));
+        final JPanel header = new JPanel(new FlowLayout(FlowLayout.LEADING, ROW_GAP, 0));
+        header.setOpaque(false);
         meetup.putClientProperty("html.disable", true);
-        header.add(meetup, BorderLayout.CENTER);
-        header.add(finish, BorderLayout.EAST);
+        CampusButtonStyle.install(finish);
+        CampusStyle.select(finish, true);
+        header.add(meetup);
+        header.add(finish);
         add(header, BorderLayout.NORTH);
-        questions.add(field("1. How strongly would you recommend this buddy? (1-5)", stars, "Recommendation score"));
-        questions.add(field("2. What should your next match focus on?", focus, "Matching focus"));
+        questions.add(field("How strongly would you recommend this buddy? (1-5)", stars, "Recommendation score"));
+        questions.add(field("What should your next match focus on?", focus, "Matching focus"));
         questions.add(otherRow);
-        questions.add(field("3. Would you meet this buddy again?", meetAgain, "Meet again"));
+        questions.add(field("Would you meet this buddy again?", meetAgain, "Meet again"));
         comment.setLineWrap(true);
         comment.setWrapStyleWord(true);
         questions.add(field("Private note (optional, up to 300 characters)", comment, "Private note"));
@@ -74,6 +81,8 @@ final class BuddyRatingForm extends JPanel {
 
     private static JPanel field(String label, JComponent control, String name) {
         final JPanel row = new JPanel(new GridLayout(1, 2, ROW_GAP, 0));
+        row.setOpaque(false);
+        row.setBorder(BorderFactory.createEmptyBorder(ROW_GAP, 0, 0, 0));
         final JLabel caption = new JLabel(label);
         caption.setLabelFor(control);
         control.setName(name);
@@ -100,7 +109,7 @@ final class BuddyRatingForm extends JPanel {
         finished = selected && row.hasMet();
         meetup.setText("");
         if (selected) {
-            meetup.setText(row.getBuddyDisplayName() + " / " + row.getEventTitle());
+            meetup.setText("Did you meet " + row.getBuddyDisplayName() + " at this activity?");
         }
         if (finished) {
             stars.setSelectedItem(row.getExistingScore());
@@ -152,8 +161,10 @@ final class BuddyRatingForm extends JPanel {
 
     private void updateFields() {
         final boolean custom = focus.getSelectedItem() == Option.OTHER;
-        finish.setVisible(selected && !finished);
-        finish.setEnabled(editable && selected && !finished);
+        final boolean pending = selected && !finished;
+        meetup.setVisible(pending);
+        finish.setVisible(pending);
+        finish.setEnabled(editable && pending);
         questions.setVisible(finished);
         otherRow.setVisible(custom);
         stars.setEnabled(finished && editable);

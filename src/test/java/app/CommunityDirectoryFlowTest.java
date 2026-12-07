@@ -23,6 +23,7 @@ import java.util.function.Predicate;
 import javax.swing.JButton;
 import javax.swing.JCheckBox;
 import javax.swing.JComboBox;
+import javax.swing.JLabel;
 import javax.swing.JTable;
 import javax.swing.SwingUtilities;
 
@@ -154,7 +155,7 @@ class CommunityDirectoryFlowTest {
             final var feed = find(screen.shell, CommunityEventsView.class, item -> true);
             assertTrue(feed.isVisible(), "The activity must open in place of the community directory.");
             assertFalse(find(screen.shell, CommunityDirectoryView.class, item -> true).isVisible());
-            find(feed, JButton.class, item -> "You're going".equals(item.getText()));
+            find(feed, JLabel.class, item -> item.isVisible() && item.getText().endsWith("You're going"));
         });
     }
 
@@ -180,9 +181,9 @@ class CommunityDirectoryFlowTest {
         button(feed, STUDY).doClick();
         screen.reading.read();
         assertEquals(List.of("food", "food", "study"), shown);
-        button(feed, "For you").doClick();
+        button(feed, "All activities").doClick();
         screen.reading.read();
-        button(feed, "Explore").doClick();
+        button(feed, "Refresh").doClick();
         screen.reading.read();
     }
 

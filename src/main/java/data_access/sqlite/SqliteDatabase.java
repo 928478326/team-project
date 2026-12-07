@@ -14,6 +14,7 @@ import java.util.Objects;
 import java.util.Properties;
 import java.util.Set;
 
+import data_access.demo.DemoActivities;
 import data_access.demo.DemoStudent;
 import data_access.social.CardStore;
 import entity.PasswordHasher;
@@ -204,6 +205,7 @@ public final class SqliteDatabase {
                 }
             }
             SqliteDemoSetup.install(connection, rows, hasher);
+            SqliteDemoActivities.install(connection, rows, java.time.LocalDate.now(DemoActivities.TORONTO));
             transaction.execute("COMMIT");
         }
         catch (SQLException ex) {

@@ -2,7 +2,6 @@ package view;
 
 import java.awt.BorderLayout;
 import java.awt.Color;
-import java.awt.Cursor;
 import java.awt.Font;
 
 import javax.swing.BorderFactory;
@@ -72,7 +71,7 @@ public final class CampusStyle {
     static JButton button(String text, Runnable click, boolean primary) {
         final JButton button = new JButton(text);
         button.addActionListener(event -> click.run());
-        button.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        CampusButtonStyle.install(button);
         select(button, primary);
         return button;
     }

@@ -53,6 +53,14 @@ public final class CardStore implements ProfileDataAccessInterface {
     }
 
     @Override
+    public ProfileCard recommendedProfile(String actor, String peer) {
+        return transactions.transact(false, rows -> {
+            IntroductionStore.requireEligible(rows, actor, peer, clock.instant());
+            return new ProfileCard(peer, rows.name(peer), read(rows, peer));
+        });
+    }
+
+    @Override
     public ProfileCard introduction(String actor, String peer) {
         return transactions.transact(false, rows -> {
             IntroductionStore.activeCard(rows, actor, peer, clock.instant());

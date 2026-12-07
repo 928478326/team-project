@@ -21,6 +21,7 @@ public final class CommunityEventsViewModel extends ViewModel<CommunityEventsSta
 
     /** Property fired when {@link CommunityEventsState#getStatusMessage()} or the error changes. */
     public static final String FEEDBACK_PROPERTY = "feedback";
+    public static final String REFINED_PICKS = "refinedPicks";
 
     public CommunityEventsViewModel() {
         super(VIEW_NAME);

@@ -28,7 +28,7 @@ class MeetupFeedbackFormTest {
         final BuddyRatingForm form = new BuddyRatingForm(() -> { });
         form.showRating(pending("first"));
         form.enableInputs(true);
-        final JButton finish = find(form, JButton.class, item -> "Finish meetup".equals(item.getText()));
+        final JButton finish = find(form, JButton.class, item -> "We met".equals(item.getText()));
         final JComboBox<?> stars = combo(form, "Recommendation score");
         final JComboBox<?> focus = combo(form, "Matching focus");
         final JComboBox<?> again = combo(form, "Meet again");

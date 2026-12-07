@@ -20,7 +20,6 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import javax.swing.JButton;
-import javax.swing.JTextArea;
 import javax.swing.SwingUtilities;
 
 import org.junit.jupiter.api.Test;
@@ -213,7 +212,7 @@ class ConflictJoinOrderingTest {
 
         private void saveAndCheck(String draft) throws InterruptedException, InvocationTargetException {
             SwingUtilities.invokeAndWait(() -> {
-                ((JTextArea) find(panel, "classTimesEditor")).setText(draft);
+                ((ClassTimesEditor) find(panel, "classTimesEditor")).setText(draft);
                 ((JButton) find(panel, "saveClassTimes")).doClick(0);
                 check();
             });

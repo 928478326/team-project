@@ -22,6 +22,11 @@ public final class DiscoveryInteractor implements DiscoveryInputBoundary {
     }
 
     @Override
+    public List<RecommendedPerson> recommendations(String actor) {
+        return store.recommendations(actor, clock.instant());
+    }
+
+    @Override
     public List<String> enter(String actor) {
         final Instant now = clock.instant();
         final List<String> peers = store.claim(actor, now, LIMIT);

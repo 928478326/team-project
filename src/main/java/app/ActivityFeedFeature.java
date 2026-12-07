@@ -2,6 +2,7 @@ package app;
 
 import java.time.Clock;
 import java.time.ZoneId;
+import java.util.function.Predicate;
 
 import data_access.social.ActivityPreferencesStore;
 import interface_adapter.community.ActivityRankingAdapter;
@@ -10,12 +11,10 @@ import interface_adapter.community.BrowseEventsPresenter;
 import interface_adapter.community.CommunityEventsViewModel;
 import interface_adapter.community.CommunityFeedController;
 import interface_adapter.community.RecommendEventsController;
-import interface_adapter.community.RecommendEventsPresenter;
 import interface_adapter.recommendation_history.ActiveDwellController;
 import interface_adapter.recommendation_history.VisibleImpressionController;
 import use_case.browse_events.BrowseEventsInteractor;
 import use_case.recommend_events.PreferenceEventRanking;
-import use_case.recommend_events.RecommendEventsInteractor;
 import use_case.recommendation_history.ImpressionInputBoundary.Surface;
 import view.ActivityCardTracking;
 import view.CommunityEventsView;
@@ -33,11 +32,16 @@ final class ActivityFeedFeature {
         final var history = new RecommendationHistoryFeature(dataAccessBundle, clock);
         view.enableTracking(new ActivityCardTracking(new ActiveDwellController(history.views()),
                 new VisibleImpressionController(history.impressions(), Surface.EVENT)));
-        final var preferences = new ActivityPreferencesStore(dataAccessBundle.socialTransactions());
-        final var ranking = new PreferenceEventRanking(preferences, new ActivityRankingAdapter(history::ranker));
-        final var recommendations = new RecommendEventsInteractor(dataAccessBundle.recommendEventsDataAccess(), ranking,
-                new RecommendEventsPresenter(model, zoneId), clock);
+        final var recommendations = personalized(dataAccessBundle, clock, zoneId, model, view::isPersonalizedFeed);
         view.setFeedController(new CommunityFeedController(new BrowseEventsController(browseInteractor),
                 new RecommendEventsController(recommendations)));
+    }
+
+    static PersonalizedActivityFeed personalized(DataAccessBundle dataAccessBundle, Clock clock, ZoneId zoneId,
+            CommunityEventsViewModel model, Predicate<String> current) {
+        final var history = new RecommendationHistoryFeature(dataAccessBundle, clock);
+        final var preferences = new ActivityPreferencesStore(dataAccessBundle.socialTransactions());
+        final var ranking = new PreferenceEventRanking(preferences, new ActivityRankingAdapter(history::ranker));
+        return new PersonalizedActivityFeed(dataAccessBundle, ranking, clock, zoneId, model, current);
     }
 }

@@ -1,25 +1,20 @@
 package view;
 
 import java.awt.BorderLayout;
-import java.awt.Color;
-import java.awt.Dimension;
-import java.awt.FlowLayout;
-import java.awt.Font;
 import java.beans.PropertyChangeEvent;
 import java.beans.PropertyChangeListener;
+import java.time.Clock;
 import java.time.YearMonth;
 import java.time.ZoneId;
-import java.time.format.TextStyle;
 import java.util.List;
-import java.util.Locale;
 import java.util.Objects;
-import java.util.function.Function;
+import java.util.function.BiConsumer;
+import java.util.function.BiFunction;
+import java.util.function.Consumer;
 
 import javax.swing.BorderFactory;
-import javax.swing.JButton;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
-import javax.swing.SwingConstants;
 import javax.swing.SwingUtilities;
 import javax.swing.SwingWorker;
 
@@ -28,10 +23,8 @@ import interface_adapter.SessionViewModel;
 import interface_adapter.calendar.CalendarRosterLoader;
 import interface_adapter.calendar.CalendarState;
 import interface_adapter.calendar.CalendarState.CalendarEventRow;
-import interface_adapter.calendar.CalendarState.HolidayRow;
 import interface_adapter.calendar.CalendarViewModel;
 import interface_adapter.calendar.ViewCalendarController;
-import interface_adapter.community.CommunityEventsState.EventRow;
 import interface_adapter.social.SocialController;
 
 /**
@@ -52,31 +45,26 @@ public final class CalendarView extends JPanel implements PropertyChangeListener
 
     private static final int GAP = 8;
 
-    private static final int OUTER_MARGIN = 12;
+    private static final int OUTER_MARGIN = CampusStyle.PAD;
 
-    private static final int MONTH_LABEL_WIDTH = 200;
-    private static final float MONTH_FONT_SIZE = 18f;
-
-    private static final Color ERROR_COLOR = new Color(180, 0, 0);
-    private static final Color SUCCESS_COLOR = new Color(0, 120, 0);
     /** A single space keeps an empty label at its normal height. */
     private static final String BLANK_LABEL = " ";
     private final CalendarViewModel viewModel;
     private final SessionViewModel sessionViewModel;
 
-    private final JButton previousButton = new JButton("< Prev");
-    private final JButton nextButton = new JButton("Next >");
-    private final JButton thisMonthButton = new JButton("This month");
-    private final JButton exportButton = new JButton("Export month to .ics...");
-    private final JLabel monthLabel = new JLabel(BLANK_LABEL, SwingConstants.CENTER);
-
+    private final CalendarToolbar toolbar = new CalendarToolbar(this::jump, () -> jump(currentMonth()),
+            this::chooseFileAndExport);
     private final CalendarSidebar sidebar = new CalendarSidebar();
     private final JLabel zoneLabel = new JLabel(BLANK_LABEL);
     private final JLabel statusLabel = new JLabel(BLANK_LABEL);
 
     private ViewCalendarController viewCalendarController;
-    private final CalendarGrid calendarGrid = new CalendarGrid(this::openMonthEvent);
-    private Function<String, List<EventRow>> upcomingSource;
+    private final CalendarScroll months = new CalendarScroll(this::openMonthEvent, this::select);
+    private YearMonth selected;
+    private YearMonth requestedMonth;
+    private final Clock clock;
+    private Consumer<String> manageActivity;
+    private BiConsumer<String, String> feedback;
     private CalendarRosterLoader rosterSource;
     private SocialController social;
     private boolean loading;
@@ -86,7 +74,8 @@ public final class CalendarView extends JPanel implements PropertyChangeListener
     /** The student the calendar is currently drawn for, or {@code ""} when signed out. */
     private String shownUserId = "";
 
-    public CalendarView(CalendarViewModel viewModel, SessionViewModel sessionViewModel) {
+    public CalendarView(CalendarViewModel viewModel, SessionViewModel sessionViewModel, Clock clock) {
+        this.clock = clock;
         this.viewModel = Objects.requireNonNull(viewModel, "viewModel must not be null");
         this.sessionViewModel =
                 Objects.requireNonNull(sessionViewModel, "sessionViewModel must not be null");
@@ -95,8 +84,8 @@ public final class CalendarView extends JPanel implements PropertyChangeListener
 
         setLayout(new BorderLayout(GAP, GAP));
         setBorder(BorderFactory.createEmptyBorder(OUTER_MARGIN, OUTER_MARGIN, OUTER_MARGIN, OUTER_MARGIN));
-        add(buildNavigationBar(), BorderLayout.NORTH);
-        add(calendarGrid.buildMonthPanel(), BorderLayout.CENTER);
+        add(toolbar, BorderLayout.NORTH);
+        add(months, BorderLayout.CENTER);
         add(sidebar, BorderLayout.EAST);
         add(buildStatusBar(), BorderLayout.SOUTH);
 
@@ -104,7 +93,7 @@ public final class CalendarView extends JPanel implements PropertyChangeListener
         if (session != null && session.isLoggedIn()) {
             shownUserId = session.getUserId();
         }
-        render(viewModel.getState(), false);
+        clearMonth();
     }
 
     public String getViewName() {
@@ -116,13 +105,25 @@ public final class CalendarView extends JPanel implements PropertyChangeListener
     }
 
     /**
-     * Connects calendar entries to upcoming bookings and the live event roster.
-     * @param upcoming reads the same list as My plans
-     * @param people reads organizer and registered students by event ID
+     * Connects month entries to their roster and activity management.
+     * @param people roster query
+     * @param manage opens the activity
      */
-    public void setActivitySources(Function<String, List<EventRow>> upcoming, CalendarRosterLoader people) {
-        upcomingSource = upcoming;
+    public void setActivitySources(CalendarRosterLoader people, Consumer<String> manage) {
         rosterSource = people;
+        manageActivity = manage;
+    }
+
+    /**
+     * Supplies neighboring month snapshots for the scrolling calendar.
+     * @param reader month query scoped to the signed-in student
+     */
+    public void setAdjacentReader(BiFunction<String, YearMonth, CalendarState> reader) {
+        months.setAdjacentReader(reader);
+    }
+
+    public void setFeedbackAction(BiConsumer<String, String> action) {
+        feedback = action;
     }
 
     /**
@@ -137,61 +138,55 @@ public final class CalendarView extends JPanel implements PropertyChangeListener
      * Reloads the displayed month. Triggered by {@link MainShellView} when this tab becomes visible.
      */
     public void refreshData() {
-        final CalendarState state = viewModel.getState();
         final SessionState session = sessionViewModel.getState();
         onSessionChanged(session);
         if (loading) {
             refreshPending = true;
         }
         else {
-            loadMonth(YearMonth.of(state.getYear(), state.getMonth()));
+            loadMonth(selected);
         }
-        if (session.isLoggedIn() && upcomingSource != null) {
-            sidebar.loadUpcoming(session.getUserId(), upcomingSource, row -> {
-                openActivity(row.getEventId(), row.getTitle(), CalendarSidebar.upcomingTime(row, displayZone()));
-            }, displayZone());
-        }
-    }
-
-    private JPanel buildNavigationBar() {
-        monthLabel.setFont(monthLabel.getFont().deriveFont(Font.BOLD, MONTH_FONT_SIZE));
-        // Fixed width so the buttons do not shift when the month name changes length.
-        monthLabel.setText("September 2026");
-        monthLabel.setPreferredSize(new Dimension(MONTH_LABEL_WIDTH, monthLabel.getPreferredSize().height));
-
-        final JPanel left = new JPanel(new FlowLayout(FlowLayout.LEFT, GAP, 0));
-        left.add(previousButton);
-        left.add(monthLabel);
-        left.add(nextButton);
-        left.add(thisMonthButton);
-
-        final JPanel right = new JPanel(new FlowLayout(FlowLayout.RIGHT, GAP, 0));
-        right.add(exportButton);
-
-        previousButton.addActionListener(event -> loadMonth(displayedMonth().minusMonths(1)));
-        nextButton.addActionListener(event -> loadMonth(displayedMonth().plusMonths(1)));
-        thisMonthButton.addActionListener(event -> loadMonth(YearMonth.now(displayZone())));
-        exportButton.addActionListener(event -> chooseFileAndExport());
-
-        final JPanel bar = new JPanel(new BorderLayout());
-        bar.add(left, BorderLayout.WEST);
-        bar.add(right, BorderLayout.EAST);
-        return bar;
     }
 
     private JPanel buildStatusBar() {
         final JPanel bar = new JPanel(new BorderLayout());
-        statusLabel.setFont(statusLabel.getFont().deriveFont(Font.BOLD));
+        zoneLabel.setForeground(CampusStyle.MUTED);
         bar.add(statusLabel, BorderLayout.WEST);
         bar.add(zoneLabel, BorderLayout.EAST);
         return bar;
+    }
+
+    private void jump(YearMonth month) {
+        months.jump(month);
+        select(month);
+    }
+
+    /**
+     * Positions the calendar before navigation triggers its normal refresh.
+     * @param month activity month in the calendar's display zone
+     */
+    public void prepareMonth(YearMonth month) {
+        months.jump(month);
+        displaySelection(month);
+    }
+
+    private void select(YearMonth month) {
+        displaySelection(month);
+        refreshData();
+    }
+
+    private void displaySelection(YearMonth month) {
+        selected = month;
+        toolbar.display(month);
+        sidebar.loadingMonth();
     }
 
     private void loadMonth(YearMonth month) {
         final SessionState session = sessionViewModel.getState();
         onSessionChanged(session);
         if (session.isLoggedIn() && viewCalendarController != null && !loading) {
-            runInBackground("Loading " + monthTitle(month) + "...",
+            requestedMonth = month;
+            runInBackground("Loading " + CalendarMonthPicker.title(month) + "...",
                 () -> viewCalendarController.loadMonth(session.getUserId(), month.getYear(), month.getMonthValue()));
         }
     }
@@ -200,7 +195,7 @@ public final class CalendarView extends JPanel implements PropertyChangeListener
         final SessionState session = sessionViewModel.getState();
         final YearMonth month = displayedMonth();
         if (session.isLoggedIn() && viewCalendarController != null && !loading) {
-            CalendarExportDialog.choose(this, month, monthTitle(month)).ifPresent(path -> {
+            CalendarExportDialog.choose(this, month, CalendarMonthPicker.title(month)).ifPresent(path -> {
                 runInBackground("Exporting...", () -> {
                     viewCalendarController.exportMonth(
                             session.getUserId(), month.getYear(), month.getMonthValue(), path);
@@ -242,10 +237,7 @@ public final class CalendarView extends JPanel implements PropertyChangeListener
 
     private void setLoading(boolean value) {
         loading = value;
-        previousButton.setEnabled(!value);
-        nextButton.setEnabled(!value);
-        thisMonthButton.setEnabled(!value);
-        exportButton.setEnabled(!value);
+        toolbar.setLoading(value);
     }
 
     @Override
@@ -266,7 +258,13 @@ public final class CalendarView extends JPanel implements PropertyChangeListener
             final CalendarState state = (CalendarState) evt.getNewValue();
             // Draw only a calendar that belongs to the student who is signed in right now.
             if (!shownUserId.isEmpty() && shownUserId.equals(state.getOwnerUserId())) {
-                render(state, true);
+                if (state.getErrorMessage().isBlank()) {
+                    render(state);
+                }
+                else if (selected.equals(requestedMonth)) {
+                    sidebar.reportError();
+                    showStatus(state.getErrorMessage(), true);
+                }
             }
         }
     }
@@ -288,65 +286,56 @@ public final class CalendarView extends JPanel implements PropertyChangeListener
             shownUserId = userId;
             requestGeneration++;
             refreshPending = false;
-            sidebar.clearUpcoming("No upcoming activities.");
+            viewModel.getState().setYear(currentMonth().getYear());
+            viewModel.getState().setMonth(currentMonth().getMonthValue());
             setLoading(false);
-            render(viewModel.getState(), false);
-            showStatus("", false);
+            clearMonth();
         }
     }
 
-    /**
-     * Redraws the header, grid, and agenda.
-     *
-     * @param state latest calendar state
-     * @param showData {@code false} draws an empty month (before sign-in or after logout)
-     */
-    private void render(CalendarState state, boolean showData) {
-        final YearMonth month = YearMonth.of(state.getYear(), state.getMonth());
-        List<CalendarEventRow> events = List.of();
-        List<HolidayRow> holidays = List.of();
-        if (showData) {
-            events = state.getEvents();
-            holidays = state.getHolidays();
-        }
+    private void clearMonth() {
+        selected = currentMonth();
+        months.reset(selected, clock.instant().atZone(displayZone()).toLocalDate());
+        toolbar.display(selected);
+        sidebar.showMonth(selected, List.of(), List.of(), clock.instant(), this::openMonthEvent);
+        zoneLabel.setText("Times shown in " + displayZone());
+        showStatus("", false);
+    }
 
-        monthLabel.setText(monthTitle(month));
-        zoneLabel.setText("Times shown in " + state.getZoneLabel());
-        calendarGrid.renderGrid(month, displayZone(), events, holidays);
-        sidebar.showMonth(month, events, holidays, this::openMonthEvent);
-        if (showData) {
-            if (!state.getErrorMessage().isBlank()) {
-                showStatus(state.getErrorMessage(), true);
-            }
-            else if (!state.getStatusMessage().isBlank()) {
-                showStatus(state.getStatusMessage(), false);
-            }
-            else if (events.isEmpty()) {
-                showStatus("No joined events this month.", false);
-            }
-            else {
-                showStatus("", false);
-            }
+    private void render(CalendarState state) {
+        final YearMonth month = YearMonth.of(state.getYear(), state.getMonth());
+        months.display(state);
+        if (month.equals(selected)) {
+            toolbar.display(selected);
+            zoneLabel.setText("Times shown in " + state.getZoneLabel());
+            sidebar.showMonth(month, state.getEvents(), state.getHolidays(), clock.instant(), this::openMonthEvent);
+            showStatus(state.getStatusMessage(), false);
         }
     }
 
     private void openMonthEvent(CalendarEventRow row) {
-        final String when = CalendarSidebar.activityTime(displayedMonth().atDay(row.getDayOfMonth()),
+        final String when = CalendarSidebar.activityTime(row.getStartsAt().atZone(displayZone()).toLocalDate(),
                 row.getTimeText());
-        openActivity(row.getEventId(), row.getTitle(), when);
-    }
-
-    private void openActivity(String id, String title, String when) {
         if (rosterSource != null && !shownUserId.isEmpty() && shownUserId.equals(sessionViewModel.getState()
                 .getUserId())) {
-            CalendarActivityPage.open(this, shownUserId, id, title, when + "  /  " + displayZone(), social,
-                    rosterSource);
+            final var detail = CalendarActivityPage.open(this, shownUserId, row.getEventId(), row.getTitle(), when,
+                    social, rosterSource);
+            final boolean future = row.getStartsAt().isAfter(clock.instant());
+            if (future && manageActivity != null) {
+                detail.setActivityAction("Manage activity", () -> manageActivity.accept(row.getEventId()));
+            }
+            else if (!future && feedback != null) {
+                detail.setFeedbackAction(() -> feedback.accept(row.getEventId(), row.getTitle()));
+            }
         }
     }
 
+    private YearMonth currentMonth() {
+        return YearMonth.now(clock.withZone(displayZone()));
+    }
+
     private YearMonth displayedMonth() {
-        final CalendarState state = viewModel.getState();
-        return YearMonth.of(state.getYear(), state.getMonth());
+        return selected;
     }
 
     private ZoneId displayZone() {
@@ -355,10 +344,10 @@ public final class CalendarView extends JPanel implements PropertyChangeListener
 
     private void showStatus(String message, boolean error) {
         if (error) {
-            statusLabel.setForeground(ERROR_COLOR);
+            statusLabel.setForeground(CampusStyle.ERROR);
         }
         else {
-            statusLabel.setForeground(SUCCESS_COLOR);
+            statusLabel.setForeground(CampusStyle.MUTED);
         }
         if (message == null || message.isBlank()) {
             statusLabel.setText(BLANK_LABEL);
@@ -367,9 +356,4 @@ public final class CalendarView extends JPanel implements PropertyChangeListener
             statusLabel.setText(message);
         }
     }
-
-    private static String monthTitle(YearMonth month) {
-        return month.getMonth().getDisplayName(TextStyle.FULL, Locale.ENGLISH) + ' ' + month.getYear();
-    }
-
 }
