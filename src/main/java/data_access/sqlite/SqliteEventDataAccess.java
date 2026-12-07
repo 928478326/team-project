@@ -263,6 +263,16 @@ public final class SqliteEventDataAccess
         return updateAttendance(connection -> attemptLeave(connection, userId, eventId, now));
     }
 
+    @Override
+    public EditAttemptResult updateAtomically(Event edited, Instant now) {
+        return updateAttendance(connection -> SqliteEventChanges.updateIn(connection, edited, now));
+    }
+
+    @Override
+    public CancelAttemptResult cancelAtomically(String eventId, Instant now) {
+        return updateAttendance(connection -> SqliteEventChanges.cancelIn(connection, eventId, now));
+    }
+
     private <T> T updateAttendance(AttendanceUpdate<T> update) {
         try (Connection connection = database.openConnection();
                 Statement transaction = connection.createStatement()) {
@@ -359,7 +369,8 @@ public final class SqliteEventDataAccess
             String userId, Instant inclusiveStart, Instant exclusiveEnd) {
         final String query = SELECT_EVENTS
                 + " JOIN participations p ON p.event_id = e.event_id "
-                + "WHERE p.user_id = ? AND e.starts_at_ms >= ? AND e.starts_at_ms < ?" + EVENT_ORDER;
+                + "WHERE p.user_id = ? AND e.starts_at_ms >= ? AND e.starts_at_ms < ? AND e.cancelled = 0"
+                + EVENT_ORDER;
         final List<Event> result = new ArrayList<>();
         try (Connection connection = database.openConnection();
                 PreparedStatement sql = connection.prepareStatement(query)) {
@@ -374,7 +385,15 @@ public final class SqliteEventDataAccess
         return result;
     }
 
-    private static Optional<Event> findEventIn(Connection connection, String eventId) throws SQLException {
+    /**
+     * Reads one event on a connection that may hold the write lock.
+     *
+     * @param connection open connection
+     * @param eventId event ID
+     * @return the stored event, or empty if it does not exist
+     * @throws SQLException if the event cannot be read
+     */
+    static Optional<Event> findEventIn(Connection connection, String eventId) throws SQLException {
         final List<Event> found = new ArrayList<>();
         try (PreparedStatement sql = connection.prepareStatement(SELECT_EVENTS + " WHERE e.event_id = ?")) {
             sql.setString(1, eventId);
@@ -461,7 +480,7 @@ public final class SqliteEventDataAccess
      * @return the index of the next unbound parameter
      * @throws SQLException if a value cannot be bound
      */
-    private static int bindStrings(PreparedStatement sql, String... values) throws SQLException {
+    static int bindStrings(PreparedStatement sql, String... values) throws SQLException {
         int parameter = 1;
         for (String value : values) {
             sql.setString(parameter, value);
