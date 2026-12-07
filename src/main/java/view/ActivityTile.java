@@ -105,7 +105,10 @@ final class ActivityTile extends JButton {
 
     private static String availability(EventRow row) {
         String label = (row.getCapacity() - row.getJoinedCount()) + " seats open";
-        if (row.isJoinedByCurrentUser()) {
+        if (row.isCancelled()) {
+            label = "Cancelled";
+        }
+        else if (row.isJoinedByCurrentUser()) {
             label = "You're going";
         }
         else if (!row.isOpenForJoin()) {

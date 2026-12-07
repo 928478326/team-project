@@ -77,8 +77,15 @@ final class ActivityFilters extends JPanel {
         return selected;
     }
 
+    /**
+     * Tells whether the selected dates include an activity. A cancelled activity appears only under any date.
+     *
+     * @param row activity to check
+     * @return {@code true} if the activity belongs in the current list
+     */
     boolean includes(EventRow row) {
-        return dates.getSelectedIndex() == 1 || row.isOpenForJoin() == (dates.getSelectedIndex() == 0);
+        return dates.getSelectedIndex() == 1
+                || !row.isCancelled() && row.isOpenForJoin() == (dates.getSelectedIndex() == 0);
     }
 
     void reset(String id, int dateIndex) {

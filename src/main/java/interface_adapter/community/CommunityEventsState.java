@@ -141,6 +141,7 @@ public final class CommunityEventsState {
         private final int capacity;
         private final boolean joinedByCurrentUser;
         private final boolean openForJoin;
+        private final boolean cancelled;
 
         public EventRow(EventItem item, String startsAtDisplay) {
             this.eventId = item.getEventId();
@@ -158,6 +159,7 @@ public final class CommunityEventsState {
             this.explanation = "";
             this.joinedByCurrentUser = item.isJoinedByCurrentUser();
             this.openForJoin = item.isOpenForJoin();
+            this.cancelled = item.isCancelled();
         }
 
         public EventRow(AgendaEvent item, String startsAtDisplay) {
@@ -176,6 +178,7 @@ public final class CommunityEventsState {
             this.capacity = item.getCapacity();
             this.joinedByCurrentUser = item.isJoinedByCurrentUser();
             this.openForJoin = item.isOpenForJoin();
+            this.cancelled = item.isCancelled();
         }
 
         EventRow(RecommendEventsOutputData.EventItem item, String startsAtDisplay, String owner, String explanation) {
@@ -194,6 +197,7 @@ public final class CommunityEventsState {
             this.capacity = item.getCapacity();
             this.joinedByCurrentUser = false;
             this.openForJoin = true;
+            this.cancelled = item.isCancelled();
         }
 
         public String getEventId() {
@@ -254,6 +258,15 @@ public final class CommunityEventsState {
 
         public boolean isOpenForJoin() {
             return openForJoin;
+        }
+
+        /**
+         * Tells whether the organizer cancelled this event. A cancelled event is never open for joining.
+         *
+         * @return {@code true} if the event was cancelled
+         */
+        public boolean isCancelled() {
+            return cancelled;
         }
 
         public boolean isFull() {
