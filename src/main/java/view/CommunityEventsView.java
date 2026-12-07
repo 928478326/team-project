@@ -326,15 +326,24 @@ public final class CommunityEventsView extends JPanel implements PropertyChangeL
                 joinPending = true;
                 joinButton.setEnabled(false);
                 conflictJoinPrompt.confirmAsync(this, session.getUserId(), row.getEventId(),
-                        () -> sessionViewModel.getState() == session && selectedRow == row, approved -> {
+                        () -> isCurrentJoin(session.getUserId(), row.getEventId()), approved -> {
                             joinPending = false;
                             showSelectedEvent();
                             if (approved) {
                                 join.run();
                             }
+                            else if (!isCurrentJoin(session.getUserId(), row.getEventId())) {
+                                showFeedback("Join canceled because the account or selected activity changed.", true);
+                            }
                         });
             }
         }
+    }
+
+    private boolean isCurrentJoin(String userId, String eventId) {
+        final SessionState session = sessionViewModel.getState();
+        return session.isLoggedIn() && userId.equals(session.getUserId()) && eventId.equals(detailId)
+                && selectedRow != null && eventId.equals(selectedRow.getEventId());
     }
 
     @Override

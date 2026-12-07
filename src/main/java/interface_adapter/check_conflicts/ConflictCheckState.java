@@ -7,11 +7,18 @@ public final class ConflictCheckState {
     private final List<String> conflicts;
     private final List<String> limitations;
     private final String error;
+    private final boolean missingCourseTimes;
 
     public ConflictCheckState(List<String> conflicts, List<String> limitations, String error) {
+        this(conflicts, limitations, error, false);
+    }
+
+    public ConflictCheckState(List<String> conflicts, List<String> limitations, String error,
+            boolean missingCourseTimes) {
         this.conflicts = List.copyOf(conflicts);
         this.limitations = List.copyOf(limitations);
         this.error = error;
+        this.missingCourseTimes = missingCourseTimes;
     }
 
     public List<String> getConflicts() {
@@ -28,9 +35,9 @@ public final class ConflictCheckState {
 
     /**
      * Determines whether the student needs to review this result before joining.
-     * @return true if conflicts or uncertainty must be acknowledged
+     * @return true if conflicts are confirmed or no course times are entered
      */
     public boolean needsConfirmation() {
-        return !conflicts.isEmpty() || !limitations.isEmpty();
+        return !conflicts.isEmpty() || missingCourseTimes;
     }
 }

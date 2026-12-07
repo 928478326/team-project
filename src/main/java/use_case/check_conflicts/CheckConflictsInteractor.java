@@ -70,7 +70,7 @@ public final class CheckConflictsInteractor implements CheckConflictsInputBounda
         if (checkJoinedEvents(userId, target, conflicts)) {
             limitations.add("Some joined activities have no recorded end time; other overlaps may exist.");
         }
-        return new CheckConflictsOutputData(conflicts, limitations);
+        return new CheckConflictsOutputData(conflicts, limitations, meetings.isEmpty());
     }
 
     private boolean checkJoinedEvents(String userId, ConflictEvent target, List<String> conflicts) {

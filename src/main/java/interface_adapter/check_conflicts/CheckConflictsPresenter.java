@@ -24,7 +24,8 @@ public final class CheckConflictsPresenter implements CheckConflictsOutputBounda
 
     @Override
     public void prepareSuccessView(CheckConflictsOutputData outputData) {
-        publish(new ConflictCheckState(outputData.getConflicts(), outputData.getLimitations(), ""));
+        publish(new ConflictCheckState(outputData.getConflicts(), outputData.getLimitations(), "",
+                outputData.isMissingCourseTimes()));
     }
 
     @Override

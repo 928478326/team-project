@@ -48,11 +48,20 @@ class ConflictJoinPromptTest {
     }
 
     @Test
-    void incompleteDataRequiresConfirmation() {
+    void unknownEndAloneDoesNotRequireConfirmation() {
         final ConflictJoinPrompt prompt = prompt(List.of(), List.of("End unknown"), (parent, state) -> {
-            assertTrue(ConflictJoinPrompt.messageFor(state).contains("End unknown"));
-            return false;
+            throw new AssertionError("Unexpected confirmation dialog.");
         });
+        assertTrue(prompt.confirm(new JPanel(), OWNER, EVENT_ID));
+    }
+
+    @Test
+    void missingCourseTimesStillRequireConfirmation() {
+        final ConflictJoinPrompt prompt = prompt(List.of(), List.of("No course times", "End unknown"), true,
+                (parent, state) -> {
+                    assertTrue(ConflictJoinPrompt.messageFor(state).contains("End unknown"));
+                    return false;
+                });
         assertFalse(prompt.confirm(new JPanel(), OWNER, EVENT_ID));
     }
 
@@ -71,10 +80,15 @@ class ConflictJoinPromptTest {
 
     private static ConflictJoinPrompt prompt(List<String> conflicts, List<String> limitations,
             BiPredicate<Component, ConflictCheckState> decision) {
+        return prompt(conflicts, limitations, false, decision);
+    }
+
+    private static ConflictJoinPrompt prompt(List<String> conflicts, List<String> limitations,
+            boolean missingCourseTimes, BiPredicate<Component, ConflictCheckState> decision) {
         final CheckConflictsViewModel model = new CheckConflictsViewModel();
         final CheckConflictsPresenter presenter = new CheckConflictsPresenter(model);
         final CheckConflictsController controller = new CheckConflictsController(inputData -> {
-            presenter.prepareSuccessView(new CheckConflictsOutputData(conflicts, limitations));
+            presenter.prepareSuccessView(new CheckConflictsOutputData(conflicts, limitations, missingCourseTimes));
         });
         return new ConflictJoinPrompt(controller, model, decision);
     }
