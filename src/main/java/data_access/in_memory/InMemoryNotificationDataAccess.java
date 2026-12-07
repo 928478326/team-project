@@ -8,13 +8,14 @@ import java.util.Objects;
 
 import entity.Notification;
 import use_case.mark_notification_read.MarkNotificationReadDataAccessInterface;
+import use_case.remind_events.ReminderNotificationStore;
 import use_case.view_notifications.ViewNotificationsDataAccessInterface;
 
 /**
  * In-memory implementation of notification data access.
  */
 public final class InMemoryNotificationDataAccess implements ViewNotificationsDataAccessInterface,
-        MarkNotificationReadDataAccessInterface {
+        MarkNotificationReadDataAccessInterface, ReminderNotificationStore {
     private final Map<String, Notification> notifications = new LinkedHashMap<>();
 
     /**
@@ -50,5 +51,19 @@ public final class InMemoryNotificationDataAccess implements ViewNotificationsDa
             notifications.put(notificationId, notification.markAsRead());
         }
         return owned;
+    }
+
+    @Override
+    public synchronized boolean saveIfAbsent(Notification notification) {
+        Objects.requireNonNull(notification);
+        return notifications.putIfAbsent(notification.getNotificationId(), notification) == null;
+    }
+
+    @Override
+    public synchronized void deleteOwned(String userId, String notificationId) {
+        final Notification notification = notifications.get(notificationId);
+        if (notification != null && notification.getUserId().equals(userId)) {
+            notifications.remove(notificationId);
+        }
     }
 }
