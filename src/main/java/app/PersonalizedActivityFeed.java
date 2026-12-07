@@ -2,21 +2,25 @@ package app;
 
 import java.time.Clock;
 import java.time.ZoneId;
-import java.util.concurrent.CompletableFuture;
+import java.util.List;
 import java.util.concurrent.Executor;
 import java.util.function.Function;
 import java.util.function.Predicate;
+import java.util.stream.Collectors;
 
 import javax.swing.SwingUtilities;
 
-import data_access.gateway.GeminiActivityRanking;
 import interface_adapter.community.BrowseEventsController;
 import interface_adapter.community.BrowseEventsPresenter;
 import interface_adapter.community.CommunityEventsState;
 import interface_adapter.community.CommunityEventsViewModel;
 import interface_adapter.community.RecommendEventsPresenter;
+import interface_adapter.recommendation.IntentRefinement;
 import use_case.browse_events.BrowseEventsInteractor;
+import use_case.intent_ranking.IntentOption;
+import use_case.intent_ranking.TwoStageRanking.Surface;
 import use_case.recommend_events.EventRanking;
+import use_case.recommend_events.RankedActivity;
 import use_case.recommend_events.RecommendEventsInputBoundary;
 import use_case.recommend_events.RecommendEventsInteractor;
 import use_case.recommend_events.RecommendEventsOutputBoundary;
@@ -30,12 +34,13 @@ final class PersonalizedActivityFeed implements RecommendEventsInputBoundary, Re
     private final Function<RecommendEventsOutputBoundary, RecommendEventsInputBoundary> rank;
     private final RecommendEventsPresenter presenter;
     private final CommunityEventsViewModel target;
-    private final GeminiActivityRanking gemini = new GeminiActivityRanking();
+    private final IntentRefinement refinement;
     private final Predicate<String> current;
     private int homeRequest;
 
     PersonalizedActivityFeed(DataAccessBundle campus, EventRanking ranking, Clock clock, ZoneId zone,
-            CommunityEventsViewModel target, Predicate<String> current) {
+            CommunityEventsViewModel target, Predicate<String> current, IntentRefinement refinement) {
+        this.refinement = refinement;
         this.target = target;
         this.current = current;
         presenter = new RecommendEventsPresenter(target, zone);
@@ -93,13 +98,24 @@ final class PersonalizedActivityFeed implements RecommendEventsInputBoundary, Re
         final var listing = catalog.getState().getEvents();
         final var local = ranked.subList(0, Math.min(FEATURED, ranked.size()));
         presenter.presentFeed(data, local, listing, false);
-        if (ranked.size() > 1 && gemini.configured() && current.test(data.getActor())) {
+        if (current.test(data.getActor())) {
             final var displayed = target.getState().getEvents();
-            CompletableFuture.supplyAsync(() -> gemini.select(ranked, FEATURED)).thenAcceptAsync(result -> {
-                if (result.isPresent() && current.test(data.getActor()) && target.getState().getEvents() == displayed) {
-                    presenter.presentFeed(data, result.get(), listing, true);
+            refinement.submit(data.getActor(), Surface.EVENT, () -> options(ranked), order -> {
+                if (current.test(data.getActor()) && target.getState().getEvents() == displayed) {
+                    final var picks = order.stream().limit(FEATURED).map(option -> {
+                        return option.getItem().withReason(option.getReason());
+                    }).collect(Collectors.toList());
+                    presenter.presentFeed(data, picks, listing, true);
                 }
-            }, SwingUtilities::invokeLater);
+            });
         }
+    }
+
+    private static List<IntentOption<RankedActivity>> options(List<RankedActivity> ranked) {
+        return ranked.stream().map(activity -> {
+            final var event = activity.getEvent();
+            final String evidence = event.getTitle() + "\n" + event.getDescription();
+            return new IntentOption<>(activity, activity.getPoints(), evidence);
+        }).collect(Collectors.toList());
     }
 }

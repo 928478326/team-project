@@ -12,6 +12,7 @@ import interface_adapter.SessionViewModel;
 import interface_adapter.recommendation_history.VisibleImpressionController;
 import interface_adapter.social.DiscoveryPresenter;
 import interface_adapter.social.IcebreakerController;
+import interface_adapter.social.PeopleIntentPresenter;
 import interface_adapter.social.SocialController;
 
 /** Coordinates registration, the sign-in invitation and the resumable introduction deck. */
@@ -27,14 +28,15 @@ public final class SocialSession {
     private DiscoveryDeck deck;
 
     public SocialSession(MainShellView shell, SessionViewModel session, SocialController controller,
-            DiscoveryPresenter presenter, VisibleImpressionController impressions, IcebreakerController openers) {
+            DiscoveryPresenter presenter, VisibleImpressionController impressions, IcebreakerController openers,
+            PeopleIntentPresenter recommendations) {
         this.shell = shell;
         this.session = session;
         this.controller = controller;
         shell.addFeatureTab("messages", "Messages", messages, null);
         shell.addFeatureTab(CampusRoute.INTRO.key(), "Introductions",
                 introPage("Introductions", introStatus, resume, "Back to introductions"), this::updateIntroductions);
-        people = new RecommendedPeoplePanel(controller);
+        people = new RecommendedPeoplePanel(controller, recommendations);
         shell.addFeatureTab(CampusRoute.ADD_PEOPLE.key(), "Recommended people", people, people::refresh);
         presenter.addPropertyChangeListener(event -> {
             deck = new DiscoveryDeck(controller, presenter.getState(), this::updateIntroductions,

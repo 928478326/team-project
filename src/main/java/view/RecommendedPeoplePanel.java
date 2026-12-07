@@ -13,6 +13,7 @@ import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.SwingUtilities;
 
+import interface_adapter.social.PeopleIntentPresenter;
 import interface_adapter.social.PersonRow;
 import interface_adapter.social.SocialController;
 
@@ -20,10 +21,12 @@ import interface_adapter.social.SocialController;
 final class RecommendedPeoplePanel extends JPanel {
     private static final int MAX_WIDTH = 960;
     private final SocialController controller;
+    private final PeopleIntentPresenter ranking;
     private final JPanel rows = AgendaCards.column();
     private int request;
 
-    RecommendedPeoplePanel(SocialController controller) {
+    RecommendedPeoplePanel(SocialController controller, PeopleIntentPresenter ranking) {
+        this.ranking = ranking;
         setLayout(new BoxLayout(this, BoxLayout.X_AXIS));
         this.controller = controller;
         setBackground(CampusStyle.PAPER);
@@ -58,8 +61,19 @@ final class RecommendedPeoplePanel extends JPanel {
         CompletableFuture.supplyAsync(controller::recommendations).whenCompleteAsync((people, error) -> {
             if (pending == request) {
                 complete(people, error);
+                if (error == null && !people.isEmpty()) {
+                    refine(people, pending);
+                }
             }
         }, SwingUtilities::invokeLater);
+    }
+
+    private void refine(List<PersonRow> people, int pending) {
+        ranking.refine(people, refined -> {
+            if (pending == request) {
+                complete(refined, null);
+            }
+        });
     }
 
     private void complete(List<PersonRow> people, Throwable error) {
@@ -107,7 +121,16 @@ final class RecommendedPeoplePanel extends JPanel {
             common.setForeground(CampusStyle.MUTED);
             words.add(common, BorderLayout.SOUTH);
         }
-        card.add(words, BorderLayout.CENTER);
+        if (!person.getReason().isEmpty()) {
+            final JPanel explanation = CampusStyle.panel(CampusStyle.WHITE, 0);
+            explanation.add(words, BorderLayout.CENTER);
+            explanation.add(AgendaCards.copy(person.getReason(), CampusStyle.SMALL, CampusStyle.MUTED),
+                    BorderLayout.SOUTH);
+            card.add(explanation, BorderLayout.CENTER);
+        }
+        else {
+            card.add(words, BorderLayout.CENTER);
+        }
         final var open = CampusStyle.button("View profile", () -> {
             PublicProfilePage.open(this, () -> controller.recommendedProfile(person.getId()),
                     "Back to Find people", this::refresh);
