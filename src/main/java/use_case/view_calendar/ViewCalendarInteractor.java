@@ -125,7 +125,8 @@ public final class ViewCalendarInteractor implements ViewCalendarInputBoundary {
                     event.getEventId(),
                     communityNames.getOrDefault(event.getCommunityId(), event.getCommunityId()),
                     event.getTitle(),
-                    event.getStartsAt()));
+                    event.getStartsAt(),
+                    event.getEndsAt()));
         }
         outputBoundary.prepareSuccessView(new ViewCalendarOutputData(
                 userId,

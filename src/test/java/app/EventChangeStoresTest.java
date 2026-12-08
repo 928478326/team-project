@@ -184,6 +184,24 @@ class EventChangeStoresTest {
 
     @ParameterizedTest
     @ValueSource(strings = {MEMORY, SQLITE})
+    void ratingsOpenWhenTheEventEnds(String kind) {
+        final DataAccessBundle bundle = open(kind);
+        final Instant end = START.plusSeconds(3 * 3600);
+        bundle.createEventDataAccess().saveEventWithOrganizer(event(EVENT).endingAt(end), NOW);
+        bundle.joinEventDataAccess().joinAtomically(FIRST, EVENT, NOW);
+        final Instant justBefore = end.minusMillis(1);
+
+        assertTrue(bundle.viewRateableBuddiesDataAccess().findRateableBuddies(FIRST, justBefore).isEmpty());
+        assertFalse(bundle.rateBuddyDataAccess().saveIfEligible(
+                new BuddyRating(FIRST, ORGANIZER, EVENT, SCORE, true, "", justBefore)));
+        assertEquals(List.of(ORGANIZER), bundle.viewRateableBuddiesDataAccess().findRateableBuddies(FIRST, end)
+                .stream().map(item -> item.getBuddyUserId()).collect(Collectors.toList()));
+        assertTrue(bundle.rateBuddyDataAccess().saveIfEligible(
+                new BuddyRating(FIRST, ORGANIZER, EVENT, SCORE, true, "", end)));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {MEMORY, SQLITE})
     void joiningAndLeavingReportEveryoneGoingAfterwards(String kind) {
         final DataAccessBundle bundle = open(kind);
         bundle.createEventDataAccess().saveEventWithOrganizer(event(EVENT), NOW);

@@ -8,7 +8,7 @@ import use_case.view_rateable_buddies.ViewRateableBuddiesOutputData.RateableBudd
 /** Read boundary for the student's shared meetups and their own previous feedback. */
 public interface ViewRateableBuddiesDataAccessInterface {
     /**
-     * Lists the other participants in the student's events that started at or before the supplied time.
+     * Lists the other participants in the student's events that ended at or before the supplied time.
      * @param userId current student
      * @param asOf latest eligible event start, inclusive
      * @return one item per buddy and shared event

@@ -9,6 +9,8 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
 
+import use_case.view_calendar.ViewCalendarOutputData.CalendarEventItem;
+
 /**
  * UI state for the personal monthly Calendar view.
  *
@@ -136,32 +138,25 @@ public final class CalendarState {
         private final int dayOfMonth;
         private final String timeText;
         private final Instant startsAt;
+        private final Instant endsAt;
 
         /**
          * Creates a row.
          *
-         * @param eventId event ID
-         * @param formattedDateTime full local date and time, e.g. {@code Thu Dec 3, 14:00}
-         * @param communityName community display name
-         * @param title event title
+         * @param item the joined event, with its exact start and end for comparing with the campus clock
+         * @param formattedDateTime when it runs in local time, e.g. {@code Thu Dec 3, 14:00 - 16:00}
          * @param dayOfMonth local day of the month (1..31) the event starts on
-         * @param startsAt exact start for comparing bookings with the campus clock
          * @param timeText local start time, e.g. {@code 14:00}
          */
-        public CalendarEventRow(
-                String eventId,
-                String formattedDateTime,
-                String communityName,
-                String title,
-                int dayOfMonth,
-                String timeText, Instant startsAt) {
-            this.eventId = eventId;
+        public CalendarEventRow(CalendarEventItem item, String formattedDateTime, int dayOfMonth, String timeText) {
+            this.eventId = item.getEventId();
             this.formattedDateTime = formattedDateTime;
-            this.communityName = communityName;
-            this.title = title;
+            this.communityName = item.getCommunityName();
+            this.title = item.getTitle();
             this.dayOfMonth = dayOfMonth;
             this.timeText = timeText;
-            this.startsAt = startsAt;
+            this.startsAt = item.getStartsAt();
+            this.endsAt = item.getEndsAt();
         }
 
         public String getEventId() {
@@ -186,6 +181,10 @@ public final class CalendarState {
 
         public Instant getStartsAt() {
             return startsAt;
+        }
+
+        public Instant getEndsAt() {
+            return endsAt;
         }
 
         public String getTimeText() {

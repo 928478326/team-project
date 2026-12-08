@@ -87,13 +87,15 @@ public final class ViewCalendarOutputData {
         private final String communityName;
         private final String title;
         private final Instant startsAt;
+        private final Instant endsAt;
 
         public CalendarEventItem(
-                String eventId, String communityName, String title, Instant startsAt) {
+                String eventId, String communityName, String title, Instant startsAt, Instant endsAt) {
             this.eventId = eventId;
             this.communityName = communityName;
             this.title = title;
             this.startsAt = startsAt;
+            this.endsAt = endsAt;
         }
 
         public String getEventId() {
@@ -110,6 +112,10 @@ public final class ViewCalendarOutputData {
 
         public Instant getStartsAt() {
             return startsAt;
+        }
+
+        public Instant getEndsAt() {
+            return endsAt;
         }
     }
 

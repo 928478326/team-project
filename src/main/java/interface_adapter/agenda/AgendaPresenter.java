@@ -24,7 +24,8 @@ public final class AgendaPresenter {
 
     private List<EventRow> rows(List<AgendaEvent> events) {
         return events.stream().map(event -> {
-            return new EventRow(event, BrowseEventsPresenter.formatTime(event.getStartsAt(), zone));
+            return new EventRow(event, BrowseEventsPresenter.formatTimeRange(event.getStartsAt(), event.getEndsAt(),
+                    zone));
         }).collect(Collectors.toList());
     }
 }

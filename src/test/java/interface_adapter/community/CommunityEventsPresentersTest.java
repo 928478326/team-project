@@ -47,13 +47,25 @@ class CommunityEventsPresentersTest {
         final CommunityEventsState state = viewModel.getState();
         assertEquals(List.of(CommunityEventsViewModel.STATE_PROPERTY), firedProperties);
         assertEquals("study", state.getSelectedCommunityId());
-        assertEquals("Thu Dec 3, 14:00", state.getEvents().get(0).getStartsAtDisplay());
+        assertEquals("Thu Dec 3, 14:00 - 15:00", state.getEvents().get(0).getStartsAtDisplay());
         assertEquals("Bring notes", state.getEvents().get(0).getDescription());
         assertEquals("", state.getEvents().get(0).getExplanation());
         assertEquals("", state.getEvents().get(0).getRecommendationOwner());
         assertTrue(state.getEvents().get(0).isFull());
         assertEquals("Study", state.getCommunities().get(0).toString());
         assertEquals("You joined the event.", state.getStatusMessage());
+    }
+
+    @Test
+    void aTimeRangeNamesTheEndDateOnlyWhenItIsAnotherDay() {
+        final Instant start = Instant.parse("2026-12-03T19:00:00Z");
+
+        assertEquals("Thu Dec 3, 14:00 - 16:30",
+                BrowseEventsPresenter.formatTimeRange(start, Instant.parse("2026-12-03T21:30:00Z"), TORONTO));
+        assertEquals("Thu Dec 3, 14:00 - 23:59",
+                BrowseEventsPresenter.formatTimeRange(start, Instant.parse("2026-12-04T04:59:00Z"), TORONTO));
+        assertEquals("Thu Dec 3, 14:00 - Fri Dec 4, 00:00",
+                BrowseEventsPresenter.formatTimeRange(start, Instant.parse("2026-12-04T05:00:00Z"), TORONTO));
     }
 
     @Test
