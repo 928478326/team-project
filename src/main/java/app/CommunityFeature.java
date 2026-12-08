@@ -67,7 +67,8 @@ final class CommunityFeature {
     void wire(DataAccessBundle dataAccessBundle, Clock clock, ZoneId zoneId,
             BiPredicate<Component, ConflictCheckState> decision) {
         directory.wire(dataAccessBundle, clock);
-        ActivityFeedFeature.install(communityEventsView, communityEventsViewModel, dataAccessBundle, clock, zoneId);
+        ActivityFeedFeature.install(communityEventsView, communityEventsViewModel, dataAccessBundle, clock, zoneId,
+                activeSession);
         final var createPresenter = new CreateEventPresenter(communityEventsViewModel);
         final var createInteractor = new CreateEventInteractor(
                 dataAccessBundle.createEventDataAccess(), createPresenter, clock, zoneId);

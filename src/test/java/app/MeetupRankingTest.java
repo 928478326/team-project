@@ -173,7 +173,7 @@ class MeetupRankingTest {
         answer(data, VIEWER, PRIOR, "NO", "INTERESTS");
         final var checked = new IntroductionStore(data.socialTransactions(), (actor, now, history, candidates) -> {
             assertEquals(Set.of("eligible"), candidates.keySet());
-            return List.copyOf(candidates.keySet());
+            return BuddyDiscoveryFeature.ranker().order(actor, now, history, candidates);
         });
         final var deck = new DiscoveryInteractor(checked, Clock.fixed(START.plusSeconds(60), ZoneOffset.UTC));
         assertEquals(List.of("eligible"), deck.enter(VIEWER));
