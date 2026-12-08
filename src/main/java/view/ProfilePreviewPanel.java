@@ -14,7 +14,9 @@ import interface_adapter.recommendation.RecommendationState;
 
 /** A saved match-card preview and the empty recommendations area. */
 final class ProfilePreviewPanel extends JPanel {
-    private final JLabel name = ProfileLayout.heading("", ProfileLayout.TITLE);
+    private static final int FACE = 42;
+    private static final int SIDE = ProfileLayout.GAP - 4;
+    private final JLabel name = ProfileLayout.heading("", ProfileLayout.TITLE - 4);
     private final JTextArea bio = ProfileLayout.wrappingText();
     private final JTextArea weekend = ProfileLayout.wrappingText();
     private final JTextArea interests = ProfileLayout.wrappingText();
@@ -32,27 +34,25 @@ final class ProfilePreviewPanel extends JPanel {
     }
 
     private JPanel profileCard() {
-        final JPanel top = new JPanel(new BorderLayout(0, ProfileLayout.GAP));
-        top.setBackground(ProfileLayout.TEAL);
-        top.setBorder(BorderFactory.createEmptyBorder(ProfileLayout.PAD, ProfileLayout.PAD,
-                ProfileLayout.PAD, ProfileLayout.PAD));
+        final CampusCard top = new CampusCard(CampusStyle.FOREST);
+        top.setBlend(CampusStyle.DEEP);
+        top.setLayout(new BorderLayout(0, ProfileLayout.GAP - 2));
+        top.setPadding(ProfileLayout.PAD - 2, ProfileLayout.PAD);
         final JLabel heading = new JLabel("Match card preview");
-        heading.setForeground(Color.WHITE);
+        heading.setFont(CampusStyle.medium(CampusStyle.FINE));
+        heading.setForeground(CampusStyle.GOLD);
         name.setForeground(Color.WHITE);
-        name.setPreferredSize(new Dimension(0, name.getFontMetrics(name.getFont()).getHeight()));
+        name.setIconTextGap(ProfileLayout.GAP);
+        name.setPreferredSize(new Dimension(0, Math.max(FACE, name.getFontMetrics(name.getFont()).getHeight())));
         top.add(heading, BorderLayout.NORTH);
         top.add(name, BorderLayout.CENTER);
-
         final JPanel details = ProfileLayout.column();
-        details.setBorder(BorderFactory.createEmptyBorder(ProfileLayout.PAD, ProfileLayout.PAD,
-                ProfileLayout.GAP, ProfileLayout.PAD));
+        details.setBorder(BorderFactory.createEmptyBorder(ProfileLayout.GAP, SIDE, 0, SIDE));
         ProfileLayout.append(details, bio);
         ProfileLayout.append(details, ProfileLayout.field("Weekend style", weekend));
         ProfileLayout.append(details, ProfileLayout.field("Communities", interests));
         ProfileLayout.append(details, ProfileLayout.field("Contact", contact));
-        final JPanel card = new JPanel(new BorderLayout());
-        card.setBorder(BorderFactory.createLineBorder(ProfileLayout.LINE));
-        card.setBackground(Color.WHITE);
+        final JPanel card = CampusStyle.panel(CampusStyle.WHITE, ProfileLayout.GAP - 2);
         card.add(top, BorderLayout.NORTH);
         card.add(details, BorderLayout.CENTER);
         return card;
@@ -60,6 +60,7 @@ final class ProfilePreviewPanel extends JPanel {
 
     void populate(RecommendationState state) {
         name.setText(state.getDisplayName());
+        name.setIcon(new AvatarIcon(state.getDisplayName(), FACE));
         bio.setText(state.getBio());
         bio.setVisible(!state.getBio().isBlank());
         weekend.setText(ProfileEditorPanel.styleLabel(state.getWeekendStyleCode()));
@@ -76,6 +77,7 @@ final class ProfilePreviewPanel extends JPanel {
 
     void clear() {
         name.setText("");
+        name.setIcon(null);
         bio.setText("");
         weekend.setText("");
         interests.setText("");

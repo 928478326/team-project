@@ -32,7 +32,7 @@ final class OpenerPanel extends JPanel {
     private boolean pending;
 
     OpenerPanel(IcebreakerController controller, String viewer, Runnable refresh, Executor worker) {
-        super(new BorderLayout());
+        super(new BorderLayout(0, CampusStyle.TIGHT));
         this.controller = controller;
         this.viewer = viewer;
         this.refresh = refresh;
@@ -48,9 +48,14 @@ final class OpenerPanel extends JPanel {
                 showFor(null);
             }
         });
+        setOpaque(false);
+        CampusStyle.tonal(suggest);
+        suggest.setIcon(new CampusIcon(CampusIcon.Shape.SPARK, CampusStyle.BODY));
+        // The question keeps the full row so it stays readable; the button sits on its own line below.
         add(text, BorderLayout.CENTER);
-        final JPanel action = new JPanel();
-        action.add(suggest);
+        final JPanel action = new JPanel(new BorderLayout());
+        action.setOpaque(false);
+        action.add(suggest, BorderLayout.WEST);
         add(action, BorderLayout.SOUTH);
     }
 

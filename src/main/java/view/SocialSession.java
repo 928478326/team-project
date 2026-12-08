@@ -61,9 +61,15 @@ public final class SocialSession {
     }
 
     private JPanel introPage(String title, JLabel status, JButton button, String back) {
-        final JPanel introPage = CampusStyle.panel(CampusStyle.PAPER, CampusStyle.PAD);
-        introPage.add(CampusStyle.label(title, CampusStyle.LARGE, true), BorderLayout.NORTH);
+        final JPanel introPage = CampusStyle.page();
+        final JPanel heading = new JPanel(new Stack(4));
+        heading.setOpaque(false);
+        heading.add(CampusStyle.label(title, CampusStyle.LARGE, true));
+        heading.add(CampusStyle.caption("Meet classmates who share your interests and free time."));
+        introPage.add(heading, BorderLayout.NORTH);
+        status.setForeground(CampusStyle.MUTED);
         final JPanel card = AgendaCards.section("Your introductions", status);
+        CampusStyle.select(button, true);
         button.addActionListener(event -> showDeck(back));
         card.add(AgendaCards.actions(button,
                 CampusStyle.button("Open messages", () -> shell.showTab(CampusRoute.MESSAGES.key()), false)),
@@ -95,7 +101,9 @@ public final class SocialSession {
     private void enterOrRegister() {
         try {
             if (controller.mine().getVisibility().isEmpty()) {
-                shell.setRegistration(new QuestionnairePanel(controller, form -> finishRegistration()));
+                final JPanel page = CampusStyle.page();
+                page.add(new QuestionnairePanel(controller, form -> finishRegistration()));
+                shell.setRegistration(page);
             }
             else {
                 finishRegistration();
@@ -103,9 +111,11 @@ public final class SocialSession {
         }
         catch (IllegalStateException ex) {
             final JPanel error = new JPanel();
+            error.setBackground(CampusStyle.PAPER);
+            error.setBorder(javax.swing.BorderFactory.createEmptyBorder(CampusStyle.PAGE, CampusStyle.PAGE,
+                    CampusStyle.PAGE, CampusStyle.PAGE));
             error.add(new JLabel(ex.getMessage()));
-            final JButton retry = new JButton("Retry loading profile");
-            retry.addActionListener(event -> enterOrRegister());
+            final JButton retry = CampusStyle.button("Retry loading profile", this::enterOrRegister, true);
             error.add(retry);
             shell.setRegistration(error);
         }
@@ -133,8 +143,14 @@ public final class SocialSession {
             }
             introStatus.setText(waiting);
             final JPanel notice = CampusStyle.panel(CampusStyle.MINT, CampusStyle.GAP);
-            notice.add(CampusStyle.label(waiting, CampusStyle.BODY, false));
-            notice.add(CampusStyle.button("View introductions", () -> showDeck("Back to Today"), false),
+            final JLabel words = CampusStyle.label(waiting, CampusStyle.BODY, false);
+            words.setFont(CampusStyle.medium(CampusStyle.BODY));
+            words.setForeground(CampusStyle.DEEP);
+            words.setIcon(new CampusIcon(CampusIcon.Shape.SPARK, CampusStyle.TITLE, CampusStyle.FOREST));
+            words.setIconTextGap(CampusStyle.GAP);
+            words.setBorder(javax.swing.BorderFactory.createEmptyBorder(0, CampusStyle.TIGHT, 0, 0));
+            notice.add(words);
+            notice.add(CampusStyle.button("View introductions", () -> showDeck("Back to Today"), true),
                     BorderLayout.EAST);
             shell.setTodayNotice(notice);
         }

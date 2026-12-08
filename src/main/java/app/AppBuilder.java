@@ -26,10 +26,10 @@ import view.ViewManager;
 public final class AppBuilder {
 
     public static final ZoneId TORONTO_ZONE = ZoneId.of("America/Toronto");
-    private static final int DEFAULT_WIDTH = 1120;
-    private static final int MIN_WIDTH = 910;
-    private static final int MIN_HEIGHT = 580;
-    private static final int DEFAULT_HEIGHT = 720;
+    private static final int DEFAULT_WIDTH = 1280;
+    private static final int MIN_WIDTH = 1040;
+    private static final int MIN_HEIGHT = 640;
+    private static final int DEFAULT_HEIGHT = 820;
 
     private final DataAccessBundle dataAccessBundle;
     private final Clock clock;

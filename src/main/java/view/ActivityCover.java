@@ -19,6 +19,8 @@ final class ActivityCover extends JComponent {
     private static final int ROWS = 3;
     private static final BufferedImage SHEET = load();
     private final int index;
+    private int arc;
+    private boolean every;
 
     ActivityCover(String category, int height) {
         final int cell = CATEGORIES.indexOf(category);
@@ -29,6 +31,18 @@ final class ActivityCover extends JComponent {
             index = cell;
         }
         setPreferredSize(new Dimension(1, height));
+    }
+
+    /**
+     * Rounds the picture's corners.
+     * @param diameter corner diameter in pixels
+     * @param all true for all four corners, false for the top two only
+     * @return this cover
+     */
+    ActivityCover rounded(int diameter, boolean all) {
+        arc = diameter;
+        every = all;
+        return this;
     }
 
     private static BufferedImage load() {
@@ -49,6 +63,15 @@ final class ActivityCover extends JComponent {
         super.paintComponent(graphics);
         final int width = getWidth();
         final int height = getHeight();
+        if (arc > 0) {
+            int tall = height + arc;
+            if (every) {
+                tall = height;
+            }
+            ((Graphics2D) graphics).setRenderingHint(RenderingHints.KEY_ANTIALIASING,
+                    RenderingHints.VALUE_ANTIALIAS_ON);
+            ((Graphics2D) graphics).clip(new java.awt.geom.RoundRectangle2D.Float(0, 0, width, tall, arc, arc));
+        }
         if (SHEET == null || width == 0 || height == 0) {
             graphics.setColor(CampusStyle.MINT);
             graphics.fillRect(0, 0, width, height);

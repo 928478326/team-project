@@ -1,7 +1,6 @@
 package view;
 
 import java.awt.BorderLayout;
-import java.awt.FlowLayout;
 import java.awt.GridLayout;
 
 import javax.swing.BorderFactory;
@@ -24,9 +23,11 @@ final class BuddyRatingForm extends JPanel {
     private static final int MAX_OTHER = 120;
     private static final int MAX_NOTE = 300;
     private static final int ROW_GAP = 8;
+    private static final int QUESTION_SIZE = CampusStyle.TITLE - 1;
 
     private final JButton finish = new JButton("We met");
-    private final JLabel meetup = new JLabel();
+    private final JLabel meetup = CampusStyle.label("", QUESTION_SIZE, true);
+    private final JPanel header = new JPanel(new BorderLayout(CampusStyle.GAP, 0));
     private final JComboBox<Integer> stars = new JComboBox<>();
     private final JComboBox<Option> focus = choices(Option.INTERESTS, Option.MAJOR_OR_COURSES,
             Option.AVAILABILITY, Option.ACTIVITY_STYLE, Option.OTHER, Option.NO_PREFERENCE);
@@ -42,22 +43,31 @@ final class BuddyRatingForm extends JPanel {
     private boolean selected;
 
     BuddyRatingForm(Runnable edited) {
-        super(new BorderLayout(0, ROW_GAP));
+        super(new BorderLayout(0, CampusStyle.SPACE));
         this.edited = edited;
         setOpaque(false);
-        questions.setOpaque(false);
-        questions.setLayout(new BoxLayout(questions, BoxLayout.PAGE_AXIS));
         for (int value = 1; value <= MAX_STARS; value++) {
             stars.addItem(value);
         }
-        final JPanel header = new JPanel(new FlowLayout(FlowLayout.LEADING, ROW_GAP, 0));
-        header.setOpaque(false);
-        meetup.putClientProperty("html.disable", true);
-        CampusButtonStyle.install(finish);
-        CampusStyle.select(finish, true);
-        header.add(meetup);
-        header.add(finish);
+        buildHeader();
         add(header, BorderLayout.NORTH);
+        buildQuestions();
+        add(questions, BorderLayout.CENTER);
+        bindActions();
+        showRating(null);
+    }
+
+    private void buildHeader() {
+        header.setOpaque(false);
+        CampusStyle.select(finish, true);
+        finish.setIcon(new CampusIcon(CampusIcon.Shape.CHECK, CampusStyle.BODY));
+        header.add(meetup, BorderLayout.CENTER);
+        header.add(finish, BorderLayout.EAST);
+    }
+
+    private void buildQuestions() {
+        questions.setOpaque(false);
+        questions.setLayout(new BoxLayout(questions, BoxLayout.PAGE_AXIS));
         questions.add(field("How strongly would you recommend this buddy? (1-5)", stars, "Recommendation score"));
         questions.add(field("What should your next match focus on?", focus, "Matching focus"));
         questions.add(otherRow);
@@ -65,7 +75,9 @@ final class BuddyRatingForm extends JPanel {
         comment.setLineWrap(true);
         comment.setWrapStyleWord(true);
         questions.add(field("Private note (optional, up to 300 characters)", comment, "Private note"));
-        add(questions, BorderLayout.CENTER);
+    }
+
+    private void bindActions() {
         finish.addActionListener(event -> {
             finished = true;
             updateFields();
@@ -76,14 +88,13 @@ final class BuddyRatingForm extends JPanel {
         meetAgain.addActionListener(event -> draftChanged());
         other.getDocument().addUndoableEditListener(event -> draftChanged());
         comment.getDocument().addUndoableEditListener(event -> draftChanged());
-        showRating(null);
     }
 
     private static JPanel field(String label, JComponent control, String name) {
-        final JPanel row = new JPanel(new GridLayout(1, 2, ROW_GAP, 0));
+        final JPanel row = new JPanel(new GridLayout(1, 2, CampusStyle.PAD, 0));
         row.setOpaque(false);
-        row.setBorder(BorderFactory.createEmptyBorder(ROW_GAP, 0, 0, 0));
-        final JLabel caption = new JLabel(label);
+        row.setBorder(BorderFactory.createEmptyBorder(0, 0, ROW_GAP, 0));
+        final JLabel caption = CampusStyle.label(label, CampusStyle.BODY, false);
         caption.setLabelFor(control);
         control.setName(name);
         row.add(caption);
@@ -162,6 +173,8 @@ final class BuddyRatingForm extends JPanel {
     private void updateFields() {
         final boolean custom = focus.getSelectedItem() == Option.OTHER;
         final boolean pending = selected && !finished;
+        setVisible(selected);
+        header.setVisible(pending);
         meetup.setVisible(pending);
         finish.setVisible(pending);
         finish.setEnabled(editable && pending);

@@ -2,7 +2,6 @@ package view;
 
 import java.awt.BorderLayout;
 import java.awt.Component;
-import java.awt.Dimension;
 import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
 import java.awt.Insets;
@@ -13,37 +12,45 @@ import java.util.List;
 import java.util.Locale;
 import java.util.stream.Collectors;
 
-import javax.swing.BorderFactory;
-import javax.swing.Box;
 import javax.swing.JButton;
 import javax.swing.JComboBox;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
-import javax.swing.JScrollPane;
 import javax.swing.JTextField;
 import javax.swing.SwingUtilities;
 
 /** Edits recurring meetings while retaining the storage format understood by conflict checks. */
 final class ClassTimesEditor extends JPanel {
     private static final int FIELD_WIDTH = 9;
+    private static final int TITLE_SIZE = CampusStyle.TITLE - 1;
+    private static final int CELL = CampusStyle.GAP / 2;
+    private static final int LABEL_GAP = 4;
+    private static final String PLACEHOLDER = "JTextField.placeholderText";
     private final List<Meeting> meetings = new ArrayList<>();
-    private final JPanel list = AgendaCards.column();
+    private final JPanel list = new JPanel(new Stack(CampusStyle.GAP));
     private final JButton add = CampusStyle.button("Add class", this::addMeeting, false);
     private final JLabel empty = CampusStyle.label("No class times added yet.", CampusStyle.BODY, false);
+    private final JPanel placeholder = CampusStyle.panel(CampusStyle.WHITE, CampusStyle.PAD);
 
     ClassTimesEditor() {
-        super(new BorderLayout(0, CampusStyle.GAP));
-        final JPanel heading = CampusStyle.panel(CampusStyle.PAPER, 0);
-        heading.add(CampusStyle.label("Weekly classes", CampusStyle.PAD, true));
+        super(new BorderLayout(0, CampusStyle.SPACE));
+        setOpaque(false);
+        list.setOpaque(false);
+        final JPanel heading = new JPanel(new BorderLayout(CampusStyle.GAP, 0));
+        heading.setOpaque(false);
+        heading.add(CampusStyle.label("Weekly classes", TITLE_SIZE, true), BorderLayout.CENTER);
+        CampusStyle.tonal(add);
+        add.setIcon(new CampusIcon(CampusIcon.Shape.PLUS, CampusStyle.BODY));
         heading.add(add, BorderLayout.EAST);
         add(heading, BorderLayout.NORTH);
+        empty.setForeground(CampusStyle.MUTED);
+        empty.setIcon(new CampusIcon(CampusIcon.Shape.CALENDAR, CampusStyle.TITLE, CampusStyle.FAINT));
+        empty.setIconTextGap(CampusStyle.GAP);
+        placeholder.add(empty);
         final JPanel content = CampusStyle.panel(CampusStyle.PAPER, 0);
         content.add(list, BorderLayout.NORTH);
-        final JScrollPane scroll = new JScrollPane(content);
-        scroll.setBorder(BorderFactory.createEmptyBorder());
-        scroll.getVerticalScrollBar().setUnitIncrement(CampusStyle.PAD);
-        add(scroll);
+        add(CampusStyle.scroll(content, CampusStyle.PAPER));
         render();
     }
 
@@ -58,13 +65,10 @@ final class ClassTimesEditor extends JPanel {
     private void render() {
         list.removeAll();
         if (meetings.isEmpty()) {
-            final JPanel panel = CampusStyle.panel(CampusStyle.WHITE, CampusStyle.PAD);
-            panel.add(empty);
-            list.add(panel);
+            list.add(placeholder);
         }
         for (Meeting meeting : meetings) {
             list.add(meeting);
-            list.add(Box.createVerticalStrut(CampusStyle.GAP));
         }
         list.revalidate();
         list.repaint();
@@ -94,6 +98,7 @@ final class ClassTimesEditor extends JPanel {
 
     /** Input fields for one weekly meeting. */
     private final class Meeting extends JPanel {
+        private final JPanel card = CampusStyle.panel(CampusStyle.WHITE, CampusStyle.SECTION - CELL);
         private final JTextField course = new JTextField(FIELD_WIDTH * 2);
         private final JComboBox<String> weekday = new JComboBox<>();
         private final JTextField start = new JTextField(FIELD_WIDTH);
@@ -107,19 +112,17 @@ final class ClassTimesEditor extends JPanel {
         }, false);
 
         private Meeting() {
-            super(new GridBagLayout());
-            setBackground(CampusStyle.WHITE);
-            setBorder(BorderFactory.createEmptyBorder(CampusStyle.GAP, CampusStyle.GAP, CampusStyle.GAP,
-                    CampusStyle.GAP));
-            for (DayOfWeek day : DayOfWeek.values()) {
-                weekday.addItem(day.getDisplayName(TextStyle.FULL, Locale.ENGLISH));
-            }
+            super(new BorderLayout());
+            setOpaque(false);
+            card.setLayout(new GridBagLayout());
+            add(card);
+            prepareControls();
             final GridBagConstraints cell = new GridBagConstraints();
             cell.gridx = 0;
             cell.gridy = 0;
             cell.anchor = GridBagConstraints.WEST;
             cell.fill = GridBagConstraints.HORIZONTAL;
-            cell.insets = new Insets(0, CampusStyle.GAP / 2, CampusStyle.GAP / 2, CampusStyle.GAP / 2);
+            cell.insets = new Insets(CELL, CELL, CELL, CELL);
             cell.weightx = 2;
             field(cell, "Course and section", course, "CSC207H1F LEC0101");
             cell.weightx = 1;
@@ -134,26 +137,30 @@ final class ClassTimesEditor extends JPanel {
             cell.weightx = 0;
             cell.fill = GridBagConstraints.NONE;
             cell.anchor = GridBagConstraints.SOUTHEAST;
-            add(remove, cell);
-            setMaximumSize(new Dimension(Integer.MAX_VALUE, getPreferredSize().height));
+            card.add(remove, cell);
+        }
+
+        private void prepareControls() {
+            for (DayOfWeek day : DayOfWeek.values()) {
+                weekday.addItem(day.getDisplayName(TextStyle.FULL, Locale.ENGLISH));
+            }
+            remove.setForeground(CampusStyle.ERROR);
+            remove.setIcon(new CampusIcon(CampusIcon.Shape.CLOSE, CampusStyle.SMALL));
         }
 
         private void field(GridBagConstraints cell, String label, JComponent input, String hint) {
-            final JPanel field = CampusStyle.panel(CampusStyle.WHITE, 0);
-            field.setLayout(new BorderLayout(0, 2));
-            final JLabel caption = CampusStyle.label(label, CampusStyle.SMALL, false);
-            caption.setForeground(CampusStyle.MUTED);
+            final JPanel field = new JPanel(new BorderLayout(0, LABEL_GAP));
+            field.setOpaque(false);
+            final JLabel caption = CampusStyle.caption(label);
             caption.setLabelFor(input);
             input.setToolTipText(hint);
             input.getAccessibleContext().setAccessibleName(label);
             if (input instanceof JTextField) {
-                input.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createLineBorder(CampusStyle.LINE),
-                        BorderFactory.createEmptyBorder(CampusStyle.GAP / 2, CampusStyle.GAP, CampusStyle.GAP / 2,
-                                CampusStyle.GAP)));
+                input.putClientProperty(PLACEHOLDER, hint);
             }
             field.add(caption, BorderLayout.NORTH);
             field.add(input);
-            add(field, cell);
+            card.add(field, cell);
             cell.gridx++;
         }
 

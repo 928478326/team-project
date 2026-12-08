@@ -43,9 +43,15 @@ import interface_adapter.social.SocialController;
  */
 public final class CalendarView extends JPanel implements PropertyChangeListener {
 
-    private static final int GAP = 8;
+    private static final int COLUMN_GAP = CampusStyle.SECTION;
 
-    private static final int OUTER_MARGIN = CampusStyle.PAD;
+    private static final int ROW_GAP = CampusStyle.SPACE;
+
+    private static final int TOP_MARGIN = CampusStyle.PAGE - 6;
+
+    private static final int BOTTOM_MARGIN = 12;
+
+    private static final float ZONE_SIZE = CampusStyle.SMALL - 1f;
 
     /** A single space keeps an empty label at its normal height. */
     private static final String BLANK_LABEL = " ";
@@ -82,8 +88,9 @@ public final class CalendarView extends JPanel implements PropertyChangeListener
         this.viewModel.addPropertyChangeListener(this);
         this.sessionViewModel.addPropertyChangeListener(this);
 
-        setLayout(new BorderLayout(GAP, GAP));
-        setBorder(BorderFactory.createEmptyBorder(OUTER_MARGIN, OUTER_MARGIN, OUTER_MARGIN, OUTER_MARGIN));
+        setLayout(new BorderLayout(COLUMN_GAP, ROW_GAP));
+        setBackground(CampusStyle.PAPER);
+        setBorder(BorderFactory.createEmptyBorder(TOP_MARGIN, CampusStyle.PAGE, BOTTOM_MARGIN, CampusStyle.PAGE));
         add(toolbar, BorderLayout.NORTH);
         add(months, BorderLayout.CENTER);
         add(sidebar, BorderLayout.EAST);
@@ -150,7 +157,10 @@ public final class CalendarView extends JPanel implements PropertyChangeListener
 
     private JPanel buildStatusBar() {
         final JPanel bar = new JPanel(new BorderLayout());
-        zoneLabel.setForeground(CampusStyle.MUTED);
+        bar.setOpaque(false);
+        zoneLabel.setFont(CampusStyle.text(ZONE_SIZE));
+        zoneLabel.setForeground(CampusStyle.FAINT);
+        statusLabel.setFont(CampusStyle.medium(CampusStyle.SMALL));
         bar.add(statusLabel, BorderLayout.WEST);
         bar.add(zoneLabel, BorderLayout.EAST);
         return bar;

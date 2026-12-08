@@ -2,19 +2,19 @@ package view;
 
 import java.awt.Color;
 import java.awt.FlowLayout;
-import java.awt.Font;
+import java.awt.Insets;
 import java.util.function.Predicate;
 
 import javax.swing.BorderFactory;
 import javax.swing.JButton;
-import javax.swing.JLabel;
 import javax.swing.JPanel;
 
 import interface_adapter.community.CommunityEventsState.EventRow;
 
 /** Attendance feedback and the actions available for the displayed activity. */
 final class ActivityAttendance extends JPanel {
-    private final JLabel status = CampusStyle.label("", CampusStyle.SMALL, false);
+    private static final Color QUIET = new Color(0xECEFEA);
+    private final Tag status = Tag.quiet("");
     private final JButton join;
     private final JButton plans;
     private final JButton cancel = new JButton("Cancel RSVP");
@@ -25,23 +25,24 @@ final class ActivityAttendance extends JPanel {
         this.join = join;
         this.plans = plans;
         this.organizer = organizer;
-        CampusButtonStyle.install(organizer);
-        CampusButtonStyle.install(plans);
-        CampusButtonStyle.install(cancel);
+        CampusStyle.select(organizer, false);
+        CampusStyle.select(cancel, false);
         CampusStyle.select(plans, true);
+        organizer.setIcon(new CampusIcon(CampusIcon.Shape.USER, CampusStyle.BODY + 1));
+        join.setFont(CampusStyle.display(CampusStyle.BODY));
+        join.setMargin(new Insets(CampusStyle.GAP - 1, CampusStyle.WIDE, CampusStyle.GAP - 1, CampusStyle.WIDE));
         setLayout(new FlowLayout(FlowLayout.LEADING, CampusStyle.GAP, 0));
         setOpaque(false);
-        status.setOpaque(true);
-        status.setFont(status.getFont().deriveFont(Font.BOLD));
-        status.setBorder(BorderFactory.createEmptyBorder(CampusStyle.GAP / 2, CampusStyle.GAP,
-                CampusStyle.GAP / 2, CampusStyle.GAP));
+        status.setFont(CampusStyle.medium(CampusStyle.SMALL));
+        status.setBorder(BorderFactory.createEmptyBorder(CampusStyle.TIGHT, CampusStyle.GAP + 2,
+                CampusStyle.TIGHT, CampusStyle.GAP + 2));
         add(status);
         add(join);
         add(plans);
         add(cancel);
         add(organizer);
         setBorder(BorderFactory.createCompoundBorder(BorderFactory.createMatteBorder(1, 0, 0, 0, CampusStyle.LINE),
-                BorderFactory.createEmptyBorder(CampusStyle.GAP, 0, 0, 0)));
+                BorderFactory.createEmptyBorder(CampusStyle.SECTION, -CampusStyle.GAP, 0, 0)));
     }
 
     void display(EventRow row, boolean checking) {
@@ -57,15 +58,14 @@ final class ActivityAttendance extends JPanel {
         organizer.setVisible(row != null && organizer.getActionListeners().length > 0);
         organizer.setEnabled(organizer.isVisible());
         setVisible(row != null);
-        Color surface = CampusStyle.PAPER;
+        Color surface = QUIET;
         Color ink = CampusStyle.MUTED;
         if (joined && !row.isCancelled()) {
             surface = CampusStyle.MINT;
             ink = CampusStyle.FOREST;
         }
         status.setText(message);
-        status.setForeground(ink);
-        status.setBackground(surface);
+        status.tint(surface, ink);
         status.setVisible(!message.isEmpty());
     }
 

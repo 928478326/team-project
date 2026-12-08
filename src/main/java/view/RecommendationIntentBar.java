@@ -2,6 +2,7 @@ package view;
 
 import java.awt.BorderLayout;
 
+import javax.swing.BorderFactory;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JTextField;
@@ -14,10 +15,16 @@ final class RecommendationIntentBar extends JPanel {
     private final JLabel status = new JLabel();
 
     RecommendationIntentBar(SessionViewModel session, Runnable refresh) {
-        super(new BorderLayout(CampusStyle.GAP, 0));
-        final JLabel label = new JLabel("What are you looking for?");
+        super(new BorderLayout(CampusStyle.GAP, 2));
+        setBackground(CampusStyle.PAPER);
+        setBorder(BorderFactory.createEmptyBorder(CampusStyle.PAD, CampusStyle.PAGE, 0, CampusStyle.PAGE));
+        final JLabel label = CampusStyle.caption("What are you looking for?");
+        label.setFont(CampusStyle.medium(CampusStyle.SMALL));
+        label.setIcon(new CampusIcon(CampusIcon.Shape.SPARK, CampusStyle.BODY, CampusStyle.FOREST));
         label.setLabelFor(goal);
         goal.setToolTipText("Gemini compares this goal with public descriptions. Clear it for local ranking.");
+        status.setFont(CampusStyle.medium(CampusStyle.SMALL));
+        status.setForeground(CampusStyle.ERROR);
         final Runnable apply = () -> {
             try {
                 session.setRecommendationIntent(goal.getText());
@@ -31,7 +38,7 @@ final class RecommendationIntentBar extends JPanel {
         goal.addActionListener(event -> apply.run());
         add(label, BorderLayout.WEST);
         add(goal, BorderLayout.CENTER);
-        add(CampusStyle.button("Match with Gemini", apply, false), BorderLayout.EAST);
+        add(CampusStyle.tonal(CampusStyle.button("Match with Gemini", apply, false)), BorderLayout.EAST);
         add(status, BorderLayout.SOUTH);
     }
 

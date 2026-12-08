@@ -36,6 +36,13 @@
             <version>20240303</version>
         </dependency>
 
+        <!-- Flat look and feel for the Swing views (installed by view.CampusStyle) -->
+        <dependency>
+            <groupId>com.formdev</groupId>
+            <artifactId>flatlaf</artifactId>
+            <version>3.6</version>
+        </dependency>
+
         <!-- Unit & integration testing (All Tracks) -->
         <dependency>
             <groupId>org.junit.jupiter</groupId>

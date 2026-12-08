@@ -8,13 +8,13 @@ import interface_adapter.notifications.NotificationViewModel;
 
 /** Header action showing the active account's unread notification count. */
 public final class NotificationBell extends JButton {
-    private static final String BELL = "\uD83D\uDD14";
+    private static final int ICON = 18;
     private final NotificationViewModel viewModel;
 
     public NotificationBell(NotificationViewModel viewModel, Runnable onOpen) {
         this.viewModel = Objects.requireNonNull(viewModel);
         Objects.requireNonNull(onOpen);
-        CampusButtonStyle.install(this);
+        setIcon(new CampusIcon(CampusIcon.Shape.BELL, ICON));
         setName("notificationBell");
         setToolTipText("Open notification center");
         addActionListener(event -> {
@@ -28,9 +28,10 @@ public final class NotificationBell extends JButton {
 
     private void refreshLabel() {
         final long unread = viewModel.getState().getUnreadCount();
-        setText(BELL + " (" + unread + ")");
-        getAccessibleContext().setAccessibleName("Notifications (" + unread + ")");
-        setToolTipText("Notifications (" + unread + " unread)");
+        final String label = "Notifications (" + unread;
+        setText(label + ")");
+        getAccessibleContext().setAccessibleName(label + ")");
+        setToolTipText(label + " unread)");
         setEnabled(!viewModel.currentUserId().isEmpty());
     }
 }

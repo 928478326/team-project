@@ -38,6 +38,7 @@ public final class CourseMatchView extends JPanel
     private static final int PADDING = 16;
     private static final int TABLE_WIDTH = 800;
     private static final int SCHEDULE_HEIGHT = 120;
+    private static final String PLACEHOLDER = "JTextField.placeholderText";
 
     private final CourseMatchViewModel viewModel;
     private final SessionViewModel sessionViewModel;
@@ -59,7 +60,7 @@ public final class CourseMatchView extends JPanel
             createReadOnlyModel(
                     "Course Code", "Title", "LEC", "TUT");
 
-    private final JTable scheduleTable = new JTable(scheduleModel);
+    private final JTable scheduleTable = styled(new JTable(scheduleModel));
 
     private final JPanel schedulePage = CampusStyle.panel(CampusStyle.PAPER, PADDING);
     private final JLabel scheduleStatus = new JLabel(BLANK);
@@ -76,27 +77,57 @@ public final class CourseMatchView extends JPanel
         this.sessionViewModel =
                 Objects.requireNonNull(sessionViewModel);
 
-        setLayout(new BorderLayout(SECTION_GAP, SECTION_GAP));
-        setBorder(BorderFactory.createEmptyBorder(
-                PADDING, PADDING, PADDING, PADDING));
+        setLayout(new BorderLayout(SECTION_GAP, PADDING));
+        setBackground(CampusStyle.PAPER);
+        setBorder(BorderFactory.createEmptyBorder(CampusStyle.PAGE_TOP, CampusStyle.PAGE, SECTION_GAP,
+                CampusStyle.PAGE));
 
-        final JPanel heading = CampusStyle.panel(CampusStyle.PAPER, 0);
-        heading.add(CampusStyle.label("Find course buddies", CampusStyle.LARGE, true), BorderLayout.WEST);
-        add(heading, BorderLayout.NORTH);
+        add(heading("Find course buddies", "Classmates who share your lectures and tutorials."),
+                BorderLayout.NORTH);
         add(buddies, BorderLayout.CENTER);
+        statusLabel.setFont(CampusStyle.medium(CampusStyle.SMALL));
+        statusLabel.setForeground(CampusStyle.MUTED);
+        scheduleStatus.setFont(CampusStyle.medium(CampusStyle.SMALL));
+        scheduleStatus.setForeground(CampusStyle.MUTED);
         add(statusLabel, BorderLayout.SOUTH);
-        schedulePage.add(CampusStyle.label("Courses & free time", CampusStyle.LARGE, true), BorderLayout.NORTH);
+        schedulePage.setBorder(BorderFactory.createEmptyBorder(CampusStyle.PAGE_TOP, CampusStyle.PAGE,
+                CampusStyle.PAD, CampusStyle.PAGE));
+        ((BorderLayout) schedulePage.getLayout()).setVgap(PADDING);
+        schedulePage.add(heading("Courses & free time", "Keep your timetable current so matches stay accurate."),
+                BorderLayout.NORTH);
         schedulePage.add(createSchedulePanel(), BorderLayout.CENTER);
-        final JPanel footer = CampusStyle.panel(CampusStyle.WHITE, PADDING);
-        footer.add(freeTimes, BorderLayout.NORTH);
-        footer.add(AgendaCards.actions(availability), BorderLayout.CENTER);
-        footer.add(scheduleStatus, BorderLayout.SOUTH);
-        schedulePage.add(footer, BorderLayout.SOUTH);
+        schedulePage.add(freeTimeCard(), BorderLayout.SOUTH);
         availability.setEnabled(false);
         registerListeners();
 
         this.viewModel.addPropertyChangeListener(this);
         this.sessionViewModel.addPropertyChangeListener(this);
+    }
+
+    private JPanel freeTimeCard() {
+        final JPanel footer = CampusStyle.panel(CampusStyle.WHITE, CampusStyle.PAD);
+        final JPanel free = new JPanel(new Stack(GAP - 2));
+        free.setOpaque(false);
+        free.add(CampusStyle.label("Weekly free time", CampusStyle.TITLE - 1, true));
+        freeTimes.setForeground(CampusStyle.MUTED);
+        free.add(freeTimes);
+        footer.add(free, BorderLayout.CENTER);
+        CampusStyle.select(availability, false);
+        availability.setIcon(new CampusIcon(CampusIcon.Shape.CLOCK, CampusStyle.BODY));
+        final JPanel edit = new JPanel(new java.awt.GridBagLayout());
+        edit.setOpaque(false);
+        edit.add(availability);
+        footer.add(edit, BorderLayout.EAST);
+        footer.add(scheduleStatus, BorderLayout.SOUTH);
+        return footer;
+    }
+
+    private static JPanel heading(String title, String hint) {
+        final JPanel heading = new JPanel(new Stack(2));
+        heading.setOpaque(false);
+        heading.add(CampusStyle.label(title, CampusStyle.LARGE, true));
+        heading.add(CampusStyle.caption(hint));
+        return heading;
     }
 
     public JPanel getSchedulePage() {
@@ -142,10 +173,9 @@ public final class CourseMatchView extends JPanel
     }
 
     private JPanel createSchedulePanel() {
-        final JPanel panel = new JPanel(new BorderLayout(GAP, GAP));
-
-        panel.setBorder(BorderFactory.createTitledBorder(
-                "My Course Schedule"));
+        final JPanel panel = CampusStyle.panel(CampusStyle.WHITE, CampusStyle.PAD);
+        ((BorderLayout) panel.getLayout()).setVgap(SECTION_GAP + 2);
+        panel.add(CampusStyle.label("My Course Schedule", CampusStyle.TITLE - 1, true), BorderLayout.NORTH);
 
         scheduleTable.setSelectionMode(
                 ListSelectionModel.SINGLE_SELECTION);
@@ -157,23 +187,38 @@ public final class CourseMatchView extends JPanel
                 BorderLayout.CENTER);
 
         final JPanel controls = new JPanel(
-                new FlowLayout(FlowLayout.LEFT));
+                new FlowLayout(FlowLayout.LEFT, GAP, 0));
+        controls.setOpaque(false);
+        controls.setBorder(BorderFactory.createEmptyBorder(0, -GAP, 0, 0));
 
-        controls.add(new JLabel("Course Code:"));
+        controls.add(fieldLabel("Course Code:"));
+        courseCodeField.putClientProperty(PLACEHOLDER, "CSC207");
         controls.add(courseCodeField);
 
-        controls.add(new JLabel("LEC:"));
+        controls.add(fieldLabel("LEC:"));
+        lecField.putClientProperty(PLACEHOLDER, "LEC0101");
         controls.add(lecField);
 
-        controls.add(new JLabel("TUT:"));
+        controls.add(fieldLabel("TUT:"));
+        tutField.putClientProperty(PLACEHOLDER, "TUT0101");
         controls.add(tutField);
 
+        CampusStyle.select(addButton, true);
+        CampusStyle.select(removeButton, false);
         controls.add(addButton);
         controls.add(removeButton);
 
         panel.add(controls, BorderLayout.SOUTH);
 
         return panel;
+    }
+
+    private static JLabel fieldLabel(String text) {
+        final JLabel label = new JLabel(text);
+        label.setFont(CampusStyle.medium(CampusStyle.SMALL));
+        label.setForeground(CampusStyle.MUTED);
+        label.setBorder(BorderFactory.createEmptyBorder(0, GAP / 2, 0, 0));
+        return label;
     }
 
     private void registerListeners() {
@@ -355,5 +400,10 @@ public final class CourseMatchView extends JPanel
                 return false;
             }
         };
+    }
+
+    private static JTable styled(JTable table) {
+        CampusStyle.table(table);
+        return table;
     }
 }

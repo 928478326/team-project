@@ -10,6 +10,7 @@ import javax.swing.BorderFactory;
 import javax.swing.JButton;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
+import javax.swing.JTextArea;
 import javax.swing.SwingUtilities;
 
 import interface_adapter.SessionState;
@@ -20,7 +21,6 @@ import interface_adapter.class_times.ClassTimesViewModel;
 
 /** Editor for manually confirmed class meeting times, not inferred from section numbers. */
 public final class ClassTimesPanel extends JPanel {
-    private static final int PADDING = CampusStyle.PAD;
     private final ClassTimesViewModel viewModel;
     private final SessionViewModel session;
     private final ClassTimesController controller;
@@ -46,29 +46,48 @@ public final class ClassTimesPanel extends JPanel {
     }
 
     private void buildLayout() {
-        setLayout(new BorderLayout(PADDING, PADDING));
-        setBorder(BorderFactory.createEmptyBorder(PADDING, PADDING, PADDING, PADDING));
-        final JPanel heading = CampusStyle.panel(CampusStyle.PAPER, 0);
-        heading.add(CampusStyle.label("Course times", CampusStyle.LARGE, true), BorderLayout.NORTH);
-        heading.add(AgendaCards.copy("Add your weekly classes to check for conflicts when joining activities."
-                + " Use Toronto time (HH:mm) and dates in YYYY-MM-DD format.", CampusStyle.BODY, CampusStyle.MUTED));
-        add(heading, BorderLayout.NORTH);
+        setLayout(new BorderLayout(0, CampusStyle.PAD));
+        setBackground(CampusStyle.PAPER);
+        setBorder(BorderFactory.createEmptyBorder(CampusStyle.PAGE_TOP, CampusStyle.PAGE, CampusStyle.PAGE_BOTTOM,
+                CampusStyle.PAGE));
+        add(buildHeading(), BorderLayout.NORTH);
         editor.setName("classTimesEditor");
         add(editor, BorderLayout.CENTER);
-        final JPanel footer = new JPanel(new BorderLayout());
-        final JPanel buttons = new JPanel(new FlowLayout(FlowLayout.RIGHT));
+        add(buildFooter(), BorderLayout.SOUTH);
+    }
+
+    private static JPanel buildHeading() {
+        final JPanel heading = new JPanel(new Stack(CampusStyle.TIGHT));
+        heading.setOpaque(false);
+        heading.add(CampusStyle.label("Course times", CampusStyle.LARGE, true));
+        final JTextArea hint = AgendaCards.copy("Add your weekly classes to check for conflicts when joining"
+                + " activities. Use Toronto time (HH:mm) and dates in YYYY-MM-DD format.", CampusStyle.SMALL,
+                CampusStyle.MUTED);
+        heading.add(hint);
+        return heading;
+    }
+
+    private JPanel buildFooter() {
+        final JPanel footer = new JPanel(new BorderLayout(CampusStyle.SPACE, 0));
+        footer.setOpaque(false);
+        final JPanel buttons = new JPanel(new FlowLayout(FlowLayout.RIGHT, CampusStyle.GAP, 0));
+        buttons.setOpaque(false);
+        buttons.setBorder(BorderFactory.createEmptyBorder(0, 0, 0, -CampusStyle.GAP));
         loadButton.setName("reloadClassTimes");
         saveButton.setName("saveClassTimes");
         status.setName("classTimesStatus");
         status.setToolTipText("Class timetable status");
-        CampusButtonStyle.install(loadButton);
-        CampusButtonStyle.install(saveButton);
+        status.putClientProperty("html.disable", true);
+        status.setFont(CampusStyle.medium(CampusStyle.SMALL));
+        CampusStyle.select(loadButton, false);
+        loadButton.setIcon(new CampusIcon(CampusIcon.Shape.REFRESH, CampusStyle.BODY));
         buttons.add(loadButton);
         CampusStyle.select(saveButton, true);
+        saveButton.setIcon(new CampusIcon(CampusIcon.Shape.CHECK, CampusStyle.BODY));
         buttons.add(saveButton);
         footer.add(status, BorderLayout.CENTER);
         footer.add(buttons, BorderLayout.EAST);
-        add(footer, BorderLayout.SOUTH);
+        return footer;
     }
 
     private void bindActions() {

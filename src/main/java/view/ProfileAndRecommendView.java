@@ -3,8 +3,6 @@ package view;
 import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.FlowLayout;
-import java.awt.GridBagConstraints;
-import java.awt.GridBagLayout;
 import java.beans.PropertyChangeEvent;
 import java.beans.PropertyChangeListener;
 import java.util.HashSet;
@@ -30,7 +28,7 @@ import interface_adapter.social.SocialController;
 /** Signed-in profile editor with an owner-only settings section and a saved match card preview. */
 public final class ProfileAndRecommendView extends JPanel implements PropertyChangeListener {
     private static final String RETRY_LOAD = "Retry load";
-    private static final Color ERROR = new Color(0x9B302C);
+    private static final Color ERROR = CampusStyle.ERROR;
     private static final double EDITOR_WEIGHT = 0.62;
     private final RecommendationViewModel viewModel;
     private final SessionViewModel sessionViewModel;
@@ -47,57 +45,53 @@ public final class ProfileAndRecommendView extends JPanel implements PropertyCha
     private boolean loaded;
 
     public ProfileAndRecommendView(RecommendationViewModel viewModel, SessionViewModel sessionViewModel) {
-        super(new BorderLayout(ProfileLayout.PAD, ProfileLayout.GAP));
+        super(new BorderLayout(0, CampusStyle.SPACE));
         this.viewModel = Objects.requireNonNull(viewModel);
         this.sessionViewModel = Objects.requireNonNull(sessionViewModel);
         viewModel.addPropertyChangeListener(this);
         sessionViewModel.addPropertyChangeListener(this);
         setBackground(ProfileLayout.CANVAS);
-        setBorder(BorderFactory.createEmptyBorder(ProfileLayout.PAD, ProfileLayout.PAD,
-                ProfileLayout.GAP, ProfileLayout.PAD));
-        add(ProfileLayout.heading("My profile", ProfileLayout.TITLE), BorderLayout.NORTH);
+        setBorder(BorderFactory.createEmptyBorder(CampusStyle.PAGE_TOP, CampusStyle.PAGE, CampusStyle.SECTION,
+                CampusStyle.PAGE));
+        final JPanel heading = new JPanel(new Stack(4));
+        heading.setOpaque(false);
+        heading.add(CampusStyle.label("My profile", CampusStyle.LARGE, true));
+        heading.add(CampusStyle.caption("Choose what classmates see, and keep the private details private."));
+        add(heading, BorderLayout.NORTH);
         add(buildBody(), BorderLayout.CENTER);
         add(buildActions(), BorderLayout.SOUTH);
         clearProfile();
     }
 
     private JScrollPane buildBody() {
-        final JPanel columns = new JPanel(new GridBagLayout());
+        final JPanel columns = new JPanel(new Split(EDITOR_WEIGHT, ProfileLayout.PAD - 4));
         columns.setOpaque(false);
-        final GridBagConstraints cell = new GridBagConstraints();
-        cell.gridy = 0;
-        cell.anchor = GridBagConstraints.NORTHWEST;
-        cell.fill = GridBagConstraints.HORIZONTAL;
-        cell.weightx = EDITOR_WEIGHT;
-        columns.add(editor, cell);
-        cell.insets.left = ProfileLayout.PAD;
-        cell.weightx = 1 - EDITOR_WEIGHT;
-        columns.add(preview, cell);
+        columns.add(editor);
+        columns.add(preview);
         final JPanel top = new JPanel(new BorderLayout());
         top.setBackground(ProfileLayout.CANVAS);
         top.add(columns, BorderLayout.NORTH);
-        final JScrollPane scroll = new JScrollPane(top);
-        scroll.setBorder(BorderFactory.createEmptyBorder());
-        scroll.getVerticalScrollBar().setUnitIncrement(ProfileLayout.PAD);
-        return scroll;
+        return CampusStyle.scroll(top, ProfileLayout.CANVAS);
     }
 
     private JPanel buildActions() {
         final JPanel actions = new JPanel(new BorderLayout(ProfileLayout.GAP, 0));
         actions.setOpaque(false);
-        final JPanel buttons = new JPanel(new FlowLayout(FlowLayout.TRAILING, 0, 0));
+        final JPanel buttons = new JPanel(new FlowLayout(FlowLayout.TRAILING, CampusStyle.GAP - 2, 0));
         buttons.setOpaque(false);
+        buttons.setBorder(BorderFactory.createEmptyBorder(0, 0, 0, 2 - CampusStyle.GAP));
         retry.addActionListener(event -> reloadProfile());
         save.addActionListener(event -> saveProfile());
-        save.setForeground(Color.WHITE);
-        save.setBackground(ProfileLayout.TEAL);
-        save.setContentAreaFilled(false);
-        save.setOpaque(true);
+        CampusStyle.select(save, true);
+        CampusStyle.select(retry, false);
+        CampusStyle.select(matching, false);
+        matching.setIcon(new CampusIcon(CampusIcon.Shape.EDIT, CampusStyle.BODY));
         matching.setVisible(false);
         buttons.add(matching);
         buttons.add(retry);
         buttons.add(save);
         feedback.putClientProperty("html.disable", true);
+        feedback.setFont(CampusStyle.medium(CampusStyle.SMALL));
         actions.add(feedback, BorderLayout.CENTER);
         actions.add(buttons, BorderLayout.EAST);
         return actions;

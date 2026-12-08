@@ -3,6 +3,7 @@ package view;
 import java.awt.BorderLayout;
 import java.awt.CardLayout;
 import java.awt.Component;
+import java.awt.FlowLayout;
 import java.awt.KeyboardFocusManager;
 import java.beans.PropertyChangeEvent;
 import java.beans.PropertyChangeListener;
@@ -12,6 +13,7 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Objects;
 
+import javax.swing.BorderFactory;
 import javax.swing.JButton;
 import javax.swing.JPanel;
 import javax.swing.SwingUtilities;
@@ -45,14 +47,19 @@ public final class MainShellView extends JPanel implements PropertyChangeListene
             }
         });
         final JPanel header = new JPanel(new BorderLayout());
-        header.add(navigation, BorderLayout.NORTH);
+        header.add(navigation.contextLinks(), BorderLayout.NORTH);
         intentBar = new RecommendationIntentBar(session, () -> showTab(active));
         header.add(intentBar, BorderLayout.CENTER);
         intentBar.setVisible(false);
         header.add(todayNotice, BorderLayout.SOUTH);
         todayNotice.setVisible(false);
-        add(header, BorderLayout.NORTH);
-        add(content, BorderLayout.CENTER);
+        todayNotice.setBorder(BorderFactory.createEmptyBorder(CampusStyle.PAD, CampusStyle.PAGE, 0,
+                CampusStyle.PAGE));
+        final JPanel main = new JPanel(new BorderLayout());
+        main.add(header, BorderLayout.NORTH);
+        main.add(content, BorderLayout.CENTER);
+        add(navigation, BorderLayout.WEST);
+        add(main, BorderLayout.CENTER);
         session.addPropertyChangeListener(this);
     }
 
@@ -119,12 +126,18 @@ public final class MainShellView extends JPanel implements PropertyChangeListene
 
     void showDetail(JPanel page, String backLabel, Runnable restored) {
         if (registration == null && active != null && session.getState().isLoggedIn()) {
-            final JPanel screen = CampusStyle.panel(CampusStyle.PAPER, CampusStyle.PAD);
-            final var back = CampusStyle.button(backLabel, () -> {
+            final JPanel screen = CampusStyle.page();
+            ((BorderLayout) screen.getLayout()).setVgap(CampusStyle.GAP + 2);
+            final var back = CampusStyle.ghost(backLabel, () -> {
                 back();
                 restored.run();
-            }, false);
-            screen.add(AgendaCards.actions(back), BorderLayout.NORTH);
+            });
+            back.setIcon(new CampusIcon(CampusIcon.Shape.ARROW_LEFT, CampusStyle.BODY + 2));
+            final JPanel leave = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
+            leave.setOpaque(false);
+            leave.setBorder(BorderFactory.createEmptyBorder(0, -CampusStyle.GAP, 0, 0));
+            leave.add(back);
+            screen.add(leave, BorderLayout.NORTH);
             screen.add(page, BorderLayout.CENTER);
             screen.putClientProperty(PREVIOUS_FOCUS, KeyboardFocusManager.getCurrentKeyboardFocusManager()
                     .getFocusOwner());

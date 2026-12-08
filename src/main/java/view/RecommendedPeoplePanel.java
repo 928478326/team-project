@@ -2,15 +2,15 @@ package view;
 
 import java.awt.BorderLayout;
 import java.awt.Dimension;
+import java.awt.FlowLayout;
+import java.awt.GridBagLayout;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
 
 import javax.swing.BorderFactory;
-import javax.swing.Box;
-import javax.swing.BoxLayout;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
-import javax.swing.JScrollPane;
+import javax.swing.SwingConstants;
 import javax.swing.SwingUtilities;
 
 import interface_adapter.social.PeopleIntentPresenter;
@@ -20,31 +20,36 @@ import interface_adapter.social.SocialController;
 /** Browses ranked public summaries independently of the sign-in introductions. */
 final class RecommendedPeoplePanel extends JPanel {
     private static final int MAX_WIDTH = 960;
+    private static final int ROW_GAP = CampusStyle.GAP + 2;
+    private static final int NAME_SIZE = CampusStyle.TITLE - 1;
     private final SocialController controller;
     private final PeopleIntentPresenter ranking;
-    private final JPanel rows = AgendaCards.column();
+    private final JPanel rows = new JPanel(new Stack(ROW_GAP)) {
+        @Override
+        public Dimension getPreferredSize() {
+            // Cards stop growing at a readable width and shrink with a narrower page.
+            int width = MAX_WIDTH;
+            if (getParent() != null && getParent().getWidth() > 0) {
+                width = Math.min(width, getParent().getWidth());
+            }
+            return new Dimension(width, super.getPreferredSize().height);
+        }
+    };
     private int request;
 
     RecommendedPeoplePanel(SocialController controller, PeopleIntentPresenter ranking) {
+        super(new BorderLayout(0, CampusStyle.PAD));
         this.ranking = ranking;
-        setLayout(new BoxLayout(this, BoxLayout.X_AXIS));
         this.controller = controller;
         setBackground(CampusStyle.PAPER);
-        setBorder(BorderFactory.createEmptyBorder(CampusStyle.PAD, CampusStyle.PAD, CampusStyle.PAD, CampusStyle.PAD));
-        final JPanel column = CampusStyle.panel(CampusStyle.PAPER, 0);
-        column.setMaximumSize(new Dimension(MAX_WIDTH, Integer.MAX_VALUE));
-        column.add(CampusStyle.label("Recommended people", CampusStyle.LARGE, true), BorderLayout.NORTH);
+        setBorder(BorderFactory.createEmptyBorder(CampusStyle.PAGE_TOP, CampusStyle.PAGE, CampusStyle.PAGE_BOTTOM,
+                CampusStyle.PAGE));
+        add(CampusStyle.heading("Recommended people",
+                "Classmates with public profiles, ranked by what you have in common."), BorderLayout.NORTH);
+        rows.setOpaque(false);
         final JPanel content = CampusStyle.panel(CampusStyle.PAPER, 0);
-        content.add(rows, BorderLayout.NORTH);
-        final JScrollPane scroll = new JScrollPane(content);
-        scroll.setBorder(BorderFactory.createEmptyBorder());
-        scroll.setHorizontalScrollBarPolicy(JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
-        scroll.getVerticalScrollBar().setUnitIncrement(CampusStyle.PAD);
-        column.add(scroll, BorderLayout.CENTER);
-        column.setPreferredSize(new Dimension(MAX_WIDTH, column.getPreferredSize().height));
-        add(Box.createHorizontalGlue());
-        add(column);
-        add(Box.createHorizontalGlue());
+        content.add(rows, BorderLayout.WEST);
+        add(CampusStyle.scroll(content, CampusStyle.PAPER), BorderLayout.CENTER);
     }
 
     void clear() {
@@ -57,7 +62,9 @@ final class RecommendedPeoplePanel extends JPanel {
     void refresh() {
         clear();
         final int pending = request;
-        rows.add(CampusStyle.label("Finding people...", CampusStyle.BODY, false));
+        final JLabel loading = CampusStyle.label("Finding people...", CampusStyle.BODY, false);
+        loading.setForeground(CampusStyle.MUTED);
+        rows.add(loading);
         CompletableFuture.supplyAsync(controller::recommendations).whenCompleteAsync((people, error) -> {
             if (pending == request) {
                 complete(people, error);
@@ -91,9 +98,10 @@ final class RecommendedPeoplePanel extends JPanel {
 
     private void display(List<PersonRow> people) {
         if (people.isEmpty()) {
-            final JPanel empty = AgendaCards.section("No recommendations right now",
-                    CampusStyle.label("You can review your matching preferences in your profile.", CampusStyle.BODY,
-                            false));
+            final JLabel hint = CampusStyle.label("You can review your matching preferences in your profile.",
+                    CampusStyle.BODY, false);
+            hint.setForeground(CampusStyle.MUTED);
+            final JPanel empty = AgendaCards.section("No recommendations right now", hint);
             empty.add(AgendaCards.actions(CampusStyle.button("My profile", () -> {
                 MainShellView.containing(this).showTab(CampusRoute.PROFILE.key());
             }, false)), BorderLayout.SOUTH);
@@ -101,42 +109,40 @@ final class RecommendedPeoplePanel extends JPanel {
         }
         for (PersonRow person : people) {
             rows.add(personCard(person));
-            rows.add(Box.createVerticalStrut(CampusStyle.GAP));
         }
     }
 
     private JPanel personCard(PersonRow person) {
-        final JPanel card = CampusStyle.panel(CampusStyle.WHITE, CampusStyle.PAD);
-        card.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createLineBorder(CampusStyle.LINE),
-                card.getBorder()));
-        card.add(new JLabel(new ChatAvatar(person.getId(), person.getName())), BorderLayout.WEST);
-        final JPanel words = CampusStyle.panel(CampusStyle.WHITE, 0);
-        words.add(CampusStyle.label(person.getName(), CampusStyle.PAD, true), BorderLayout.NORTH);
+        final CampusCard card = new CampusCard(CampusStyle.WHITE);
+        card.setLayout(new BorderLayout(CampusStyle.SPACE, 0));
+        final JLabel face = new JLabel("", new ChatAvatar(person.getId(), person.getName()), SwingConstants.LEADING);
+        face.setVerticalAlignment(SwingConstants.TOP);
+        card.add(face, BorderLayout.WEST);
+        final JPanel words = new JPanel(new Stack(CampusStyle.TIGHT));
+        words.setOpaque(false);
+        words.add(CampusStyle.label(person.getName(), NAME_SIZE, true));
         if (!person.getBio().isBlank()) {
             words.add(AgendaCards.copy(person.getBio(), CampusStyle.BODY, CampusStyle.INK));
         }
         if (!person.getSharedInterest().isEmpty()) {
-            final JLabel common = CampusStyle.label("Shared interest  /  " + person.getSharedInterest(),
-                    CampusStyle.SMALL, false);
-            common.setForeground(CampusStyle.MUTED);
-            words.add(common, BorderLayout.SOUTH);
+            final JPanel common = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
+            common.setOpaque(false);
+            common.add(Tag.fresh("Shared interest  /  " + person.getSharedInterest()));
+            words.add(common);
         }
         if (!person.getReason().isEmpty()) {
-            final JPanel explanation = CampusStyle.panel(CampusStyle.WHITE, 0);
-            explanation.add(words, BorderLayout.CENTER);
-            explanation.add(AgendaCards.copy(person.getReason(), CampusStyle.SMALL, CampusStyle.MUTED),
-                    BorderLayout.SOUTH);
-            card.add(explanation, BorderLayout.CENTER);
+            words.add(AgendaCards.copy(person.getReason(), CampusStyle.SMALL, CampusStyle.MUTED));
         }
-        else {
-            card.add(words, BorderLayout.CENTER);
-        }
-        final var open = CampusStyle.button("View profile", () -> {
+        card.add(words, BorderLayout.CENTER);
+        final var open = CampusStyle.tonal(CampusStyle.button("View profile", () -> {
             PublicProfilePage.open(this, () -> controller.recommendedProfile(person.getId()),
                     "Back to Find people", this::refresh);
-        }, false);
+        }, false));
         open.getAccessibleContext().setAccessibleName("View profile for " + person.getName());
-        card.add(AgendaCards.actions(open), BorderLayout.EAST);
+        final JPanel side = new JPanel(new GridBagLayout());
+        side.setOpaque(false);
+        side.add(open);
+        card.add(side, BorderLayout.EAST);
         return card;
     }
 }

@@ -29,6 +29,8 @@ import interface_adapter.community.CreateEventController;
 /** Collects the community, time and capacity for a new event. */
 final class CommunityEventForm {
     private static final int GAP = 8;
+    private static final int LABEL_GAP = 3;
+    private static final int PUBLISH_INSET = GAP * 3;
     private static final int TEXT_COLUMNS = 16;
     private static final String BLANK_LABEL = " ";
     private static final int DESCRIPTION_ROWS = 3;
@@ -51,11 +53,11 @@ final class CommunityEventForm {
 
     JPanel build(Runnable publish) {
         final JPanel form = new JPanel(new GridBagLayout());
-        form.setBorder(BorderFactory.createEmptyBorder(GAP, GAP, GAP, GAP));
+        form.setOpaque(false);
+        form.setBorder(BorderFactory.createEmptyBorder(2, 2, 0, 2));
         CampusStyle.select(publishButton, true);
-        final JButton study = CampusStyle.button("Study table", this::useStudyTemplate, false);
         final GridBagConstraints gbc = new GridBagConstraints();
-        gbc.insets = new Insets(2, GAP / 2, 2, GAP / 2);
+        gbc.insets = new Insets(2, 0, 2, 0);
         gbc.anchor = GridBagConstraints.WEST;
         gbc.fill = GridBagConstraints.HORIZONTAL;
         gbc.weightx = 1;
@@ -63,7 +65,7 @@ final class CommunityEventForm {
         gbc.gridy = 0;
         explainFields();
 
-        addFormRow(form, gbc, "Quick template", AgendaCards.actions(study));
+        addFormRow(form, gbc, "Quick template", templates());
         addFormRow(form, gbc, "Community", createCommunityCombo);
         addFormRow(form, gbc, "Title", titleField);
         addFormRow(form, gbc, "Description (optional)", new JScrollPane(descriptionArea));
@@ -71,17 +73,28 @@ final class CommunityEventForm {
                 capacitySpinner);
         addFormRow(form, gbc, "Starts at (yyyy-MM-dd HH:mm, Toronto)", startsAtField);
         addFormRow(form, gbc, "Ends at (yyyy-MM-dd HH:mm, Toronto)", endsAtField);
+        addPublishRow(form, gbc);
+        publishButton.addActionListener(event -> publish.run());
+        return form;
+    }
 
+    private Component templates() {
+        final JButton study = CampusStyle.tonal(CampusStyle.button("Study table", this::useStudyTemplate, false));
+        study.setIcon(new CampusIcon(CampusIcon.Shape.BOOK, CampusStyle.BODY));
+        CampusStyle.chip(study);
+        return AgendaCards.actions(study);
+    }
+
+    private void addPublishRow(JPanel form, GridBagConstraints gbc) {
         gbc.fill = GridBagConstraints.NONE;
         gbc.anchor = GridBagConstraints.EAST;
-        gbc.insets = new Insets(GAP, GAP / 2, 2, GAP / 2);
+        gbc.insets = new Insets(GAP + GAP, 0, 0, 0);
+        publishButton.setFont(CampusStyle.display(CampusStyle.BODY));
+        publishButton.setMargin(new Insets(GAP + 1, PUBLISH_INSET, GAP + 1, PUBLISH_INSET));
         form.add(publishButton, gbc);
         gbc.gridy++;
         gbc.weighty = 1;
         form.add(new JLabel(BLANK_LABEL), gbc);
-
-        publishButton.addActionListener(event -> publish.run());
-        return form;
     }
 
     private void explainFields() {
@@ -104,7 +117,16 @@ final class CommunityEventForm {
     }
 
     private static void addFormRow(JPanel form, GridBagConstraints gbc, String label, Component field) {
-        form.add(new JLabel(label), gbc);
+        final JLabel caption = new JLabel(label);
+        caption.setFont(CampusStyle.medium(CampusStyle.SMALL));
+        caption.setForeground(CampusStyle.MUTED);
+        final Insets usual = gbc.insets;
+        gbc.insets = new Insets(GAP + 2, 0, LABEL_GAP, 0);
+        if (gbc.gridy == 0) {
+            gbc.insets = new Insets(0, 0, LABEL_GAP, 0);
+        }
+        form.add(caption, gbc);
+        gbc.insets = usual;
         gbc.gridy++;
         form.add(field, gbc);
         gbc.gridy++;

@@ -153,6 +153,8 @@ public final class ConflictJoinPrompt {
             message.setLineWrap(true);
             message.setWrapStyleWord(true);
             message.setCaretPosition(0);
+            message.setFont(CampusStyle.text(CampusStyle.BODY));
+            message.setForeground(CampusStyle.INK);
             approved = JOptionPane.showConfirmDialog(parent, new JScrollPane(message), "Schedule check",
                     JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE) == JOptionPane.YES_OPTION;
         }

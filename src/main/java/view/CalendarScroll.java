@@ -27,6 +27,9 @@ final class CalendarScroll extends JScrollPane {
     private static final int HEIGHT = 425;
     private static final int RADIUS = 2;
     private static final int FOCUS_OFFSET = 70;
+    private static final int HEADING_TOP = 3;
+    private static final int HEADING_BOTTOM = 5;
+    private static final int EDGE = 6;
     private final CalendarNeighbors neighbors = new CalendarNeighbors(this);
     private final JPanel strip = new JPanel(new GridLayout(0, 1));
     private final Map<YearMonth, MonthPage> pages = new HashMap<>();
@@ -40,8 +43,11 @@ final class CalendarScroll extends JScrollPane {
     CalendarScroll(Consumer<CalendarEventRow> open, Consumer<YearMonth> select) {
         this.open = open;
         this.select = select;
+        strip.setBackground(CampusStyle.PAPER);
         setViewportView(strip);
         setBorder(BorderFactory.createEmptyBorder());
+        setBackground(CampusStyle.PAPER);
+        getViewport().setBackground(CampusStyle.PAPER);
         setHorizontalScrollBarPolicy(HORIZONTAL_SCROLLBAR_NEVER);
         getVerticalScrollBar().setUnitIncrement(WHEEL_STEP);
         getViewport().getAccessibleContext().setAccessibleName("Scrollable monthly calendar");
@@ -128,9 +134,13 @@ final class CalendarScroll extends JScrollPane {
 
         MonthPage(YearMonth month, Consumer<CalendarEventRow> open) {
             super(new BorderLayout());
+            setOpaque(false);
+            setBorder(BorderFactory.createEmptyBorder(0, 0, 0, EDGE));
             grid = new CalendarGrid(open);
-            final var heading = CampusStyle.label(CalendarMonthPicker.title(month), CampusStyle.PAD, true);
-            heading.setBorder(BorderFactory.createEmptyBorder(CampusStyle.GAP, 2, CampusStyle.GAP, 0));
+            final var heading = CampusStyle.label(CalendarMonthPicker.title(month), CampusStyle.BODY, false);
+            heading.setFont(CampusStyle.medium(CampusStyle.BODY));
+            heading.setForeground(CampusStyle.MUTED);
+            heading.setBorder(BorderFactory.createEmptyBorder(HEADING_TOP, 2, HEADING_BOTTOM, 0));
             add(heading, BorderLayout.NORTH);
             add(grid.buildMonthPanel());
         }

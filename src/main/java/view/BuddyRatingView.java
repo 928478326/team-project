@@ -9,7 +9,6 @@ import java.util.Objects;
 import java.util.concurrent.CompletableFuture;
 import java.util.stream.Collectors;
 
-import javax.swing.BorderFactory;
 import javax.swing.JButton;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
@@ -29,8 +28,7 @@ import interface_adapter.buddy_rating.ViewRateableBuddiesController;
  */
 public final class BuddyRatingView extends JPanel implements PropertyChangeListener {
 
-    private static final int GAP = 8;
-    private static final int MARGIN = 16;
+    private static final int CARD_TITLE = CampusStyle.TITLE - 1;
     private final BuddyRatingViewModel viewModel;
     private final SessionViewModel sessionViewModel;
     private final MeetupBuddyPicker buddies = new MeetupBuddyPicker();
@@ -48,15 +46,11 @@ public final class BuddyRatingView extends JPanel implements PropertyChangeListe
     private boolean draftEdited;
 
     public BuddyRatingView(BuddyRatingViewModel viewModel, SessionViewModel sessionViewModel) {
-        super(new BorderLayout(GAP, GAP));
+        super(new BorderLayout(0, CampusStyle.SECTION));
         this.viewModel = Objects.requireNonNull(viewModel);
         this.sessionViewModel = Objects.requireNonNull(sessionViewModel);
-        setBorder(BorderFactory.createEmptyBorder(MARGIN, MARGIN, MARGIN, MARGIN));
-        final JPanel heading = CampusStyle.panel(CampusStyle.PAPER, 0);
-        heading.add(CampusStyle.label("Meetup feedback", CampusStyle.BODY, false), BorderLayout.NORTH);
-        heading.add(title);
-        add(heading, BorderLayout.NORTH);
-
+        setOpaque(false);
+        add(buildHeading(), BorderLayout.NORTH);
         add(buildEditor());
         buddies.addActionListener(event -> {
             if (!busy) {
@@ -73,27 +67,46 @@ public final class BuddyRatingView extends JPanel implements PropertyChangeListe
         updateControls();
     }
 
+    private JPanel buildHeading() {
+        final JPanel heading = new JPanel(new Stack(CampusStyle.TIGHT));
+        heading.setOpaque(false);
+        final JLabel kicker = CampusStyle.caption("Meetup feedback");
+        kicker.setFont(CampusStyle.medium(CampusStyle.SMALL));
+        kicker.setForeground(CampusStyle.FOREST);
+        kicker.setIcon(new CampusIcon(CampusIcon.Shape.STAR, CampusStyle.BODY));
+        kicker.setIconTextGap(CampusStyle.ICON_GAP);
+        heading.add(kicker);
+        heading.add(title);
+        return heading;
+    }
+
     private JScrollPane buildEditor() {
         final JPanel editor = CampusStyle.panel(CampusStyle.WHITE, CampusStyle.PAD);
-        final JPanel selection = CampusStyle.panel(CampusStyle.WHITE, 0);
-        final JLabel who = CampusStyle.label("Buddy", CampusStyle.PAD, true);
+        editor.setLayout(new Stack(CampusStyle.SECTION));
+        final JPanel selection = new JPanel(new Stack(CampusStyle.GAP));
+        selection.setOpaque(false);
+        final JLabel who = CampusStyle.label("Buddy", CARD_TITLE, true);
         who.setLabelFor(buddies);
-        selection.add(who, BorderLayout.NORTH);
+        selection.add(who);
         selection.add(buddies);
-        editor.add(selection, BorderLayout.NORTH);
+        editor.add(selection);
         editor.add(form);
-        CampusButtonStyle.install(save);
-        CampusStyle.select(save, true);
-        final JPanel actions = CampusStyle.panel(CampusStyle.WHITE, 0);
-        actions.add(save, BorderLayout.WEST);
-        actions.add(status);
-        editor.add(actions, BorderLayout.SOUTH);
+        editor.add(buildActions());
         final JPanel content = CampusStyle.panel(CampusStyle.PAPER, 0);
         content.add(editor, BorderLayout.NORTH);
-        final JScrollPane scroll = new JScrollPane(content);
-        scroll.setBorder(BorderFactory.createEmptyBorder());
-        scroll.getVerticalScrollBar().setUnitIncrement(CampusStyle.PAD);
-        return scroll;
+        return CampusStyle.scroll(content, CampusStyle.PAPER);
+    }
+
+    private JPanel buildActions() {
+        final JPanel actions = new JPanel(new BorderLayout(CampusStyle.SPACE, 0));
+        actions.setOpaque(false);
+        CampusStyle.select(save, true);
+        status.putClientProperty("html.disable", true);
+        status.setFont(CampusStyle.medium(CampusStyle.SMALL));
+        status.setForeground(CampusStyle.MUTED);
+        actions.add(save, BorderLayout.WEST);
+        actions.add(status, BorderLayout.CENTER);
+        return actions;
     }
 
     /**

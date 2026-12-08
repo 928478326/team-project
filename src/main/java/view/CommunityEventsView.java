@@ -2,6 +2,7 @@ package view;
 
 import java.awt.BorderLayout;
 import java.awt.CardLayout;
+import java.awt.Dimension;
 import java.beans.PropertyChangeEvent;
 import java.beans.PropertyChangeListener;
 import java.util.List;
@@ -48,6 +49,7 @@ public final class CommunityEventsView extends JPanel implements PropertyChangeL
     private static final String NOTHING_JOINABLE = "No joinable activities right now.";
     private static final int GAP = 8;
     private static final int OUTER_MARGIN = 12;
+    private static final int SECTION_GAP = CampusStyle.PAD - 2;
 
     private final JButton findCommunities = new JButton("Find communities");
     private final CommunityEventsViewModel viewModel;
@@ -56,11 +58,11 @@ public final class CommunityEventsView extends JPanel implements PropertyChangeL
     private final CardLayout pages = new CardLayout();
     private final JPanel contents = new JPanel(pages);
     private final ActivityFeed feed = new ActivityFeed(this::openCard);
-    private final JScrollPane scroll = new JScrollPane(feed);
+    private final JScrollPane scroll = CampusStyle.scroll(feed, CampusStyle.PAPER);
     private final ActivityFilters filters = new ActivityFilters(this::changeFilter, this::showRows, this::refreshData);
-    private final JPanel empty = CampusStyle.panel(CampusStyle.PAPER, CampusStyle.PAD);
+    private final JPanel empty = CampusStyle.panel(CampusStyle.PAPER, 0);
     private final JLabel emptyHint = CampusStyle.label(EMPTY_HINT, CampusStyle.BODY, false);
-    private final JLabel count = CampusStyle.label("", CampusStyle.SMALL, false);
+    private final JLabel count = CampusStyle.caption("");
     /** Recommendations loaded without an error and found nothing the student can join. */
     private boolean noSuggestions;
     private EventRow selectedRow;
@@ -69,11 +71,11 @@ public final class CommunityEventsView extends JPanel implements PropertyChangeL
     private final JLabel createFeedback = new JLabel(BLANK_LABEL);
     private final JButton joinButton = CampusStyle.button("Join event", this::joinSelectedEvent, true);
 
-    private final ActivityDetails details = new ActivityDetails(CampusStyle.button("Back to activities", () -> {
+    private final ActivityDetails details = new ActivityDetails(Parts.backLink("Back to activities", () -> {
         final String previous = detailId;
         openDirectory();
         feed.focusActivity(previous);
-    }, false), joinButton);
+    }), joinButton);
     private final CommunityEventForm createForm = new CommunityEventForm();
     private final JLabel feedbackLabel = CampusStyle.label(BLANK_LABEL, CampusStyle.BODY, false);
 
@@ -97,7 +99,13 @@ public final class CommunityEventsView extends JPanel implements PropertyChangeL
         this.sessionViewModel.addPropertyChangeListener(this);
 
         setLayout(new BorderLayout(GAP, GAP));
-        setBorder(BorderFactory.createEmptyBorder(OUTER_MARGIN, OUTER_MARGIN, OUTER_MARGIN, OUTER_MARGIN));
+        setBackground(CampusStyle.PAPER);
+        setBorder(BorderFactory.createEmptyBorder(CampusStyle.PAGE_TOP, CampusStyle.PAGE, OUTER_MARGIN,
+                CampusStyle.PAGE));
+        feedbackLabel.setFont(CampusStyle.medium(CampusStyle.SMALL));
+        createFeedback.setFont(CampusStyle.medium(CampusStyle.SMALL));
+        emptyHint.setForeground(CampusStyle.MUTED);
+        contents.setOpaque(false);
         contents.add(buildFeed(), FEED);
         contents.add(details, DETAIL);
         add(contents, BorderLayout.CENTER);
@@ -110,11 +118,12 @@ public final class CommunityEventsView extends JPanel implements PropertyChangeL
      * @return the activity composer
      */
     public JPanel createPage() {
-        final JPanel page = CampusStyle.panel(CampusStyle.PAPER, CampusStyle.PAD);
-        page.add(CampusStyle.label("Publish an activity", CampusStyle.LARGE, true), BorderLayout.NORTH);
+        final JPanel page = CampusStyle.page();
+        page.add(Parts.title(CampusStyle.label("Publish an activity", CampusStyle.LARGE, true),
+                CampusStyle.caption("Invite classmates to a study table, a game or a meal.")), BorderLayout.NORTH);
         final JPanel form = CampusStyle.panel(CampusStyle.WHITE, CampusStyle.PAD);
         form.add(createForm.build(this::publishEvent), BorderLayout.NORTH);
-        page.add(new JScrollPane(form), BorderLayout.CENTER);
+        page.add(CampusStyle.scroll(Parts.column(form), CampusStyle.PAPER), BorderLayout.CENTER);
         page.add(createFeedback, BorderLayout.SOUTH);
         return page;
     }
@@ -280,19 +289,19 @@ public final class CommunityEventsView extends JPanel implements PropertyChangeL
     }
 
     private JPanel buildFeed() {
-        final JPanel directory = CampusStyle.panel(CampusStyle.PAPER, GAP);
-        final JPanel header = CampusStyle.panel(CampusStyle.PAPER, 0);
-        final JPanel heading = CampusStyle.panel(CampusStyle.PAPER, 0);
-        heading.add(CampusStyle.label("Campus activities", CampusStyle.LARGE, true));
+        final JPanel directory = new JPanel(new BorderLayout(0, SECTION_GAP));
+        directory.setOpaque(false);
+        final JPanel header = new JPanel(new BorderLayout(0, CampusStyle.SECTION));
+        header.setOpaque(false);
+        final JPanel heading = new JPanel(new BorderLayout(CampusStyle.GAP, 0));
+        heading.setOpaque(false);
+        count.setFont(CampusStyle.medium(CampusStyle.SMALL));
+        heading.add(Parts.title(count, CampusStyle.label("Campus activities", CampusStyle.LARGE, true)));
         findCommunities.setVisible(false);
-        final JPanel shortcuts = AgendaCards.actions(findCommunities);
-        shortcuts.add(count);
-        heading.add(shortcuts, BorderLayout.EAST);
+        heading.add(Parts.shortcut(findCommunities), BorderLayout.EAST);
         header.add(heading, BorderLayout.NORTH);
         header.add(filters, BorderLayout.SOUTH);
         directory.add(header, BorderLayout.NORTH);
-        scroll.setBorder(BorderFactory.createEmptyBorder());
-        scroll.getViewport().setBackground(CampusStyle.PAPER);
         directory.add(scroll);
         directory.add(feedbackLabel, BorderLayout.SOUTH);
         final JPanel message = AgendaCards.section("No activities here yet", emptyHint);
@@ -530,5 +539,78 @@ public final class CommunityEventsView extends JPanel implements PropertyChangeL
         showFeedback("", false);
         createForm.reset();
         details.showRow(selectedRow, pendingJoin);
+    }
+
+    /** Styled pieces of the list and composer pages that carry no behavior of their own. */
+    private static final class Parts {
+        private static final int FORM_WIDTH = 640;
+        private static final int BACK_ICON = CampusStyle.BODY + 2;
+
+        private Parts() {
+        }
+
+        /**
+         * Builds the quiet link that leaves the open activity.
+         * @param text link caption
+         * @param leave action that returns to the list
+         * @return the link with a back arrow
+         */
+        static JButton backLink(String text, Runnable leave) {
+            final JButton back = CampusStyle.ghost(text, leave);
+            back.setIcon(new CampusIcon(CampusIcon.Shape.ARROW_LEFT, BACK_ICON));
+            return back;
+        }
+
+        /**
+         * Stacks two lines of a page heading.
+         * @param first upper line
+         * @param second lower line
+         * @return the heading block
+         */
+        static JPanel title(JLabel first, JLabel second) {
+            final JPanel words = new JPanel(new Stack(2));
+            words.setOpaque(false);
+            words.add(first);
+            words.add(second);
+            return words;
+        }
+
+        /**
+         * Styles a secondary destination and rests it on the baseline of the heading beside it.
+         * @param button destination to place
+         * @return the bottom-aligned holder
+         */
+        static JPanel shortcut(JButton button) {
+            CampusStyle.select(button, false);
+            button.setIcon(new CampusIcon(CampusIcon.Shape.SEARCH, CampusStyle.BODY));
+            final JPanel holder = new JPanel(new BorderLayout());
+            holder.setOpaque(false);
+            holder.add(button, BorderLayout.SOUTH);
+            return holder;
+        }
+
+        /**
+         * Keeps a form at a comfortable reading width, or the page width if that is narrower.
+         * @param form card holding the fields
+         * @return the scrollable content
+         */
+        static JPanel column(JPanel form) {
+            final JPanel column = new JPanel(new BorderLayout()) {
+                @Override
+                public Dimension getPreferredSize() {
+                    int width = FORM_WIDTH;
+                    if (getParent() != null && getParent().getWidth() > 0) {
+                        width = Math.min(width, getParent().getWidth());
+                    }
+                    return new Dimension(width, super.getPreferredSize().height);
+                }
+            };
+            column.setOpaque(false);
+            column.add(form, BorderLayout.NORTH);
+            final JPanel sized = new JPanel(new BorderLayout());
+            sized.setOpaque(false);
+            sized.add(column, BorderLayout.WEST);
+            return sized;
+        }
     }
 }
