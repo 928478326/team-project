@@ -33,7 +33,7 @@ public final class SqliteEventDataAccess
         implements EventDataAccess {
 
     private static final String EVENT_COLUMNS = "e.event_id, e.community_id, e.creator_id, e.title, "
-            + "e.description, e.capacity, e.starts_at_ms, e.cancelled";
+            + "e.description, e.capacity, e.starts_at_ms, e.ends_at_ms, e.cancelled";
 
     private static final String SELECT_EVENTS = "SELECT " + EVENT_COLUMNS + " FROM events e";
 
@@ -77,7 +77,7 @@ public final class SqliteEventDataAccess
                     + "creator_id TEXT NOT NULL REFERENCES users(user_id), "
                     + "title TEXT NOT NULL, description TEXT NOT NULL, "
                     + "capacity INTEGER NOT NULL, starts_at_ms INTEGER NOT NULL, "
-                    + "cancelled INTEGER NOT NULL DEFAULT 0)");
+                    + "cancelled INTEGER NOT NULL DEFAULT 0, ends_at_ms INTEGER)");
             sql.execute("CREATE TABLE IF NOT EXISTS participations ("
                     + "user_id TEXT NOT NULL REFERENCES users(user_id), "
                     + "event_id TEXT NOT NULL REFERENCES events(event_id), "
@@ -420,6 +420,10 @@ public final class SqliteEventDataAccess
                 rows.getString("creator_id"),
                 rows.getString("title"), rows.getString("description"), rows.getInt("capacity"),
                 Instant.ofEpochMilli(rows.getLong("starts_at_ms")));
+        final long endsAt = rows.getLong("ends_at_ms");
+        if (!rows.wasNull()) {
+            event = event.endingAt(Instant.ofEpochMilli(endsAt));
+        }
         if (rows.getBoolean("cancelled")) {
             event = event.cancel();
         }

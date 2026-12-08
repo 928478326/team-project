@@ -134,6 +134,7 @@ public final class CommunityEventsState {
         private final String title;
         private final String description;
         private final Instant startsAt;
+        private final Instant endsAt;
         private final String startsAtDisplay;
         private final String recommendationOwner;
         private final String explanation;
@@ -152,6 +153,7 @@ public final class CommunityEventsState {
             this.title = item.getTitle();
             this.description = item.getDescription();
             this.startsAt = item.getStartsAt();
+            this.endsAt = item.getEndsAt();
             this.startsAtDisplay = startsAtDisplay;
             this.joinedCount = item.getJoinedCount();
             this.capacity = item.getCapacity();
@@ -173,6 +175,7 @@ public final class CommunityEventsState {
             this.title = item.getTitle();
             this.description = item.getDescription();
             this.startsAt = item.getStartsAt();
+            this.endsAt = item.getEndsAt();
             this.startsAtDisplay = startsAtDisplay;
             this.joinedCount = item.getJoinedCount();
             this.capacity = item.getCapacity();
@@ -192,6 +195,7 @@ public final class CommunityEventsState {
             this.title = item.getTitle();
             this.description = item.getDescription();
             this.startsAt = item.getStartsAt();
+            this.endsAt = item.getEndsAt();
             this.startsAtDisplay = startsAtDisplay;
             this.joinedCount = item.getJoinedCount();
             this.capacity = item.getCapacity();
@@ -238,6 +242,10 @@ public final class CommunityEventsState {
 
         public Instant getStartsAt() {
             return startsAt;
+        }
+
+        public Instant getEndsAt() {
+            return endsAt;
         }
 
         public String getStartsAtDisplay() {

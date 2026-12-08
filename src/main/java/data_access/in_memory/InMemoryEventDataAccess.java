@@ -224,7 +224,7 @@ public final class InMemoryEventDataAccess
             List<String> notified = List.of();
             if (outcome == EditEventDataAccessInterface.Outcome.UPDATED) {
                 store.putEvent(stored.withDetails(edited.getTitle(), edited.getDescription(),
-                        edited.getCapacity(), edited.getStartsAt()));
+                        edited.getCapacity(), edited.getStartsAt(), edited.getEndsAt()));
                 notified = joined;
             }
             return new EditAttemptResult(outcome, joined.size(), notified);

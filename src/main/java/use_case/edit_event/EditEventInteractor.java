@@ -19,7 +19,7 @@ import use_case.edit_event.EditEventDataAccessInterface.Outcome;
 /**
  * Interactor implementing the Edit Event use case.
  *
- * <p>The organizer can change the title, description, capacity and start time until the event
+ * <p>The organizer can change the title, description, capacity, start and end time until the event
  * starts. The fields follow the same rules as publishing, the capacity cannot drop below the number
  * of students who already joined, and participants are told about the change. Saving the same
  * details again changes nothing and sends no notice.
@@ -43,7 +43,7 @@ public final class EditEventInteractor implements EditEventInputBoundary {
      * Same layout as {@link #DATE_TIME_PATTERN}, but with {@code uuuu} so that STRICT resolving
      * rejects impossible dates such as {@code 2026-02-30}.
      */
-    private static final DateTimeFormatter START_TIME_FORMATTER =
+    private static final DateTimeFormatter DATE_TIME_FORMATTER =
             DateTimeFormatter.ofPattern("uuuu-MM-dd HH:mm").withResolverStyle(ResolverStyle.STRICT);
 
     private static final String NOT_FOUND = "This event no longer exists.";
@@ -134,6 +134,9 @@ public final class EditEventInteractor implements EditEventInputBoundary {
         if (error.isEmpty()) {
             error = validateStartTime(inputData.getStartsAtLocalText(), now);
         }
+        if (error.isEmpty()) {
+            error = validateEndTime(inputData.getEndsAtLocalText(), startOf(inputData));
+        }
         return error;
     }
 
@@ -157,7 +160,7 @@ public final class EditEventInteractor implements EditEventInputBoundary {
     }
 
     private String validateStartTime(String startsAtLocalText, Instant now) {
-        final Optional<LocalDateTime> local = parseLocalStart(startsAtLocalText);
+        final Optional<LocalDateTime> local = parseLocal(startsAtLocalText);
         final String error;
         if (local.isEmpty()) {
             error = "Enter the start time as " + DATE_TIME_PATTERN + " (for example 2026-12-03 14:00).";
@@ -175,12 +178,47 @@ public final class EditEventInteractor implements EditEventInputBoundary {
         return error;
     }
 
+    /**
+     * Checks the end time typed with a valid start. The end must be after the start and at most
+     * {@link Event#MAX_DURATION} later.
+     *
+     * @param endsAtLocalText raw end time text
+     * @param start the start instant
+     * @return user-facing problem, or an empty string when the end is valid
+     */
+    private String validateEndTime(String endsAtLocalText, Instant start) {
+        final Optional<LocalDateTime> local = parseLocal(endsAtLocalText);
+        final String error;
+        if (local.isEmpty()) {
+            error = "Enter the end time as " + DATE_TIME_PATTERN + " (for example 2026-12-03 16:00).";
+        }
+        else if (isSkippedByClockChange(local.get())) {
+            error = "That end time does not exist in Toronto because the clocks move forward for "
+                    + "daylight saving. Choose a different end time.";
+        }
+        else if (!toInstant(local.get()).isAfter(start)) {
+            error = "The end time must be after the start time.";
+        }
+        else if (toInstant(local.get()).isAfter(start.plus(Event.MAX_DURATION))) {
+            error = "An event can last at most " + Event.MAX_DURATION.toHours() + " hours.";
+        }
+        else {
+            error = "";
+        }
+        return error;
+    }
+
+    private Instant startOf(EditEventInputData inputData) {
+        return toInstant(parseLocal(inputData.getStartsAtLocalText()).orElseThrow());
+    }
+
     private void save(Event event, EditEventInputData inputData) {
         final Event edited = event.withDetails(
                 inputData.getTitle(),
                 inputData.getDescription(),
                 parseCapacity(inputData.getCapacityText()).orElseThrow(),
-                toInstant(parseLocalStart(inputData.getStartsAtLocalText()).orElseThrow()));
+                startOf(inputData),
+                toInstant(parseLocal(inputData.getEndsAtLocalText()).orElseThrow()));
         final EditAttemptResult result = dataAccess.updateAtomically(edited, clock.instant());
         final String problem = problemFor(result.getOutcome(), result.getJoinedCount());
         if (!problem.isEmpty()) {
@@ -316,10 +354,10 @@ public final class EditEventInteractor implements EditEventInputBoundary {
         return result;
     }
 
-    private static Optional<LocalDateTime> parseLocalStart(String startsAtLocalText) {
+    private static Optional<LocalDateTime> parseLocal(String localText) {
         Optional<LocalDateTime> result;
         try {
-            result = Optional.of(LocalDateTime.parse(startsAtLocalText.trim(), START_TIME_FORMATTER));
+            result = Optional.of(LocalDateTime.parse(localText.trim(), DATE_TIME_FORMATTER));
         }
         catch (DateTimeParseException ex) {
             result = Optional.empty();

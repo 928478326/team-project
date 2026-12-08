@@ -1,5 +1,6 @@
 package entity;
 
+import java.time.Duration;
 import java.time.Instant;
 import java.util.Collection;
 import java.util.LinkedHashSet;
@@ -25,6 +26,11 @@ public final class Event {
     public static final int MIN_NEW_CAPACITY = 2;
     /** Maximum allowed participant capacity for MVP events. */
     public static final int MAX_CAPACITY = 100;
+    /** Longest an event can last. */
+    public static final Duration MAX_DURATION = Duration.ofHours(24);
+    /** How long an event lasts when no end was chosen, as for events published before ends existed. */
+    public static final Duration DEFAULT_DURATION = Duration.ofHours(1);
+    private static final String NOW_REQUIRED = "now must not be null";
 
     private final String eventId;
     private final String communityId;
@@ -33,10 +39,12 @@ public final class Event {
     private final String description;
     private final int capacity;
     private final Instant startsAt;
+    private final Instant endsAt;
     private final boolean cancelled;
 
     /**
-     * Constructs an immutable {@code Event} and enforces core invariants.
+     * Constructs an immutable {@code Event} and enforces core invariants. The event ends
+     * {@link #DEFAULT_DURATION} after it starts; {@link #endingAt(Instant)} sets another end.
      *
      * @param eventId unique event ID (non-blank)
      * @param communityId community ID this event belongs to (non-blank)
@@ -66,16 +74,18 @@ public final class Event {
         }
         this.capacity = capacity;
         this.startsAt = Objects.requireNonNull(startsAt, "startsAt must not be null");
+        this.endsAt = startsAt.plus(DEFAULT_DURATION);
         this.cancelled = false;
     }
 
     /**
-     * Copies {@code source} with the given cancellation state.
+     * Copies {@code source} with the given cancellation state and end.
      *
      * @param source event whose fields are copied
      * @param cancelled whether the copy is cancelled
+     * @param endsAt end of the copy, already checked against the start
      */
-    private Event(Event source, boolean cancelled) {
+    private Event(Event source, boolean cancelled, Instant endsAt) {
         this.eventId = source.eventId;
         this.communityId = source.communityId;
         this.creatorId = source.creatorId;
@@ -83,6 +93,7 @@ public final class Event {
         this.description = source.description;
         this.capacity = source.capacity;
         this.startsAt = source.startsAt;
+        this.endsAt = endsAt;
         this.cancelled = cancelled;
     }
 
@@ -92,29 +103,47 @@ public final class Event {
      * @return this event marked as cancelled
      */
     public Event cancel() {
-        return new Event(this, true);
+        return new Event(this, true, endsAt);
+    }
+
+    /**
+     * Returns a copy that ends at {@code newEndsAt}. Every other field stays the same.
+     *
+     * @param newEndsAt end instant: after the start and at most {@link #MAX_DURATION} later
+     * @return this event with the new end
+     * @throws IllegalArgumentException if the end is not after the start or is too late
+     */
+    public Event endingAt(Instant newEndsAt) {
+        Objects.requireNonNull(newEndsAt, "endsAt must not be null");
+        if (!newEndsAt.isAfter(startsAt) || newEndsAt.isAfter(startsAt.plus(MAX_DURATION))) {
+            throw new IllegalArgumentException("An event must end after it starts and last at most "
+                    + MAX_DURATION.toHours() + " hours.");
+        }
+        return new Event(this, cancelled, newEndsAt);
     }
 
     /**
      * Returns a copy with new organizer-editable details. The ID, community, organizer and
-     * cancellation state stay the same, and the usual title and capacity rules apply.
+     * cancellation state stay the same, and the usual title, capacity and end rules apply.
      *
      * @param newTitle new title (non-blank)
      * @param newDescription new optional description
      * @param newCapacity new capacity ({@value #MIN_CAPACITY}..{@value #MAX_CAPACITY})
      * @param newStartsAt new start instant (non-null)
+     * @param newEndsAt new end instant, as {@link #endingAt(Instant)} requires
      * @return the edited event
-     * @throws IllegalArgumentException if the title or capacity is invalid
+     * @throws IllegalArgumentException if the title, capacity or end is invalid
      */
-    public Event withDetails(String newTitle, String newDescription, int newCapacity, Instant newStartsAt) {
-        return new Event(
-                new Event(eventId, communityId, creatorId, newTitle, newDescription, newCapacity, newStartsAt),
-                cancelled);
+    public Event withDetails(String newTitle, String newDescription, int newCapacity, Instant newStartsAt,
+                             Instant newEndsAt) {
+        final Event edited = new Event(eventId, communityId, creatorId, newTitle, newDescription, newCapacity,
+                newStartsAt).endingAt(newEndsAt);
+        return new Event(edited, cancelled, edited.endsAt);
     }
 
     /**
      * Checks whether {@code other} has the same organizer-editable details: title, description,
-     * capacity and start. The ID, community, organizer and cancellation state are not compared.
+     * capacity, start and end. The ID, community, organizer and cancellation state are not compared.
      *
      * @param other event to compare with (non-null)
      * @return {@code true} if saving {@code other} over this event would change nothing a student sees
@@ -123,7 +152,8 @@ public final class Event {
         return title.equals(other.title)
                 && description.equals(other.description)
                 && capacity == other.capacity
-                && startsAt.equals(other.startsAt);
+                && startsAt.equals(other.startsAt)
+                && endsAt.equals(other.endsAt);
     }
 
     /**
@@ -134,7 +164,7 @@ public final class Event {
      * @return {@code true} if the event is not cancelled and {@code now} is strictly before {@code startsAt}
      */
     public boolean isOpenAt(Instant now) {
-        Objects.requireNonNull(now, "now must not be null");
+        Objects.requireNonNull(now, NOW_REQUIRED);
         return !cancelled && now.isBefore(startsAt);
     }
 
@@ -146,8 +176,19 @@ public final class Event {
      * @return {@code true} if {@code now} is at or after {@code startsAt}
      */
     public boolean hasStartedAt(Instant now) {
-        Objects.requireNonNull(now, "now must not be null");
+        Objects.requireNonNull(now, NOW_REQUIRED);
         return !now.isBefore(startsAt);
+    }
+
+    /**
+     * Checks whether the event is over at {@code now}. Ratings and feedback open at the end instant.
+     *
+     * @param now current instant (non-null)
+     * @return {@code true} if {@code now} is at or after {@code endsAt}
+     */
+    public boolean hasEndedAt(Instant now) {
+        Objects.requireNonNull(now, NOW_REQUIRED);
+        return !now.isBefore(endsAt);
     }
 
     /**
@@ -212,6 +253,10 @@ public final class Event {
 
     public Instant getStartsAt() {
         return startsAt;
+    }
+
+    public Instant getEndsAt() {
+        return endsAt;
     }
 
     public boolean isCancelled() {

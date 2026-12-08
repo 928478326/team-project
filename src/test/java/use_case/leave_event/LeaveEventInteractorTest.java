@@ -120,7 +120,8 @@ class LeaveEventInteractorTest {
 
     @Test
     void theOrganizerIsToldAboutTheEventAsStoredWhenTheStudentLeft() {
-        final Event moved = events.find(EVENT_ID).withDetails("Final review", "", 2, STARTS_AT.plusSeconds(3600));
+        final Event moved = events.find(EVENT_ID).withDetails("Final review", "", 2, STARTS_AT.plusSeconds(3600),
+                STARTS_AT.plusSeconds(7200));
         events.beforeLeave = () -> events.put(moved);
 
         interactorAt(NOW).execute(new LeaveEventInputData(STUDENT, EVENT_ID));

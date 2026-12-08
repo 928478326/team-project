@@ -30,7 +30,7 @@ final class SqliteEventChanges {
             "SELECT user_id FROM participations WHERE event_id = ? ORDER BY joined_at_ms, user_id";
 
     private static final String INSERT_EVENT = "INSERT INTO events (event_id, community_id, creator_id, title, "
-            + "description, capacity, starts_at_ms, cancelled) VALUES (?, ?, ?, ?, ?, ?, ?, ?)";
+            + "description, capacity, starts_at_ms, ends_at_ms, cancelled) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)";
 
     private SqliteEventChanges() {
     }
@@ -44,11 +44,11 @@ final class SqliteEventChanges {
      */
     static void insertEvent(Connection connection, Event event) throws SQLException {
         try (PreparedStatement sql = connection.prepareStatement(INSERT_EVENT)) {
-            final int next = SqliteEventDataAccess.bindStrings(sql, event.getEventId(), event.getCommunityId(),
+            int next = SqliteEventDataAccess.bindStrings(sql, event.getEventId(), event.getCommunityId(),
                     event.getCreatorId(), event.getTitle(), event.getDescription());
-            sql.setInt(next, event.getCapacity());
-            sql.setLong(next + 1, event.getStartsAt().toEpochMilli());
-            sql.setBoolean(next + 2, event.isCancelled());
+            sql.setInt(next++, event.getCapacity());
+            next = bindTimes(sql, next, event);
+            sql.setBoolean(next, event.isCancelled());
             sql.executeUpdate();
         }
     }
@@ -145,13 +145,20 @@ final class SqliteEventChanges {
 
     private static void writeDetails(Connection connection, Event edited) throws SQLException {
         try (PreparedStatement update = connection.prepareStatement(
-                "UPDATE events SET title = ?, description = ?, capacity = ?, starts_at_ms = ? WHERE event_id = ?")) {
-            final int next = SqliteEventDataAccess.bindStrings(update, edited.getTitle(), edited.getDescription());
-            update.setInt(next, edited.getCapacity());
-            update.setLong(next + 1, edited.getStartsAt().toEpochMilli());
-            update.setString(next + 2, edited.getEventId());
+                "UPDATE events SET title = ?, description = ?, capacity = ?, starts_at_ms = ?, ends_at_ms = ? "
+                        + "WHERE event_id = ?")) {
+            int next = SqliteEventDataAccess.bindStrings(update, edited.getTitle(), edited.getDescription());
+            update.setInt(next++, edited.getCapacity());
+            next = bindTimes(update, next, edited);
+            update.setString(next, edited.getEventId());
             update.executeUpdate();
         }
+    }
+
+    private static int bindTimes(PreparedStatement sql, int first, Event event) throws SQLException {
+        sql.setLong(first, event.getStartsAt().toEpochMilli());
+        sql.setLong(first + 1, event.getEndsAt().toEpochMilli());
+        return first + 2;
     }
 
     /**

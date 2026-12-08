@@ -90,9 +90,10 @@ class SqliteEventChangesTest {
         }
 
         final SqliteDataAccessBundle bundle = new SqliteDataAccessBundle(dbPath());
-        assertTrue(eventColumns().contains("cancelled"));
+        assertTrue(eventColumns().containsAll(List.of("cancelled", "ends_at_ms")));
         final CancelEventDataAccessInterface cancel = bundle.cancelEventDataAccess();
         assertFalse(cancel.findEventById(EVENT).orElseThrow().isCancelled());
+        assertEquals(START.plus(Event.DEFAULT_DURATION), cancel.findEventById(EVENT).orElseThrow().getEndsAt());
         assertEquals(Outcome.CANCELLED, cancel.cancelAtomically(EVENT, NOW).getOutcome());
         assertTrue(new SqliteDataAccessBundle(dbPath()).cancelEventDataAccess().findEventById(EVENT).orElseThrow()
                 .isCancelled());

@@ -27,6 +27,7 @@ public final class CreateEventController {
      * @param description event description
      * @param capacityText raw capacity text
      * @param startsAtLocalText local start time string ({@code yyyy-MM-dd HH:mm})
+     * @param endsAtLocalText local end time string ({@code yyyy-MM-dd HH:mm})
      */
     public void execute(
             String creatorId,
@@ -34,10 +35,10 @@ public final class CreateEventController {
             String title,
             String description,
             String capacityText,
-            String startsAtLocalText) {
-        final CreateEventInputData inputData =
-                new CreateEventInputData(
-                        creatorId, communityId, title, description, capacityText, startsAtLocalText);
+            String startsAtLocalText,
+            String endsAtLocalText) {
+        final CreateEventInputData inputData = new CreateEventInputData(
+                creatorId, communityId, title, description, capacityText, startsAtLocalText, endsAtLocalText);
         interactor.execute(inputData);
     }
 }

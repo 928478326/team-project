@@ -23,6 +23,8 @@ import entity.Participation;
 class CreateEventInteractorTest {
 
     private static final ZoneId TORONTO = ZoneId.of("America/Toronto");
+    private static final String START = "2026-12-03 14:00";
+    private static final String END = "2026-12-03 16:00";
     /** "Now" for every test: 2026-11-24 12:00 in Toronto. */
     private static final Instant NOW = ZonedDateTime.of(2026, 11, 24, 12, 0, 0, 0, TORONTO).toInstant();
 
@@ -32,9 +34,10 @@ class CreateEventInteractorTest {
             new InMemoryEventDataAccess(store), presenter, Clock.fixed(NOW, TORONTO), TORONTO);
 
     @Test
-    void validEventIsSavedWithTorontoStartTime() {
+    void validEventIsSavedWithTorontoStartAndEndTimes() {
         interactor.execute(new CreateEventInputData(
-                "u-james", " STUDY ", "  CSC207 Review  ", "Bring notes", " 4 ", "2026-12-03 14:00"));
+                "u-james", " STUDY ", "  CSC207 Review  ", "Bring notes", " 4 ", "2026-12-03 14:00",
+                " 2026-12-03 16:30 "));
 
         assertNull(presenter.error);
         assertNotNull(presenter.success);
@@ -45,6 +48,7 @@ class CreateEventInteractorTest {
         assertEquals("u-james", saved.getCreatorId());
         assertEquals(4, saved.getCapacity());
         assertEquals(ZonedDateTime.of(2026, 12, 3, 14, 0, 0, 0, TORONTO).toInstant(), saved.getStartsAt());
+        assertEquals(ZonedDateTime.of(2026, 12, 3, 16, 30, 0, 0, TORONTO).toInstant(), saved.getEndsAt());
         assertEquals(saved.getStartsAt(), presenter.success.getStartsAt());
         assertEquals("CSC207 Review", presenter.success.getTitle());
     }
@@ -52,7 +56,7 @@ class CreateEventInteractorTest {
     @Test
     void creatorJoinsTheirOwnEventWhenPublishing() {
         interactor.execute(new CreateEventInputData(
-                "u-james", "food", "Hotpot", "", "5", "2026-12-10 18:30"));
+                "u-james", "food", "Hotpot", "", "5", "2026-12-10 18:30", "2026-12-10 20:30"));
 
         assertNotNull(presenter.success);
         assertEquals(1, store.participationsByKey().size());
@@ -66,7 +70,7 @@ class CreateEventInteractorTest {
     @CsvSource({"2", "100"})
     void capacityBoundariesAreAccepted(String capacity) {
         interactor.execute(new CreateEventInputData(
-                "u-james", "sports", "Pickup basketball", "", capacity, "2026-12-01 09:00"));
+                "u-james", "sports", "Pickup basketball", "", capacity, "2026-12-01 09:00", "2026-12-01 10:00"));
 
         assertNull(presenter.error);
         assertEquals(Integer.parseInt(capacity), presenter.success.getCapacity());
@@ -92,12 +96,47 @@ class CreateEventInteractorTest {
     })
     void invalidInputIsRejectedAndNothingIsSaved(
             String creator, String community, String title, String capacity, String startsAt, String reason) {
-        interactor.execute(new CreateEventInputData(creator, community, title, "", capacity, startsAt));
+        interactor.execute(new CreateEventInputData(creator, community, title, "", capacity, startsAt, END));
 
         assertNull(presenter.success, reason);
         assertNotNull(presenter.error, reason);
         assertFalse(presenter.error.isBlank(), reason);
         assertTrue(store.eventsById().isEmpty(), reason);
+    }
+
+    @ParameterizedTest(name = "[{index}] {0}")
+    @CsvSource({
+        "2026/12/03 16:00, 'Enter the end time as yyyy-MM-dd HH:mm (for example 2026-12-03 16:00).'",
+        "'',               'Enter the end time as yyyy-MM-dd HH:mm (for example 2026-12-03 16:00).'",
+        "2026-12-03 14:00, 'The end time must be after the start time.'",
+        "2026-12-03 13:00, 'The end time must be after the start time.'",
+        "2026-12-04 14:01, 'An event can last at most 24 hours.'"
+    })
+    void invalidEndTimesAreRejectedWithTheReason(String endsAt, String message) {
+        interactor.execute(new CreateEventInputData("u-james", "study", "Review", "", "4", START, endsAt));
+
+        assertNull(presenter.success);
+        assertEquals(message, presenter.error);
+        assertTrue(store.eventsById().isEmpty());
+    }
+
+    @ParameterizedTest
+    @CsvSource({"2026-12-03 14:01", "2026-12-04 14:00"})
+    void endsFromOneMinuteToTwentyFourHoursAfterTheStartAreAccepted(String endsAt) {
+        interactor.execute(new CreateEventInputData("u-james", "study", "Review", "", "4", START, endsAt));
+
+        assertNull(presenter.error);
+        assertEquals(1, store.eventsById().size());
+    }
+
+    @Test
+    void anEndSkippedByDaylightSavingIsRejected() {
+        interactor.execute(new CreateEventInputData(
+                "u-james", "study", "Review", "", "4", "2027-03-14 01:00", "2027-03-14 02:30"));
+
+        assertNull(presenter.success);
+        assertEquals("That end time does not exist in Toronto because the clocks move forward for "
+                + "daylight saving. Choose a different end time.", presenter.error);
     }
 
     @Test
@@ -121,7 +160,7 @@ class CreateEventInteractorTest {
         final CreateEventInteractor failing =
                 new CreateEventInteractor(failingDao, presenter, Clock.fixed(NOW, TORONTO), TORONTO);
 
-        failing.execute(new CreateEventInputData("u-james", "study", "Review", "", "4", "2026-12-03 14:00"));
+        failing.execute(new CreateEventInputData("u-james", "study", "Review", "", "4", START, END));
 
         assertNull(presenter.success);
         assertEquals("Could not save the event. Please try again.", presenter.error);
@@ -130,7 +169,8 @@ class CreateEventInteractorTest {
     @ParameterizedTest
     @CsvSource({"2027-03-14 02:00", "2027-03-14 02:30", "2027-03-14 02:59"})
     void startTimeSkippedByDaylightSavingIsRejected(String startsAt) {
-        interactor.execute(new CreateEventInputData("u-james", "study", "Review", "", "4", startsAt));
+        interactor.execute(new CreateEventInputData("u-james", "study", "Review", "", "4", startsAt,
+                "2027-03-14 05:00"));
 
         assertNull(presenter.success);
         assertNotNull(presenter.error);
@@ -141,13 +181,13 @@ class CreateEventInteractorTest {
     @Test
     void timesAroundTheSpringForwardGapAreAccepted() {
         interactor.execute(new CreateEventInputData(
-                "u-james", "study", "Before", "", "4", "2027-03-14 01:59"));
+                "u-james", "study", "Before", "", "4", "2027-03-14 01:59", "2027-03-14 03:30"));
         assertNotNull(presenter.success);
         assertEquals(ZonedDateTime.of(2027, 3, 14, 1, 59, 0, 0, TORONTO).toInstant(),
                 presenter.success.getStartsAt());
 
         interactor.execute(new CreateEventInputData(
-                "u-james", "study", "After", "", "4", "2027-03-14 03:00"));
+                "u-james", "study", "After", "", "4", "2027-03-14 03:00", "2027-03-14 04:00"));
         assertEquals(ZonedDateTime.of(2027, 3, 14, 3, 0, 0, 0, TORONTO).toInstant(),
                 presenter.success.getStartsAt());
         assertEquals(2, store.eventsById().size());
@@ -156,7 +196,7 @@ class CreateEventInteractorTest {
     @Test
     void repeatedFallBackHourUsesTheFirstOccurrence() {
         interactor.execute(new CreateEventInputData(
-                "u-james", "study", "Late review", "", "4", "2027-11-07 01:30"));
+                "u-james", "study", "Late review", "", "4", "2027-11-07 01:30", "2027-11-07 03:00"));
 
         assertNull(presenter.error);
         // 01:30 happens twice that night; the first one is still on daylight time (UTC-4).
@@ -184,7 +224,7 @@ class CreateEventInteractorTest {
         final CreateEventInteractor failing =
                 new CreateEventInteractor(failingDao, presenter, Clock.fixed(NOW, TORONTO), TORONTO);
 
-        failing.execute(new CreateEventInputData("u-james", "study", "Review", "", "4", "2026-12-03 14:00"));
+        failing.execute(new CreateEventInputData("u-james", "study", "Review", "", "4", START, END));
 
         assertNull(presenter.success);
         assertNotNull(presenter.error);
