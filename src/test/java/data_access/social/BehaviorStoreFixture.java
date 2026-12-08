@@ -30,6 +30,7 @@ final class BehaviorStoreFixture {
     static final String THIRD = "organizer";
     static final String EVENT = "study-hall";
     static final Instant START = Instant.parse("2026-12-01T15:00:00Z");
+    static final Instant ENDS = START.plus(Event.DEFAULT_DURATION);
     static final Instant JOINED = START.minusSeconds(3600);
     private final DataAccessBundle bundle;
 
@@ -62,6 +63,7 @@ final class BehaviorStoreFixture {
     void join(String actor, Instant joined) {
         final var model = new CommunityEventsViewModel();
         new JoinEventInteractor(bundle.joinEventDataAccess(), new JoinEventPresenter(model),
+                (event, student, told) -> { },
                 Clock.fixed(joined, ZoneOffset.UTC)).execute(new JoinEventInputData(actor, EVENT));
         assertEquals("", model.getState().getErrorMessage());
     }

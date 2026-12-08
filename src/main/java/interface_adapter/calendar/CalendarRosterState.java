@@ -27,4 +27,8 @@ public final class CalendarRosterState {
     public Map<String, String> getParticipants() {
         return roster.getParticipants();
     }
+
+    public Map<String, String> getGuests() {
+        return roster.getGuests();
+    }
 }

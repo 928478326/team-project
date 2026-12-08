@@ -38,7 +38,7 @@ public final class RecommendEventsPresenter implements RecommendEventsOutputBoun
         final Map<String, CommunityEventsState.EventRow> rows = new LinkedHashMap<>();
         for (RankedActivity activity : picks) {
             final RecommendEventsOutputData.EventItem item = activity.getEvent();
-            final String starts = BrowseEventsPresenter.formatTime(item.getStartsAt(), zone);
+            final String starts = BrowseEventsPresenter.formatTimeRange(item.getStartsAt(), item.getEndsAt(), zone);
             String reason = explain(activity.getMatch(), item.getCommunityName(), activity.isHistoryMatch());
             if (online) {
                 reason += " Selected for you by Gemini.";

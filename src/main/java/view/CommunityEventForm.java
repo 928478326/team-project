@@ -5,6 +5,7 @@ import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
 import java.awt.Insets;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
@@ -32,9 +33,10 @@ final class CommunityEventForm {
     private static final String BLANK_LABEL = " ";
     private static final int DESCRIPTION_ROWS = 3;
     private static final int DEFAULT_CAPACITY = 4;
-    private static final int MIN_CAPACITY = 1;
+    private static final int MIN_CAPACITY = 2;
     private static final int MAX_CAPACITY = 100;
     private static final int DEFAULT_START_HOUR = 19;
+    private static final int DEFAULT_LENGTH_HOURS = 2;
     private static final ZoneId TORONTO = ZoneId.of("America/Toronto");
     private static final DateTimeFormatter START_FORMAT = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm");
     private final DefaultComboBoxModel<CommunityOption> createCommunityModel = new DefaultComboBoxModel<>();
@@ -44,6 +46,7 @@ final class CommunityEventForm {
     private final JSpinner capacitySpinner =
             new JSpinner(new SpinnerNumberModel(DEFAULT_CAPACITY, MIN_CAPACITY, MAX_CAPACITY, 1));
     private final JTextField startsAtField = new JTextField(TEXT_COLUMNS);
+    private final JTextField endsAtField = new JTextField(TEXT_COLUMNS);
     private final JButton publishButton = new JButton("Publish event");
 
     JPanel build(Runnable publish) {
@@ -58,17 +61,16 @@ final class CommunityEventForm {
         gbc.weightx = 1;
         gbc.gridx = 0;
         gbc.gridy = 0;
-
-        descriptionArea.setLineWrap(true);
-        descriptionArea.setWrapStyleWord(true);
-        startsAtField.setToolTipText("Toronto time, for example 2026-12-03 14:00");
+        explainFields();
 
         addFormRow(form, gbc, "Quick template", AgendaCards.actions(study));
         addFormRow(form, gbc, "Community", createCommunityCombo);
         addFormRow(form, gbc, "Title", titleField);
         addFormRow(form, gbc, "Description (optional)", new JScrollPane(descriptionArea));
-        addFormRow(form, gbc, "Max people (" + MIN_CAPACITY + "-" + MAX_CAPACITY + ")", capacitySpinner);
+        addFormRow(form, gbc, "Max people, including you (" + MIN_CAPACITY + "-" + MAX_CAPACITY + ")",
+                capacitySpinner);
         addFormRow(form, gbc, "Starts at (yyyy-MM-dd HH:mm, Toronto)", startsAtField);
+        addFormRow(form, gbc, "Ends at (yyyy-MM-dd HH:mm, Toronto)", endsAtField);
 
         gbc.fill = GridBagConstraints.NONE;
         gbc.anchor = GridBagConstraints.EAST;
@@ -80,6 +82,13 @@ final class CommunityEventForm {
 
         publishButton.addActionListener(event -> publish.run());
         return form;
+    }
+
+    private void explainFields() {
+        descriptionArea.setLineWrap(true);
+        descriptionArea.setWrapStyleWord(true);
+        startsAtField.setToolTipText("Toronto time, for example 2026-12-03 14:00");
+        endsAtField.setToolTipText("Toronto time, after the start and at most 24 hours later");
     }
 
     private void useStudyTemplate() {
@@ -113,8 +122,9 @@ final class CommunityEventForm {
         titleField.setText("");
         descriptionArea.setText("");
         capacitySpinner.setValue(DEFAULT_CAPACITY);
-        startsAtField.setText(LocalDate.now(TORONTO).plusDays(1).atTime(LocalTime.of(DEFAULT_START_HOUR, 0))
-                .format(START_FORMAT));
+        final LocalDateTime start = LocalDate.now(TORONTO).plusDays(1).atTime(LocalTime.of(DEFAULT_START_HOUR, 0));
+        startsAtField.setText(start.format(START_FORMAT));
+        endsAtField.setText(start.plusHours(DEFAULT_LENGTH_HOURS).format(START_FORMAT));
     }
 
     void setCommunities(List<CommunityOption> communities) {
@@ -131,6 +141,6 @@ final class CommunityEventForm {
     void publish(CreateEventController controller, String userId) {
         final CommunityOption community = (CommunityOption) createCommunityCombo.getSelectedItem();
         controller.execute(userId, communityIdOf(community), titleField.getText(), descriptionArea.getText(),
-                String.valueOf(capacitySpinner.getValue()), startsAtField.getText());
+                String.valueOf(capacitySpinner.getValue()), startsAtField.getText(), endsAtField.getText());
     }
 }

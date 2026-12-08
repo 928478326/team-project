@@ -4,6 +4,7 @@ import java.awt.BorderLayout;
 import java.awt.Dimension;
 import java.awt.Insets;
 import java.util.function.Consumer;
+import java.util.function.Predicate;
 
 import javax.swing.BorderFactory;
 import javax.swing.JButton;
@@ -91,12 +92,13 @@ final class ActivityDetails extends JPanel {
         feedback.setVisible(message != null && !message.isBlank());
     }
 
-    void enableCancellation(Runnable cancel) {
-        attendance.enableCancellation(cancel);
+    void enableCancellation(Runnable cancel, Predicate<EventRow> hosted) {
+        attendance.enableCancellation(cancel, hosted);
     }
 
     /**
      * Adds buttons to the attendance actions and reports every activity shown from now on.
+     * Each call adds to the buttons and listeners from earlier calls.
      *
      * @param onShown called with the activity shown, or {@code null} when none is
      * @param actions buttons placed after the attendance actions
@@ -106,7 +108,12 @@ final class ActivityDetails extends JPanel {
             CampusButtonStyle.install(action);
             attendance.add(action);
         }
-        shownListener = onShown;
+        if (shownListener == null) {
+            shownListener = onShown;
+        }
+        else {
+            shownListener = shownListener.andThen(onShown);
+        }
         onShown.accept(shown);
     }
 

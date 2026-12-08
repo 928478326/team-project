@@ -96,7 +96,7 @@ public final class EventActionButtons {
             while (entered.isPresent() && stillShown(userId, row)) {
                 final EventEditFields fields = entered.get();
                 editController.execute(userId, row.getEventId(), fields.getTitle(), fields.getDescription(),
-                        fields.getCapacity(), fields.getStartsAt());
+                        fields.getCapacity(), fields.getStartsAt(), fields.getEndsAt());
                 final String problem = viewModel.getState().getErrorMessage();
                 entered = Optional.empty();
                 if (!problem.isEmpty()) {

@@ -3,6 +3,7 @@ package view;
 import java.awt.Color;
 import java.awt.FlowLayout;
 import java.awt.Font;
+import java.util.function.Predicate;
 
 import javax.swing.BorderFactory;
 import javax.swing.JButton;
@@ -18,6 +19,7 @@ final class ActivityAttendance extends JPanel {
     private final JButton plans;
     private final JButton cancel = new JButton("Cancel RSVP");
     private final JButton organizer;
+    private Predicate<EventRow> hostedByViewer = row -> false;
 
     ActivityAttendance(JButton join, JButton plans, JButton organizer) {
         this.join = join;
@@ -44,12 +46,13 @@ final class ActivityAttendance extends JPanel {
 
     void display(EventRow row, boolean checking) {
         final boolean joined = row != null && row.isJoinedByCurrentUser();
-        final String message = statusMessage(row, checking);
+        final boolean hosting = joined && hostedByViewer.test(row);
+        final String message = statusMessage(row, checking, hosting);
         join.setVisible(row != null && message.isEmpty());
         join.setEnabled(join.isVisible());
         plans.setVisible(joined && plans.getActionListeners().length > 0);
         plans.setEnabled(plans.isVisible());
-        cancel.setVisible(joined && row.isOpenForJoin() && cancel.getActionListeners().length > 0);
+        cancel.setVisible(joined && !hosting && canWithdraw(row));
         cancel.setEnabled(cancel.isVisible());
         organizer.setVisible(row != null && organizer.getActionListeners().length > 0);
         organizer.setEnabled(organizer.isVisible());
@@ -66,17 +69,25 @@ final class ActivityAttendance extends JPanel {
         status.setVisible(!message.isEmpty());
     }
 
-    void enableCancellation(Runnable action) {
+    /**
+     * Shows Cancel RSVP for joined activities the viewer does not host. An organizer cannot leave
+     * their own activity; they cancel it instead.
+     *
+     * @param action withdrawal action
+     * @param hosted tells whether the signed-in student organizes an activity
+     */
+    void enableCancellation(Runnable action, Predicate<EventRow> hosted) {
         cancel.addActionListener(event -> action.run());
+        hostedByViewer = hosted;
     }
 
-    private static String statusMessage(EventRow row, boolean checking) {
+    private static String statusMessage(EventRow row, boolean checking, boolean hosting) {
         String message = "";
         if (row != null && row.isCancelled()) {
             message = "Cancelled";
         }
         else if (row != null && row.isJoinedByCurrentUser()) {
-            message = "\u2713" + "  You're going";
+            message = joinedStatus(hosting);
         }
         else if (row != null && !row.isOpenForJoin()) {
             message = "Already started";
@@ -88,6 +99,21 @@ final class ActivityAttendance extends JPanel {
             message = "Checking your schedule...";
         }
         return message;
+    }
+
+    private boolean canWithdraw(EventRow row) {
+        return row.isOpenForJoin() && cancel.getActionListeners().length > 0;
+    }
+
+    private static String joinedStatus(boolean hosting) {
+        final String role;
+        if (hosting) {
+            role = "hosting";
+        }
+        else {
+            role = "going";
+        }
+        return "\u2713" + "  You're " + role;
     }
 
     void focusAction() {

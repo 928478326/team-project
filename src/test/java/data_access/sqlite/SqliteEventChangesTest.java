@@ -2,6 +2,7 @@ package data_access.sqlite;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.nio.file.Path;
@@ -62,6 +63,16 @@ class SqliteEventChangesTest {
     }
 
     @Test
+    void publishingForAnUnknownOrganizerSavesNothing() {
+        final SqliteDataAccessBundle bundle = new SqliteDataAccessBundle(dbPath());
+        final Event orphan = new Event(EVENT, Community.STUDY_ID, "u-nobody", "Review", "Notes", CAPACITY, START);
+        assertThrows(IllegalStateException.class,
+                () -> bundle.createEventDataAccess().saveEventWithOrganizer(orphan, NOW));
+        assertTrue(bundle.cancelEventDataAccess().findEventById(EVENT).isEmpty());
+        assertEquals(0, bundle.browseEventsDataAccess().countParticipants(EVENT));
+    }
+
+    @Test
     void aDatabaseFromBeforeCancellingGainsTheColumnAndKeepsItsEvents() throws Exception {
         try (Connection connection = DriverManager.getConnection("jdbc:sqlite:" + dbPath());
                 Statement sql = connection.createStatement()) {
@@ -79,9 +90,10 @@ class SqliteEventChangesTest {
         }
 
         final SqliteDataAccessBundle bundle = new SqliteDataAccessBundle(dbPath());
-        assertTrue(eventColumns().contains("cancelled"));
+        assertTrue(eventColumns().containsAll(List.of("cancelled", "ends_at_ms")));
         final CancelEventDataAccessInterface cancel = bundle.cancelEventDataAccess();
         assertFalse(cancel.findEventById(EVENT).orElseThrow().isCancelled());
+        assertEquals(START.plus(Event.DEFAULT_DURATION), cancel.findEventById(EVENT).orElseThrow().getEndsAt());
         assertEquals(Outcome.CANCELLED, cancel.cancelAtomically(EVENT, NOW).getOutcome());
         assertTrue(new SqliteDataAccessBundle(dbPath()).cancelEventDataAccess().findEventById(EVENT).orElseThrow()
                 .isCancelled());

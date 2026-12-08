@@ -1,6 +1,7 @@
 package data_access.social;
 
 import static data_access.social.BehaviorStoreFixture.ACTOR;
+import static data_access.social.BehaviorStoreFixture.ENDS;
 import static data_access.social.BehaviorStoreFixture.EVENT;
 import static data_access.social.BehaviorStoreFixture.JOINED;
 import static data_access.social.BehaviorStoreFixture.PEER;
@@ -35,11 +36,11 @@ class BehaviorHistoryStoreTest {
         assertTrue(store.history(ACTOR, JOINED.minusMillis(1)).isEmpty());
         assertEvidence(store.history(ACTOR, JOINED), Kind.JOIN, JOINED);
 
-        final Instant survey = START.plusSeconds(60);
-        fixture.survey(PEER, ACTOR, true, START);
+        final Instant survey = ENDS.plusSeconds(60);
+        fixture.survey(PEER, ACTOR, true, ENDS);
         fixture.survey(ACTOR, PEER, true, survey);
         fixture.survey(ACTOR, THIRD, true, survey);
-        assertEvidence(store.history(ACTOR, START.minusMillis(1)), Kind.JOIN, JOINED);
+        assertEvidence(store.history(ACTOR, ENDS.minusMillis(1)), Kind.JOIN, JOINED);
         assertEvidence(store.history(ACTOR, survey.minusMillis(1)), Kind.JOIN, JOINED);
         assertEvidence(store.history(ACTOR, survey), Kind.MET, START);
         fixture.survey(ACTOR, PEER, false, survey.plusSeconds(1));
@@ -55,9 +56,9 @@ class BehaviorHistoryStoreTest {
         final var fixture = new BehaviorStoreFixture(sqlite, folder.resolve("activities.db"));
         fixture.join(ACTOR);
         fixture.join(PEER);
-        fixture.legacyRating(ACTOR, PEER, START);
-        assertEvidence(fixture.store().history(ACTOR, START), Kind.JOIN, JOINED);
-        final Instant correction = START.plusSeconds(1);
+        fixture.legacyRating(ACTOR, PEER, ENDS);
+        assertEvidence(fixture.store().history(ACTOR, ENDS), Kind.JOIN, JOINED);
+        final Instant correction = ENDS.plusSeconds(1);
         fixture.survey(ACTOR, PEER, true, correction);
         assertEvidence(fixture.store().history(ACTOR, correction), Kind.MET, START);
     }
@@ -78,7 +79,7 @@ class BehaviorHistoryStoreTest {
         fixture.join(ACTOR, JOINED.plusNanos(45));
         fixture.join(PEER);
         assertEvidence(fixture.store().history(ACTOR, JOINED), Kind.JOIN, JOINED);
-        final Instant submitted = START.plusSeconds(1);
+        final Instant submitted = ENDS.plusSeconds(1);
         fixture.survey(ACTOR, PEER, true, submitted.plusNanos(65));
         assertEvidence(fixture.store().history(ACTOR, submitted.minusNanos(1)), Kind.JOIN, JOINED);
         assertEvidence(fixture.store().history(ACTOR, submitted), Kind.MET, START);

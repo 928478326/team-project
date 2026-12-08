@@ -15,6 +15,7 @@ public class EventListing {
     private final int capacity;
     private final int joinedCount;
     private final Instant startsAt;
+    private final Instant endsAt;
     private final boolean joinedByCurrentUser;
     private final boolean openForJoin;
     private final boolean cancelled;
@@ -31,6 +32,7 @@ public class EventListing {
         this.capacity = event.getCapacity();
         this.joinedCount = joinedCount;
         this.startsAt = event.getStartsAt();
+        this.endsAt = event.getEndsAt();
         this.joinedByCurrentUser = joinedByCurrentUser;
         this.openForJoin = openForJoin;
         this.cancelled = event.isCancelled();
@@ -74,6 +76,10 @@ public class EventListing {
 
     public Instant getStartsAt() {
         return startsAt;
+    }
+
+    public Instant getEndsAt() {
+        return endsAt;
     }
 
     public boolean isJoinedByCurrentUser() {

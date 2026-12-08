@@ -1,6 +1,7 @@
 package view;
 
 import java.awt.BorderLayout;
+import java.awt.Component;
 import java.awt.Dimension;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
@@ -14,9 +15,10 @@ import javax.swing.JTextArea;
 import javax.swing.SwingUtilities;
 
 import interface_adapter.calendar.CalendarRosterLoader;
+import interface_adapter.calendar.CalendarRosterState;
 import interface_adapter.social.SocialController;
 
-/** Event details and profile links inside the calendar's navigation context. */
+/** Event details and who is going, opened from the calendar or from an activity's details. */
 final class CalendarActivityPage extends JPanel {
     private static final int PEOPLE_WIDTH = 360;
     private final JTextArea about = AgendaCards.copy("", CampusStyle.BODY, CampusStyle.MUTED);
@@ -57,9 +59,20 @@ final class CalendarActivityPage extends JPanel {
     static CalendarActivityPage open(CalendarView source, String owner, String id, String title, String when,
             SocialController social, CalendarRosterLoader loader) {
         final var roster = new CalendarActivityPage(owner, title, when, social);
-        MainShellView.containing(source).showDetail(roster, "Back to calendar");
-        roster.load(id, loader);
+        roster.place(source, "Back to calendar", id, loader);
         return roster;
+    }
+
+    static CalendarActivityPage openFromActivity(Component source, String owner, String id, String title,
+            String when, SocialController social, CalendarRosterLoader loader) {
+        final var roster = new CalendarActivityPage(owner, title, when, social);
+        roster.place(source, "Back to activity", id, loader);
+        return roster;
+    }
+
+    private void place(Component source, String backLabel, String id, CalendarRosterLoader loader) {
+        MainShellView.containing(source).showDetail(this, backLabel);
+        load(id, loader);
     }
 
     void setFeedbackAction(Runnable action) {
@@ -79,8 +92,7 @@ final class CalendarActivityPage extends JPanel {
         list.repaint();
         CompletableFuture.supplyAsync(() -> source.load(owner, eventId)).whenCompleteAsync((roster, error) -> {
             if (isDisplayable() && error == null) {
-                showPeople(roster.getDescription(), roster.getOrganizerId(), roster.getOrganizerName(),
-                        roster.getParticipants());
+                showPeople(roster);
             }
             else if (isDisplayable()) {
                 loadFailed(() -> load(eventId, source));
@@ -96,17 +108,16 @@ final class CalendarActivityPage extends JPanel {
         list.repaint();
     }
 
-    private void showPeople(String description, String organizerId, String organizer,
-            Map<String, String> participants) {
+    private void showPeople(CalendarRosterState roster) {
         list.removeAll();
-        about.setText(description);
-        if (feedback != null && participants.size() > 1) {
+        about.setText(roster.getDescription());
+        if (feedback != null && roster.getParticipants().size() > 1) {
             setActivityAction("Meetup feedback", feedback);
         }
         label("Organizer");
-        person(organizerId, organizer);
-        label("Participants (" + participants.size() + ")");
-        participants.entrySet().stream()
+        person(roster.getOrganizerId(), roster.getOrganizerName());
+        label("Guests (" + roster.getGuests().size() + ")");
+        roster.getGuests().entrySet().stream()
                 .sorted(Map.Entry.<String, String>comparingByValue(String.CASE_INSENSITIVE_ORDER)
                         .thenComparing(Map.Entry.comparingByKey()))
                 .forEach(entry -> person(entry.getKey(), entry.getValue()));

@@ -2,6 +2,7 @@ package interface_adapter.community;
 
 import java.time.Instant;
 import java.time.ZoneId;
+import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
@@ -26,6 +27,7 @@ public final class BrowseEventsPresenter implements BrowseEventsOutputBoundary {
     /** Example: {@code Thu Dec 3, 14:00}. English names regardless of the computer's language. */
     private static final DateTimeFormatter DISPLAY_FORMATTER =
             DateTimeFormatter.ofPattern("EEE MMM d, HH:mm", Locale.ENGLISH);
+    private static final DateTimeFormatter END_SAME_DAY_FORMATTER = DateTimeFormatter.ofPattern("HH:mm");
 
     private final CommunityEventsViewModel viewModel;
     private final ZoneId displayZone;
@@ -40,7 +42,7 @@ public final class BrowseEventsPresenter implements BrowseEventsOutputBoundary {
         final List<CommunityEventsState.EventRow> rows = new ArrayList<>();
         for (BrowseEventsOutputData.EventItem item : outputData.getEvents()) {
             final String formattedTime =
-                    formatTime(item.getStartsAt(), displayZone);
+                    formatTimeRange(item.getStartsAt(), item.getEndsAt(), displayZone);
             rows.add(
                     new CommunityEventsState.EventRow(item, formattedTime));
         }
@@ -60,13 +62,22 @@ public final class BrowseEventsPresenter implements BrowseEventsOutputBoundary {
     }
 
     /**
-     * Formats an activity start in the display time zone.
-     * @param start event time
+     * Formats when an activity runs in the display time zone, for example {@code Thu Dec 3, 14:00 - 16:00}.
+     * An activity that ends on a later day shows both dates: {@code Thu Dec 3, 22:00 - Fri Dec 4, 01:00}.
+     *
+     * @param start event start
+     * @param end event end
      * @param zone display time zone
      * @return local display text
      */
-    public static String formatTime(Instant start, ZoneId zone) {
-        return start.atZone(zone).format(DISPLAY_FORMATTER);
+    public static String formatTimeRange(Instant start, Instant end, ZoneId zone) {
+        final ZonedDateTime from = start.atZone(zone);
+        final ZonedDateTime to = end.atZone(zone);
+        DateTimeFormatter endFormatter = DISPLAY_FORMATTER;
+        if (from.toLocalDate().equals(to.toLocalDate())) {
+            endFormatter = END_SAME_DAY_FORMATTER;
+        }
+        return from.format(DISPLAY_FORMATTER) + " - " + to.format(endFormatter);
     }
 
     @Override

@@ -193,6 +193,7 @@ public final class CommunityEventsView extends JPanel implements PropertyChangeL
 
     /**
      * Adds buttons to the activity details and reports every activity shown from now on.
+     * Each call adds to the buttons and listeners from earlier calls.
      * @param onShown called with the displayed activity, or {@code null} when none is shown
      * @param actions buttons placed after the attendance actions
      */
@@ -251,7 +252,7 @@ public final class CommunityEventsView extends JPanel implements PropertyChangeL
                 controller.execute(owner, selectedRow.getEventId());
                 refreshData();
             }
-        });
+        }, row -> owner.equals(row.getCreatorId()));
     }
 
     /**

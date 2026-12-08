@@ -35,7 +35,8 @@ class EventActionAdaptersTest {
 
         new LeaveEventController(leaves::add).execute(" u-james ", " e-1 ");
         new CancelEventController(cancels::add).execute(USER_ID, EVENT_ID);
-        new EditEventController(edits::add).execute(USER_ID, EVENT_ID, "Review", "Notes", "6", "2026-12-04 15:00");
+        new EditEventController(edits::add).execute(USER_ID, EVENT_ID, "Review", "Notes", "6", "2026-12-04 15:00",
+                "2026-12-04 17:00");
 
         assertEquals(USER_ID, leaves.get(0).getUserId());
         assertEquals(EVENT_ID, leaves.get(0).getEventId());
@@ -48,6 +49,7 @@ class EventActionAdaptersTest {
         assertEquals("Notes", edit.getDescription());
         assertEquals("6", edit.getCapacityText());
         assertEquals("2026-12-04 15:00", edit.getStartsAtLocalText());
+        assertEquals("2026-12-04 17:00", edit.getEndsAtLocalText());
     }
 
     @Test

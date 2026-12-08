@@ -314,17 +314,15 @@ public final class CalendarView extends JPanel implements PropertyChangeListener
     }
 
     private void openMonthEvent(CalendarEventRow row) {
-        final String when = CalendarSidebar.activityTime(row.getStartsAt().atZone(displayZone()).toLocalDate(),
-                row.getTimeText());
+        final String when = row.getFormattedDateTime();
         if (rosterSource != null && !shownUserId.isEmpty() && shownUserId.equals(sessionViewModel.getState()
                 .getUserId())) {
             final var detail = CalendarActivityPage.open(this, shownUserId, row.getEventId(), row.getTitle(), when,
                     social, rosterSource);
-            final boolean future = row.getStartsAt().isAfter(clock.instant());
-            if (future && manageActivity != null) {
+            if (row.getStartsAt().isAfter(clock.instant()) && manageActivity != null) {
                 detail.setActivityAction("Manage activity", () -> manageActivity.accept(row.getEventId()));
             }
-            else if (!future && feedback != null) {
+            else if (!row.getEndsAt().isAfter(clock.instant()) && feedback != null) {
                 detail.setFeedbackAction(() -> feedback.accept(row.getEventId(), row.getTitle()));
             }
         }

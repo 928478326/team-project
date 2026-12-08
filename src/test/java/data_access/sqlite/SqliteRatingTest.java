@@ -17,13 +17,15 @@ import org.junit.jupiter.api.io.TempDir;
 
 import entity.BuddyRating;
 import entity.CommonUserFactory;
+import entity.Event;
 import entity.MeetupFeedback;
 import entity.MeetupFeedback.Focus;
 import entity.MeetupFeedback.MeetAgain;
 import use_case.view_rateable_buddies.ViewRateableBuddiesOutputData.RateableBuddyItem;
 
 class SqliteRatingTest {
-    private static final Instant START = Instant.ofEpochMilli(100);
+    private static final Instant STARTED = Instant.ofEpochMilli(40);
+    private static final Instant ENDED = Instant.ofEpochMilli(100);
 
     @TempDir
     private Path directory;
@@ -53,35 +55,48 @@ class SqliteRatingTest {
     }
 
     @Test
-    void listsOnlyOtherParticipantsInSharedStartedMeetups() throws SQLException {
+    void listsOnlyOtherParticipantsInSharedEndedMeetups() throws SQLException {
         final SqliteRatingDataAccess ratings = setupMeetup();
-        assertTrue(ratings.findRateableBuddies("gracie", START.minusMillis(1)).isEmpty());
-        assertTrue(ratings.findRateableBuddies("alex", START).isEmpty());
-        final List<RateableBuddyItem> items = ratings.findRateableBuddies("gracie", START);
+        assertTrue(ratings.findRateableBuddies("gracie", ENDED.minusMillis(1)).isEmpty());
+        assertTrue(ratings.findRateableBuddies("alex", ENDED).isEmpty());
+        final List<RateableBuddyItem> items = ratings.findRateableBuddies("gracie", ENDED);
         assertEquals(1, items.size());
         final RateableBuddyItem item = items.get(0);
         assertEquals("henry", item.getBuddyUserId());
         assertEquals("henry", item.getBuddyDisplayName());
         assertEquals("study-1", item.getEventId());
         assertEquals("Study together", item.getEventTitle());
-        assertEquals(START, item.getEventStartsAt());
+        assertEquals(STARTED, item.getEventStartsAt());
         assertFalse(item.isAlreadyRated());
     }
 
     @Test
     void refusesFutureOrUnsharedMeetupsAndRechecksEligibilityWhenEditing() throws SQLException {
         final SqliteRatingDataAccess ratings = setupMeetup();
-        assertFalse(ratings.saveIfEligible(feedback("gracie", "henry", START.minusMillis(1))));
-        assertFalse(ratings.saveIfEligible(feedback("alex", "henry", START)));
-        assertFalse(ratings.saveIfEligible(feedback("gracie", "alex", START)));
-        assertFalse(ratings.saveIfEligible(new BuddyRating("gracie", "henry", "missing", 3, false, "", START)));
-        assertTrue(ratings.saveIfEligible(feedback("gracie", "henry", START)));
+        assertFalse(ratings.saveIfEligible(feedback("gracie", "henry", ENDED.minusMillis(1))));
+        assertFalse(ratings.saveIfEligible(feedback("alex", "henry", ENDED)));
+        assertFalse(ratings.saveIfEligible(feedback("gracie", "alex", ENDED)));
+        assertFalse(ratings.saveIfEligible(new BuddyRating("gracie", "henry", "missing", 3, false, "", ENDED)));
+        assertTrue(ratings.saveIfEligible(feedback("gracie", "henry", ENDED)));
         try (Connection connection = database().openConnection(); Statement sql = connection.createStatement()) {
-            sql.execute("UPDATE events SET starts_at_ms = 101 WHERE event_id = 'study-1'");
+            sql.execute("UPDATE events SET ends_at_ms = 101 WHERE event_id = 'study-1'");
         }
-        assertFalse(ratings.saveIfEligible(new BuddyRating("gracie", "henry", "study-1", 5, true, "Edit", START)));
-        final RateableBuddyItem previous = ratings.findRateableBuddies("gracie", START.plusMillis(1)).get(0);
+        assertFalse(ratings.saveIfEligible(new BuddyRating("gracie", "henry", "study-1", 5, true, "Edit", ENDED)));
+        final RateableBuddyItem previous = ratings.findRateableBuddies("gracie", ENDED.plusMillis(1)).get(0);
         assertEquals("First", previous.getExistingComment());
+    }
+
+    @Test
+    void aMeetupSavedWithoutAnEndOpensOneHourAfterItsStart() throws SQLException {
+        final SqliteRatingDataAccess ratings = setupMeetup();
+        try (Connection connection = database().openConnection(); Statement sql = connection.createStatement()) {
+            sql.execute("UPDATE events SET ends_at_ms = NULL WHERE event_id = 'study-1'");
+        }
+        final Instant defaultEnd = STARTED.plus(Event.DEFAULT_DURATION);
+        assertTrue(ratings.findRateableBuddies("gracie", defaultEnd.minusMillis(1)).isEmpty());
+        assertFalse(ratings.saveIfEligible(feedback("gracie", "henry", defaultEnd.minusMillis(1))));
+        assertEquals(1, ratings.findRateableBuddies("gracie", defaultEnd).size());
+        assertTrue(ratings.saveIfEligible(feedback("gracie", "henry", defaultEnd)));
     }
 
     @Test
@@ -89,12 +104,13 @@ class SqliteRatingTest {
         final SqliteRatingDataAccess ratings = setupMeetup();
         try (Connection connection = database().openConnection(); Statement sql = connection.createStatement()) {
             sql.execute("INSERT INTO events (event_id, community_id, creator_id, title, description, capacity, "
-                    + "starts_at_ms) VALUES ('study-2', 'study', 'henry', 'Another meetup', '', 3, 101)");
+                    + "starts_at_ms, ends_at_ms) VALUES ('study-2', 'study', 'henry', 'Another meetup', '', 3, "
+                    + "41, 101)");
             sql.execute("INSERT INTO participations (user_id, event_id, joined_at_ms) VALUES "
                     + "('gracie', 'study-2', 0), ('henry', 'study-2', 0)");
         }
-        assertTrue(ratings.saveIfEligible(feedback("gracie", "henry", START)));
-        final Instant later = START.plusMillis(1);
+        assertTrue(ratings.saveIfEligible(feedback("gracie", "henry", ENDED)));
+        final Instant later = ENDED.plusMillis(1);
         final List<RateableBuddyItem> items = ratings.findRateableBuddies("gracie", later);
         assertEquals(2, items.size());
         assertEquals("study-2", items.get(0).getEventId());
@@ -109,10 +125,10 @@ class SqliteRatingTest {
     @Test
     void reopeningShowsOnlyTheAuthorsLatestFeedback() throws SQLException {
         final SqliteRatingDataAccess ratings = setupMeetup();
-        assertTrue(ratings.saveIfEligible(feedback("gracie", "henry", START)));
-        assertFalse(ratings.findRateableBuddies("henry", START).get(0).isAlreadyRated());
-        assertTrue(ratings.saveIfEligible(feedback("henry", "gracie", START)));
-        final Instant later = START.plusSeconds(60);
+        assertTrue(ratings.saveIfEligible(feedback("gracie", "henry", ENDED)));
+        assertFalse(ratings.findRateableBuddies("henry", ENDED).get(0).isAlreadyRated());
+        assertTrue(ratings.saveIfEligible(feedback("henry", "gracie", ENDED)));
+        final Instant later = ENDED.plusSeconds(60);
         assertTrue(ratings.saveIfEligible(new BuddyRating("gracie", "henry", "study-1", 5, true, "Updated", later)));
 
         final SqliteDatabase reopened = database();
@@ -178,7 +194,7 @@ class SqliteRatingTest {
         final SqliteDatabase reopened = database();
         reopened.initializeSchema();
         final SqliteRatingDataAccess reader = new SqliteRatingDataAccess(reopened);
-        final RateableBuddyItem absent = reader.findRateableBuddies("gracie", START).get(0);
+        final RateableBuddyItem absent = reader.findRateableBuddies("gracie", ENDED).get(0);
         assertTrue(absent.isAnswered());
         assertFalse(absent.hasMet());
         try (Connection connection = reopened.openConnection(); Statement sql = connection.createStatement();
@@ -188,7 +204,7 @@ class SqliteRatingTest {
             assertEquals(1, rows.getInt(1));
         }
         assertTrue(history.findAllRatings().isEmpty());
-        assertFalse(reader.findRateableBuddies("henry", START).get(0).isAnswered());
+        assertFalse(reader.findRateableBuddies("henry", ENDED).get(0).isAnswered());
         saveSurvey(reader, MeetupFeedback.met(2, MeetAgain.NO, Focus.AVAILABILITY, "", ""));
         final List<BuddyRating> updated = history.findAllRatings();
         assertEquals(1, updated.size());
@@ -199,7 +215,7 @@ class SqliteRatingTest {
     }
 
     private void saveSurvey(SqliteRatingDataAccess ratings, MeetupFeedback answers) {
-        assertTrue(ratings.saveIfEligible(new BuddyRating("gracie", "henry", "study-1", answers, START)));
+        assertTrue(ratings.saveIfEligible(new BuddyRating("gracie", "henry", "study-1", answers, ENDED)));
     }
 
     private BuddyRating feedback(String author, String buddy, Instant time) {
@@ -214,8 +230,9 @@ class SqliteRatingTest {
         insertUser(database, "alex");
         try (Connection connection = database.openConnection(); Statement sql = connection.createStatement()) {
             sql.execute("INSERT INTO communities (community_id, name) VALUES ('study', 'Study')");
-            sql.execute("INSERT INTO events (event_id, community_id, creator_id, title, description, "
-                    + "capacity, starts_at_ms) VALUES ('study-1', 'study', 'gracie', 'Study together', '', 3, 100)");
+            sql.execute("INSERT INTO events (event_id, community_id, creator_id, title, description, capacity, "
+                    + "starts_at_ms, ends_at_ms) VALUES ('study-1', 'study', 'gracie', 'Study together', '', 3, "
+                    + "40, 100)");
             sql.execute("INSERT INTO participations (user_id, event_id, joined_at_ms) VALUES "
                     + "('gracie', 'study-1', 0), ('henry', 'study-1', 0)");
         }

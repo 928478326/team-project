@@ -75,7 +75,7 @@ class RateBuddyInteractorTest implements RateBuddyOutputBoundary {
         assertEquals(1, attempts.size());
         assertEquals("", attempts.get(0).getComment());
         assertNull(confirmation);
-        assertEquals("You can only rate someone from a shared event that has started.", error);
+        assertEquals("You can only rate someone from a shared event that has ended.", error);
     }
 
     @Test

@@ -14,9 +14,11 @@ import use_case.cancel_event.CancelEventDataAccessInterface;
 import use_case.cancel_event.CancelEventDataAccessInterface.CancelAttemptResult;
 import use_case.edit_event.EditEventDataAccessInterface;
 import use_case.edit_event.EditEventDataAccessInterface.EditAttemptResult;
+import use_case.leave_event.LeaveEventDataAccessInterface;
+import use_case.leave_event.LeaveEventDataAccessInterface.LeaveAttemptResult;
 
 /**
- * Edit and cancel steps for {@link SqliteEventDataAccess}.
+ * Publish, leave, edit and cancel steps for {@link SqliteEventDataAccess}.
  *
  * <p>Each step receives the connection that already holds SQLite's write lock, the same
  * {@code BEGIN IMMEDIATE} transaction used for joining and leaving, so a join, leave, edit or cancel
@@ -27,7 +29,72 @@ final class SqliteEventChanges {
     private static final String PARTICIPANT_IDS =
             "SELECT user_id FROM participations WHERE event_id = ? ORDER BY joined_at_ms, user_id";
 
+    private static final String INSERT_EVENT = "INSERT INTO events (event_id, community_id, creator_id, title, "
+            + "description, capacity, starts_at_ms, ends_at_ms, cancelled) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)";
+
     private SqliteEventChanges() {
+    }
+
+    /**
+     * Stores an event row as it is.
+     *
+     * @param connection open connection
+     * @param event event to store
+     * @throws SQLException if the row cannot be written
+     */
+    static void insertEvent(Connection connection, Event event) throws SQLException {
+        try (PreparedStatement sql = connection.prepareStatement(INSERT_EVENT)) {
+            int next = SqliteEventDataAccess.bindStrings(sql, event.getEventId(), event.getCommunityId(),
+                    event.getCreatorId(), event.getTitle(), event.getDescription());
+            sql.setInt(next++, event.getCapacity());
+            next = bindTimes(sql, next, event);
+            sql.setBoolean(next, event.isCancelled());
+            sql.executeUpdate();
+        }
+    }
+
+    /**
+     * Stores a new event and adds its organizer as the first participant.
+     *
+     * @param connection connection holding the write lock
+     * @param event event to publish
+     * @param joinedAt when the organizer joined
+     * @return the published event
+     * @throws SQLException if either row cannot be written; the caller rolls both back
+     */
+    static Event publishIn(Connection connection, Event event, Instant joinedAt) throws SQLException {
+        insertEvent(connection, event);
+        SqliteEventDataAccess.insertParticipation(connection, event.getCreatorId(), event.getEventId(), joinedAt);
+        return event;
+    }
+
+    /**
+     * Removes a student's participation if the rules allow it.
+     *
+     * @param connection connection holding the write lock
+     * @param userId student leaving
+     * @param eventId event ID
+     * @param now current instant
+     * @return the outcome, the event as stored and, after leaving, everyone still going
+     * @throws SQLException if the event cannot be read or the row cannot be removed
+     */
+    static LeaveAttemptResult leaveIn(Connection connection, String userId, String eventId, Instant now)
+            throws SQLException {
+        final Event event = SqliteEventDataAccess.findEventIn(connection, eventId).orElse(null);
+        final List<String> joined = participantIds(connection, eventId);
+        final LeaveEventDataAccessInterface.Outcome outcome =
+                EventChangeRules.leave(event, joined.contains(userId), userId, now);
+        List<String> remaining = List.of();
+        if (outcome == LeaveEventDataAccessInterface.Outcome.LEFT) {
+            try (PreparedStatement remove = connection.prepareStatement(
+                    "DELETE FROM participations WHERE user_id = ? AND event_id = ?")) {
+                SqliteEventDataAccess.bindStrings(remove, userId, eventId);
+                remove.executeUpdate();
+            }
+            remaining = new ArrayList<>(joined);
+            remaining.remove(userId);
+        }
+        return new LeaveAttemptResult(outcome, event, remaining);
     }
 
     /**
@@ -78,16 +145,31 @@ final class SqliteEventChanges {
 
     private static void writeDetails(Connection connection, Event edited) throws SQLException {
         try (PreparedStatement update = connection.prepareStatement(
-                "UPDATE events SET title = ?, description = ?, capacity = ?, starts_at_ms = ? WHERE event_id = ?")) {
-            final int next = SqliteEventDataAccess.bindStrings(update, edited.getTitle(), edited.getDescription());
-            update.setInt(next, edited.getCapacity());
-            update.setLong(next + 1, edited.getStartsAt().toEpochMilli());
-            update.setString(next + 2, edited.getEventId());
+                "UPDATE events SET title = ?, description = ?, capacity = ?, starts_at_ms = ?, ends_at_ms = ? "
+                        + "WHERE event_id = ?")) {
+            int next = SqliteEventDataAccess.bindStrings(update, edited.getTitle(), edited.getDescription());
+            update.setInt(next++, edited.getCapacity());
+            next = bindTimes(update, next, edited);
+            update.setString(next, edited.getEventId());
             update.executeUpdate();
         }
     }
 
-    private static List<String> participantIds(Connection connection, String eventId) throws SQLException {
+    private static int bindTimes(PreparedStatement sql, int first, Event event) throws SQLException {
+        sql.setLong(first, event.getStartsAt().toEpochMilli());
+        sql.setLong(first + 1, event.getEndsAt().toEpochMilli());
+        return first + 2;
+    }
+
+    /**
+     * Lists who joined an event, earliest first, so notices go out in a stable order.
+     *
+     * @param connection open connection
+     * @param eventId event ID
+     * @return IDs of the students who joined
+     * @throws SQLException if the participations cannot be read
+     */
+    static List<String> participantIds(Connection connection, String eventId) throws SQLException {
         final List<String> ids = new ArrayList<>();
         try (PreparedStatement sql = connection.prepareStatement(PARTICIPANT_IDS)) {
             sql.setString(1, eventId);

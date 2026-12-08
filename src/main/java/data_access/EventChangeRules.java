@@ -5,9 +5,10 @@ import java.time.Instant;
 import entity.Event;
 import use_case.cancel_event.CancelEventDataAccessInterface;
 import use_case.edit_event.EditEventDataAccessInterface;
+import use_case.leave_event.LeaveEventDataAccessInterface;
 
 /**
- * Decides edit and cancel outcomes from an event as stored.
+ * Decides leave, edit and cancel outcomes from an event as stored.
  *
  * <p>Both event stores call these rules inside their atomic step and only then write, so the
  * InMemory and SQLite stores give the same outcome for the same stored state (LSP).
@@ -15,6 +16,39 @@ import use_case.edit_event.EditEventDataAccessInterface;
 public final class EventChangeRules {
 
     private EventChangeRules() {
+    }
+
+    /**
+     * Decides whether a student may leave an event.
+     *
+     * @param stored event as stored, or null if it does not exist
+     * @param joined whether the student is a participant
+     * @param userId student leaving
+     * @param now current instant
+     * @return the outcome; only {@code LEFT} allows removing the participation
+     */
+    public static LeaveEventDataAccessInterface.Outcome leave(Event stored, boolean joined, String userId,
+            Instant now) {
+        final LeaveEventDataAccessInterface.Outcome outcome;
+        if (stored == null) {
+            outcome = LeaveEventDataAccessInterface.Outcome.EVENT_NOT_FOUND;
+        }
+        else if (stored.isCancelled()) {
+            outcome = LeaveEventDataAccessInterface.Outcome.CANCELLED;
+        }
+        else if (stored.hasStartedAt(now)) {
+            outcome = LeaveEventDataAccessInterface.Outcome.ALREADY_STARTED;
+        }
+        else if (!joined) {
+            outcome = LeaveEventDataAccessInterface.Outcome.NOT_JOINED;
+        }
+        else if (stored.isOrganizer(userId)) {
+            outcome = LeaveEventDataAccessInterface.Outcome.ORGANIZER;
+        }
+        else {
+            outcome = LeaveEventDataAccessInterface.Outcome.LEFT;
+        }
+        return outcome;
     }
 
     /**

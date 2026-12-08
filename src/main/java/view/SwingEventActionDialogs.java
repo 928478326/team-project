@@ -30,6 +30,7 @@ final class SwingEventActionDialogs implements EventActionDialogs {
         description.setWrapStyleWord(true);
         final JTextField capacity = new JTextField(fields.getCapacity(), TEXT_COLUMNS);
         final JTextField startsAt = new JTextField(fields.getStartsAt(), TEXT_COLUMNS);
+        final JTextField endsAt = new JTextField(fields.getEndsAt(), TEXT_COLUMNS);
         final JPanel form = new JPanel(new GridLayout(0, 1));
         if (!problem.isEmpty()) {
             final JLabel error = new JLabel(problem);
@@ -40,15 +41,17 @@ final class SwingEventActionDialogs implements EventActionDialogs {
         form.add(title);
         form.add(new JLabel("Description"));
         form.add(new JScrollPane(description));
-        form.add(new JLabel("Capacity (1-100)"));
+        form.add(new JLabel("Capacity, including you (2-100)"));
         form.add(capacity);
         form.add(new JLabel("Starts at (yyyy-MM-dd HH:mm, Toronto)"));
         form.add(startsAt);
+        form.add(new JLabel("Ends at (yyyy-MM-dd HH:mm, Toronto)"));
+        form.add(endsAt);
         Optional<EventEditFields> entered = Optional.empty();
         if (JOptionPane.showConfirmDialog(parent, form, "Edit activity", JOptionPane.OK_CANCEL_OPTION,
                 JOptionPane.PLAIN_MESSAGE) == JOptionPane.OK_OPTION) {
             entered = Optional.of(new EventEditFields(title.getText(), description.getText(), capacity.getText(),
-                    startsAt.getText()));
+                    startsAt.getText(), endsAt.getText()));
         }
         return entered;
     }

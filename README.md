@@ -51,13 +51,16 @@ The sections below describe the implemented user-facing behavior and shared exte
 | Use case | What the student does | Result |
 | --- | --- | --- |
 | Browse events | **Today → For you** shows your first pick. **See all picks** opens **Activities → For you**, with up to three picks followed by the rest of the catalog. Select **All activities** to browse by date. | Choose **Any date** to include past and cancelled events. Booked and full activities remain visible with their attendance status. |
-| Publish an event | Open **+ New activity** and fill in the form: community, title, optional description, maximum number of people (1–100), and a start time in Toronto time. | The event appears in the list for everyone. A missing title, an invalid limit, or a start time that is not in the future keeps the form as typed and explains what to fix. The organizer is not added automatically. |
-| Join an event | Select an event and choose **Join event**. | The student takes one spot. Joining again changes nothing. An event that is full or has already started cannot be joined, even if two students try for the last spot at the same moment. |
-| Cancel an RSVP | Open the joined activity in **Activities**, or select it in **My plans** and choose **Manage activity**. Click **Cancel RSVP** before it starts. | Your spot becomes available, the activity leaves your calendar, and the organizer receives a notification. |
-| Edit an event | As the organizer, open your activity before it starts and choose **Edit details**. Change the title, description, limit or start time and save. | Everyone who joined receives a notification. A limit below the number already going or a start time that is not in the future reopens the dialog with the reason. Saving without changes changes nothing. |
+| Publish an event | Open **+ New activity** and fill in the form: community, title, optional description, maximum number of people including you (2–100), and a start and end time in Toronto time. | The event appears in the list for everyone, and you join it as its first participant, so it is on your calendar right away. Publishing does not run the schedule check that joining does, because you chose the time yourself. A missing title, an invalid limit, a start time that is not in the future, or an end that is not after the start or is more than 24 hours later keeps the form as typed and explains what to fix. |
+| Join an event | Select an event and choose **Join event**. | The student takes one spot, and the organizer and everyone already going receive a notification. Joining again changes nothing. An event that is full or has already started cannot be joined, even if two students try for the last spot at the same moment. |
+| Cancel an RSVP | Open the joined activity in **Activities**, or select it in **My plans** and choose **Manage activity**. Click **Cancel RSVP** before it starts. | Your spot becomes available, the activity leaves your calendar, and the organizer and everyone still going receive a notification. Organizers cannot cancel their RSVP; they cancel the event instead. |
+| Edit an event | As the organizer, open your activity before it starts and choose **Edit details**. Change the title, description, limit, start or end time and save. | Everyone who joined receives a notification and can cancel their RSVP if the new time does not suit them; editing does not run the schedule check. A limit below the number already going, a start time that is not in the future, or an end that is not after the start or is more than 24 hours later reopens the dialog with the reason. Saving without changes changes nothing. |
 | Cancel an event | As the organizer, open your activity before it starts, choose **Cancel event** and confirm. | The activity shows as cancelled, can no longer be joined or changed, and leaves calendars, reminders, conflict checks and ratings. Everyone who joined receives one notification. |
+| See who's going | Open an activity you joined or organize in **Activities** and click the people icon next to its actions. Selecting an activity in **My plans → Calendar** opens the same list. | The organizer is listed once at the top, followed by the other guests, each linking to their public profile. **Back to activity** returns to the details. Students who have not joined do not see the icon. |
 | View my calendar | Open **My plans → Calendar** and move between months. | Every joined event appears on its day in Toronto time, together with Ontario public holidays. |
 | Export my calendar | In **My plans → Calendar**, choose **Export .ics** and pick a file. | The month's joined events are saved as a calendar file that Google Calendar and Apple Calendar can import. |
+
+Activities published before organizers joined their own activities automatically keep their organizer off the guest list. The organizer does not take a spot, the activity is not on their calendar, and they cannot rate the others. They can still edit, cancel and see who is going, and once they join with **Join event**, the activity works like a new one: they are its first participant and cannot cancel their RSVP.
 
 **External API:** [Nager.Date](https://date.nager.at/) public holidays (`GET /api/v3/PublicHolidays/{year}/CA`). CampusBuddy keeps only holidays observed in Ontario. If the API cannot be reached, the calendar still opens without holidays.
 
@@ -90,7 +93,7 @@ Course enrollments are saved in SQLite in normal mode. The course catalog is bun
 | Mark as read | Select a notification and choose **Mark as read**. | Its read state is saved for that account. |
 | Remind events | Sign in or refresh notifications while an activity or feedback reminder is due. | Upcoming joined activities can produce 24-hour or 1-hour reminders; pending feedback produces a reminder that is removed after the relevant feedback is answered. Duplicate reminder keys are not inserted. |
 | Edit class times | Open **Course Times**, enter weekly Toronto-time class meetings with start/end times and date ranges, and save. | The student's confirmed class times are saved separately from course enrollment and private availability. |
-| Check conflicts | Select an activity and choose **Join event**. | Known class-time and joined-activity conflicts are checked before joining. A confirmed conflict or missing course times requires confirmation; otherwise joining proceeds normally. A student can cancel or explicitly override a warning. |
+| Check conflicts | Select an activity and choose **Join event**. | Known class-time and joined-activity conflicts are checked before joining. A confirmed conflict or missing course times requires confirmation; otherwise joining proceeds normally. A student can cancel or explicitly override a warning. Only joining runs this check; publishing or editing your own activity does not. |
 
 Class times and notification read states persist in SQLite and are isolated by account. Timetable saves and pre-join checks are ordered on a background worker to prevent checking stale saved data; Swing updates return to the event thread.
 
@@ -107,7 +110,7 @@ Run `app.Main --demo` for a seeded in-memory campus, or use `--sqlite` to demons
 CSC207H1F LEC0101 | MONDAY | 10:00 | 11:00 | 2026-09-01 | 2026-12-07
 ```
 
-The dates above illustrate the input format; adjust them for the actual demo date. Event records currently have start times but no end times, so the check cannot rule out all possible overlaps. Notifications open the relevant feature page rather than a specific activity, and previously generated event reminders may remain after rescheduling or cancellation.
+The dates above illustrate the input format; adjust them for the actual demo date. Notifications open the relevant feature page rather than a specific activity, and previously generated event reminders may remain after rescheduling or cancellation.
 
 ## Run the account demo
 
@@ -256,7 +259,7 @@ Representative entities from [the entity layer](src/main/java/entity):
 | Entity | Core fields | Domain behavior |
 | --- | --- | --- |
 | `User` | User ID, username, password hash, public/private profiles and internal persona | Normalize identity and return updated immutable profile copies. |
-| `Event` | Event ID, community ID, creator ID, title, capacity, start time, cancellation state | Validate capacity and title; determine whether an event is open, has started or has space; edit or cancel by returning a new value. |
+| `Event` | Event ID, community ID, creator ID, title, capacity, start and end time, cancellation state | Validate capacity, title and end time; determine whether an event is open, has started, has ended or has space; edit or cancel by returning a new value. |
 | `CourseEnrollment` | User ID, course code, lecture and tutorial sections | Normalize and validate course and section identifiers. |
 | `WeeklyClassTime` | Label, weekday, start/end times, first/last dates | Check overlap with an activity window in the given time zone. |
 | `Notification` | Notification ID, owner ID, type, message, target ID, creation time, read state | Validate required fields and return a read copy. |

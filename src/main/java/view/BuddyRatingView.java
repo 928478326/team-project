@@ -25,7 +25,7 @@ import interface_adapter.buddy_rating.RateBuddyController;
 import interface_adapter.buddy_rating.ViewRateableBuddiesController;
 
 /**
- * Post-meetup ratings for buddies who shared a started event with the signed-in user.
+ * Post-meetup ratings for buddies who shared an ended event with the signed-in user.
  */
 public final class BuddyRatingView extends JPanel implements PropertyChangeListener {
 

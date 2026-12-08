@@ -10,6 +10,8 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneId;
 import java.time.ZonedDateTime;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Optional;
 
 import org.junit.jupiter.api.Test;
@@ -31,13 +33,14 @@ class JoinEventInteractorTest {
     private final InMemoryCampusBuddyStore store = new InMemoryCampusBuddyStore();
     private final InMemoryEventDataAccess dataAccess = new InMemoryEventDataAccess(store);
     private final RecordingPresenter presenter = new RecordingPresenter();
+    private final RecordingNotifier notifier = new RecordingNotifier();
 
     JoinEventInteractorTest() {
         store.putEvent(new Event(EVENT_ID, Community.STUDY_ID, "u-james", "CSC207 Review", "", 2, STARTS_AT));
     }
 
     private JoinEventInteractor interactorAt(Instant now) {
-        return new JoinEventInteractor(dataAccess, presenter, Clock.fixed(now, TORONTO));
+        return new JoinEventInteractor(dataAccess, presenter, notifier, Clock.fixed(now, TORONTO));
     }
 
     @Test
@@ -49,6 +52,40 @@ class JoinEventInteractorTest {
         assertFalse(presenter.success.isAlreadyJoined());
         assertEquals(1, presenter.success.getJoinedCount());
         assertEquals(2, presenter.success.getCapacity());
+        assertTrue(dataAccess.hasUserJoined("u-gracie", EVENT_ID));
+    }
+
+    @Test
+    void eachNewStudentIsAnnouncedToTheOrganizerAndEveryoneAlreadyGoing() {
+        final JoinEventInteractor interactor = interactorAt(NOW);
+        interactor.execute(new JoinEventInputData("u-gracie", EVENT_ID));
+        interactor.execute(new JoinEventInputData("u-henry", EVENT_ID));
+
+        assertEquals(List.of("u-gracie -> [u-james]", "u-henry -> [u-james, u-gracie]"), notifier.notices);
+        assertEquals(EVENT_ID, notifier.event.getEventId());
+    }
+
+    @Test
+    void repeatedFullAndLateJoinsAreNotAnnounced() {
+        final JoinEventInteractor interactor = interactorAt(NOW);
+        interactor.execute(new JoinEventInputData("u-gracie", EVENT_ID));
+        interactor.execute(new JoinEventInputData("u-gracie", EVENT_ID));
+        interactor.execute(new JoinEventInputData("u-henry", EVENT_ID));
+        interactor.execute(new JoinEventInputData("u-alex", EVENT_ID));
+        interactorAt(STARTS_AT).execute(new JoinEventInputData("u-maya", EVENT_ID));
+
+        assertEquals(2, notifier.notices.size());
+    }
+
+    @Test
+    void aFailedNoticeKeepsTheSpot() {
+        notifier.failing = true;
+
+        interactorAt(NOW).execute(new JoinEventInputData("u-gracie", EVENT_ID));
+
+        assertNull(presenter.error);
+        assertEquals("You joined the event (1/2 spots filled). Could not notify the others going; "
+                + "your spot is saved.", presenter.success.getMessage());
         assertTrue(dataAccess.hasUserJoined("u-gracie", EVENT_ID));
     }
 
@@ -140,11 +177,27 @@ class JoinEventInteractorTest {
             }
         };
 
-        new JoinEventInteractor(failingDao, presenter, Clock.fixed(NOW, TORONTO))
+        new JoinEventInteractor(failingDao, presenter, notifier, Clock.fixed(NOW, TORONTO))
                 .execute(new JoinEventInputData("u-gracie", EVENT_ID));
 
         assertNull(presenter.success);
         assertNotNull(presenter.error);
+    }
+
+    /** Records who was told about each join, or fails like an unavailable notification store. */
+    private static final class RecordingNotifier implements JoinEventNotifier {
+        private final List<String> notices = new ArrayList<>();
+        private Event event;
+        private boolean failing;
+
+        @Override
+        public void participantJoined(Event joinedEvent, String participantId, List<String> recipientIds) {
+            if (failing) {
+                throw new IllegalStateException("notifications unavailable");
+            }
+            event = joinedEvent;
+            notices.add(participantId + " -> " + recipientIds);
+        }
     }
 
     /** Captures whatever the interactor presents last. */

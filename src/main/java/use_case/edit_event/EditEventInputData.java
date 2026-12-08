@@ -13,6 +13,7 @@ public final class EditEventInputData {
     private final String description;
     private final String capacityText;
     private final String startsAtLocalText;
+    private final String endsAtLocalText;
 
     public EditEventInputData(
             String userId,
@@ -20,13 +21,15 @@ public final class EditEventInputData {
             String title,
             String description,
             String capacityText,
-            String startsAtLocalText) {
+            String startsAtLocalText,
+            String endsAtLocalText) {
         this.userId = Objects.toString(userId, "").trim();
         this.eventId = Objects.toString(eventId, "").trim();
         this.title = Objects.toString(title, "");
         this.description = Objects.toString(description, "");
         this.capacityText = Objects.toString(capacityText, "");
         this.startsAtLocalText = Objects.toString(startsAtLocalText, "");
+        this.endsAtLocalText = Objects.toString(endsAtLocalText, "");
     }
 
     public String getUserId() {
@@ -51,5 +54,9 @@ public final class EditEventInputData {
 
     public String getStartsAtLocalText() {
         return startsAtLocalText;
+    }
+
+    public String getEndsAtLocalText() {
+        return endsAtLocalText;
     }
 }
