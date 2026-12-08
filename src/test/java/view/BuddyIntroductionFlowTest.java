@@ -191,7 +191,7 @@ class BuddyIntroductionFlowTest {
 
     private static void meetup(SqliteDataAccessBundle campus, List<String> participants) {
         campus.createEventDataAccess().saveEvent(new Event(EVENT, "sports", VIEWER, "Practice", "", 4,
-                NOW.minusSeconds(60)));
+                NOW.minusSeconds(1800)).endingAt(NOW.minusSeconds(60)));
         for (String id : participants) {
             campus.joinEventDataAccess().joinAtomically(id, EVENT, NOW.minusSeconds(3600));
         }

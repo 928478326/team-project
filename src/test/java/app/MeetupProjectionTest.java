@@ -24,7 +24,8 @@ import entity.MeetupFeedback.MeetAgain;
 import entity.MeetupSignal;
 
 class MeetupProjectionTest {
-    private static final Instant START = Instant.ofEpochMilli(100);
+    private static final Instant STARTED = Instant.ofEpochMilli(40);
+    private static final Instant ENDED = Instant.ofEpochMilli(100);
     private static final String ACTOR = "alice";
     private static final String PEER = "bruno";
     private static final String THIRD = "chloe";
@@ -35,16 +36,17 @@ class MeetupProjectionTest {
     void signalsIncludeOnlyConfirmedMeetingsInvolvingTheActor(boolean persistent, @TempDir Path folder) {
         final DataAccessBundle bundle = bundle(persistent, folder);
         final var ratings = bundle.rateBuddyDataAccess();
-        bundle.createEventDataAccess().saveEvent(new Event(EVENT, Community.STUDY_ID, ACTOR, "Study", "", 4, START));
+        bundle.createEventDataAccess().saveEvent(new Event(EVENT, Community.STUDY_ID, ACTOR, "Study", "", 4, STARTED)
+                .endingAt(ENDED));
         for (String id : List.of(ACTOR, PEER, THIRD)) {
-            bundle.joinEventDataAccess().joinAtomically(id, EVENT, START.minusSeconds(1));
+            bundle.joinEventDataAccess().joinAtomically(id, EVENT, STARTED.minusSeconds(1));
         }
         final MeetupFeedback other = MeetupFeedback.met(5, MeetAgain.UNSURE, Focus.OTHER, "a private priority",
                 "a private comment");
-        assertTrue(ratings.saveIfEligible(new BuddyRating(ACTOR, PEER, EVENT, other, START.plusNanos(123))));
-        assertTrue(ratings.saveIfEligible(new BuddyRating(PEER, ACTOR, EVENT, 4, false, "legacy note", START)));
-        assertTrue(ratings.saveIfEligible(new BuddyRating(ACTOR, THIRD, EVENT, MeetupFeedback.notMet(), START)));
-        assertTrue(ratings.saveIfEligible(new BuddyRating(THIRD, PEER, EVENT, other, START)));
+        assertTrue(ratings.saveIfEligible(new BuddyRating(ACTOR, PEER, EVENT, other, ENDED.plusNanos(123))));
+        assertTrue(ratings.saveIfEligible(new BuddyRating(PEER, ACTOR, EVENT, 4, false, "legacy note", ENDED)));
+        assertTrue(ratings.saveIfEligible(new BuddyRating(ACTOR, THIRD, EVENT, MeetupFeedback.notMet(), ENDED)));
+        assertTrue(ratings.saveIfEligible(new BuddyRating(THIRD, PEER, EVENT, other, ENDED)));
 
         final var social = bundle.socialTransactions();
         final List<MeetupSignal> signals = social.transact(false, rows -> rows.meetupSignals(ACTOR));
@@ -53,7 +55,7 @@ class MeetupProjectionTest {
                 .findFirst().orElseThrow();
         assertEquals(PEER, outgoing.getPeerId());
         assertEquals(EVENT, outgoing.getEventId());
-        assertEquals(START, outgoing.getRatedAt());
+        assertEquals(ENDED, outgoing.getRatedAt());
         assertEquals(5, outgoing.getScore());
         assertEquals(MeetAgain.UNSURE, outgoing.getMeetAgain());
         assertEquals(Focus.OTHER, outgoing.getFocus());
@@ -62,7 +64,7 @@ class MeetupProjectionTest {
         assertEquals(ACTOR, incoming.getPeerId());
         assertEquals(MeetAgain.UNANSWERED, incoming.getMeetAgain());
         assertNull(incoming.getFocus());
-        assertTrue(ratings.saveIfEligible(new BuddyRating(ACTOR, PEER, EVENT, MeetupFeedback.notMet(), START)));
+        assertTrue(ratings.saveIfEligible(new BuddyRating(ACTOR, PEER, EVENT, MeetupFeedback.notMet(), ENDED)));
         final List<MeetupSignal> revised = social.transact(false, rows -> rows.meetupSignals(ACTOR));
         assertEquals(1, revised.size());
         assertEquals(PEER, revised.get(0).getRaterId());

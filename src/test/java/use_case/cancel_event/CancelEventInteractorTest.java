@@ -128,7 +128,8 @@ class CancelEventInteractorTest {
         events.participants.add(GRACIE);
         final Instant movedStart = STARTS_AT.plusSeconds(3600);
         events.beforeCancel = () -> {
-            events.put(events.byId.get(EVENT_ID).withDetails("Final review", "", 4, movedStart));
+            events.put(events.byId.get(EVENT_ID).withDetails("Final review", "", 4, movedStart,
+                    movedStart.plusSeconds(3600)));
         };
 
         interactorAt(NOW).execute(new CancelEventInputData(ORGANIZER, EVENT_ID));

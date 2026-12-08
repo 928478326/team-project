@@ -20,6 +20,8 @@ class ViewCalendarPresenterTest {
 
     private static final String ALICE = "u-alice";
     private static final String BOB = "u-bob";
+    private static final Instant STARTS_AT = Instant.parse("2026-12-01T03:00:00Z");
+    private static final Instant ENDS_AT = Instant.parse("2026-12-01T06:30:00Z");
 
     private final CalendarViewModel viewModel = new CalendarViewModel();
     private final SessionViewModel sessionViewModel = new SessionViewModel();
@@ -31,7 +33,7 @@ class ViewCalendarPresenterTest {
 
     private static ViewCalendarOutputData monthFor(String userId, String eventTitle) {
         return new ViewCalendarOutputData(userId, 2026, 11, "America/Toronto",
-                List.of(new CalendarEventItem("e-1", "Food", eventTitle, Instant.parse("2026-12-01T03:00:00Z"))),
+                List.of(new CalendarEventItem("e-1", "Food", eventTitle, STARTS_AT, ENDS_AT)),
                 List.of(new HolidayItem(LocalDate.of(2026, 11, 11), "Remembrance Day")),
                 "");
     }
@@ -39,7 +41,7 @@ class ViewCalendarPresenterTest {
     @Test
     void eventsAreFiledUnderTheirTorontoDay() {
         signIn(ALICE);
-        // 03:00 UTC on Dec 1 is still 22:00 on Nov 30 in Toronto.
+        // 03:00 UTC on Dec 1 is still 22:00 on Nov 30 in Toronto; the event ends after midnight there.
         presenter.prepareSuccessView(monthFor(ALICE, "Late hotpot"));
 
         final CalendarState state = viewModel.getState();
@@ -49,7 +51,9 @@ class ViewCalendarPresenterTest {
         final CalendarState.CalendarEventRow row = state.getEvents().get(0);
         assertEquals(30, row.getDayOfMonth());
         assertEquals("22:00", row.getTimeText());
-        assertEquals("Mon Nov 30, 22:00", row.getFormattedDateTime());
+        assertEquals("Mon Nov 30, 22:00 - Tue Dec 1, 01:30", row.getFormattedDateTime());
+        assertEquals(STARTS_AT, row.getStartsAt());
+        assertEquals(ENDS_AT, row.getEndsAt());
         assertEquals(11, state.getHolidays().get(0).getDayOfMonth());
         assertEquals("Remembrance Day", state.getHolidays().get(0).getName());
         assertEquals("", state.getErrorMessage());

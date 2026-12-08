@@ -14,6 +14,7 @@ import interface_adapter.community.CreateEventController;
 import interface_adapter.community.CreateEventPresenter;
 import interface_adapter.social.SocialController;
 import use_case.create_event.CreateEventInteractor;
+import view.ActivityPeopleButton;
 import view.CommunityEventsView;
 import view.MainShellView;
 
@@ -24,6 +25,7 @@ final class CommunityFeature {
     private final CommunityDirectoryFeature directory;
     private final CommunityEventsViewModel communityEventsViewModel;
     private final CommunityEventsView communityEventsView;
+    private ActivityPeopleButton people;
 
     CommunityFeature(MainShellView mainShellView, SessionViewModel sessionViewModel) {
         mainShell = mainShellView;
@@ -54,6 +56,9 @@ final class CommunityFeature {
 
     void enablePublicCards(SocialController social) {
         communityEventsView.enablePublicCards(social);
+        if (people != null) {
+            people.enableProfiles(social);
+        }
     }
 
     void enablePlans(Consumer<Instant> openMonth) {
@@ -74,6 +79,8 @@ final class CommunityFeature {
                 dataAccessBundle.createEventDataAccess(), createPresenter, clock, zoneId);
         communityEventsView.setCreateEventController(new CreateEventController(createInteractor));
         AttendanceFeature.install(communityEventsView, communityEventsViewModel, dataAccessBundle, clock);
+        people = new ActivityPeopleButton(activeSession, CalendarFeature.rosterLoader(dataAccessBundle));
+        communityEventsView.setEventActions(people::display, people);
         EventActionsFeature.install(communityEventsView, communityEventsViewModel, activeSession, dataAccessBundle,
                 clock, zoneId);
         ConflictFeature.install(mainShell, activeSession, communityEventsView, dataAccessBundle, zoneId, decision);

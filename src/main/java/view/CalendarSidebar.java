@@ -5,7 +5,6 @@ import java.awt.Component;
 import java.awt.Dimension;
 import java.awt.Font;
 import java.time.Instant;
-import java.time.LocalDate;
 import java.time.YearMonth;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
@@ -28,8 +27,6 @@ import interface_adapter.calendar.CalendarState.HolidayRow;
 final class CalendarSidebar extends JPanel {
     private static final int WIDTH = 275;
     private static final DateTimeFormatter HOLIDAY_DATE = DateTimeFormatter.ofPattern("EEE MMM d", Locale.ENGLISH);
-    private static final DateTimeFormatter BOOKING_DATE =
-            DateTimeFormatter.ofPattern("EEE MMM d, yyyy", Locale.ENGLISH);
     private final JPanel monthList = AgendaCards.column();
 
     CalendarSidebar() {
@@ -51,17 +48,13 @@ final class CalendarSidebar extends JPanel {
         return section;
     }
 
-    static String activityTime(LocalDate date, String time) {
-        return date.format(BOOKING_DATE) + " at " + time;
-    }
-
     void showMonth(YearMonth month, List<CalendarEventRow> events, List<HolidayRow> holidays, Instant now,
             Consumer<CalendarEventRow> open) {
         monthList.removeAll();
         final List<CalendarEventRow> past = new ArrayList<>();
         final List<CalendarEventRow> future = new ArrayList<>();
         for (CalendarEventRow row : events) {
-            if (row.getStartsAt().isAfter(now)) {
+            if (row.getEndsAt().isAfter(now)) {
                 future.add(row);
             }
             else {

@@ -144,12 +144,17 @@ public final class SqliteDatabase {
                 + "community_id TEXT NOT NULL REFERENCES communities(community_id), "
                 + "creator_id TEXT NOT NULL REFERENCES users(user_id), title TEXT NOT NULL, "
                 + "description TEXT NOT NULL, capacity INTEGER NOT NULL CHECK (capacity BETWEEN 1 AND 100), "
-                + "starts_at_ms INTEGER NOT NULL, cancelled INTEGER NOT NULL DEFAULT 0)");
+                + "starts_at_ms INTEGER NOT NULL, cancelled INTEGER NOT NULL DEFAULT 0, ends_at_ms INTEGER)");
         sql.execute("CREATE TABLE IF NOT EXISTS participations (user_id TEXT NOT NULL REFERENCES users(user_id), "
                 + "event_id TEXT NOT NULL REFERENCES events(event_id), joined_at_ms INTEGER NOT NULL, "
                 + "PRIMARY KEY (user_id, event_id))");
-        if (!tableColumns(sql, "events").contains("cancelled")) {
+        final Set<String> eventColumns = tableColumns(sql, "events");
+        if (!eventColumns.contains("cancelled")) {
             sql.execute("ALTER TABLE events ADD COLUMN cancelled INTEGER NOT NULL DEFAULT 0");
+        }
+        if (!eventColumns.contains("ends_at_ms")) {
+            // Older events keep no end; they are read as lasting Event.DEFAULT_DURATION.
+            sql.execute("ALTER TABLE events ADD COLUMN ends_at_ms INTEGER");
         }
         sql.execute("CREATE INDEX IF NOT EXISTS participants_by_event ON participations (event_id, user_id)");
         initializeRatings(sql);

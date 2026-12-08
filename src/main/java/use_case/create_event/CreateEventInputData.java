@@ -14,6 +14,7 @@ public final class CreateEventInputData {
     private final String description;
     private final String capacityText;
     private final String startsAtLocalText;
+    private final String endsAtLocalText;
 
     public CreateEventInputData(
             String creatorId,
@@ -21,13 +22,15 @@ public final class CreateEventInputData {
             String title,
             String description,
             String capacityText,
-            String startsAtLocalText) {
+            String startsAtLocalText,
+            String endsAtLocalText) {
         this.creatorId = Objects.toString(creatorId, "").trim();
         this.communityId = Objects.toString(communityId, "").trim();
         this.title = Objects.toString(title, "");
         this.description = Objects.toString(description, "");
         this.capacityText = Objects.toString(capacityText, "").trim();
         this.startsAtLocalText = Objects.toString(startsAtLocalText, "").trim();
+        this.endsAtLocalText = Objects.toString(endsAtLocalText, "").trim();
     }
 
     public String getCreatorId() {
@@ -52,5 +55,9 @@ public final class CreateEventInputData {
 
     public String getStartsAtLocalText() {
         return startsAtLocalText;
+    }
+
+    public String getEndsAtLocalText() {
+        return endsAtLocalText;
     }
 }

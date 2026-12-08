@@ -73,14 +73,15 @@ class EventActionButtonsTest {
     void editingShowsTheReasonAgainUntilTheChangeIsSaved() throws Exception {
         final Fixture fixture = new Fixture();
         fixture.show(fixture.row(OWNER, false, false));
-        fixture.dialogs.edits.add(new EventEditFields("Review", "Notes", "1", "2026-12-07 10:30"));
-        fixture.dialogs.edits.add(new EventEditFields("Review", "Notes", "3", "2026-12-07 10:30"));
+        fixture.dialogs.edits.add(new EventEditFields("Review", "Notes", "1", "2026-12-07 10:30", "2026-12-07 12:00"));
+        fixture.dialogs.edits.add(new EventEditFields("Review", "Notes", "3", "2026-12-07 10:30", "2026-12-07 12:00"));
 
         fixture.click(EDIT, () -> true);
 
-        assertEquals(List.of("edit 1", "edit 3"), fixture.calls);
+        assertEquals(List.of("edit 1 until 2026-12-07 12:00", "edit 3 until 2026-12-07 12:00"), fixture.calls);
         assertEquals(List.of("", TOO_SMALL), fixture.dialogs.problems);
         assertEquals("2026-12-07 10:30", fixture.dialogs.firstFields.getStartsAt());
+        assertEquals("2026-12-07 11:30", fixture.dialogs.firstFields.getEndsAt());
         assertEquals("2", fixture.dialogs.firstFields.getCapacity());
     }
 
@@ -142,7 +143,7 @@ class EventActionButtonsTest {
 
         /** Rejects a limit of 1 the way the edit use case does, and accepts anything else. */
         private void edit(EditEventInputData input) {
-            calls.add("edit " + input.getCapacityText());
+            calls.add("edit " + input.getCapacityText() + " until " + input.getEndsAtLocalText());
             String problem = "";
             if ("1".equals(input.getCapacityText())) {
                 problem = TOO_SMALL;

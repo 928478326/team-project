@@ -144,6 +144,14 @@ public final class InMemoryEventDataAccess
     }
 
     @Override
+    public void saveEventWithOrganizer(Event event, Instant joinedAt) {
+        synchronized (store) {
+            store.putEvent(event);
+            store.putParticipation(new Participation(event.getCreatorId(), event.getEventId(), joinedAt));
+        }
+    }
+
+    @Override
     public Optional<Event> findEventById(String eventId) {
         synchronized (store) {
             return Optional.ofNullable(store.eventsById().get(eventId));
@@ -184,7 +192,8 @@ public final class InMemoryEventDataAccess
         }
         else {
             store.putParticipation(new Participation(userId, eventId, now));
-            result = new JoinAttemptResult(JoinEventDataAccessInterface.Outcome.JOINED, count + 1, capacity, now);
+            result = new JoinAttemptResult(JoinEventDataAccessInterface.Outcome.JOINED, count + 1, capacity, now,
+                    event, participantIds(eventId));
         }
         return result;
     }
@@ -193,24 +202,15 @@ public final class InMemoryEventDataAccess
     public LeaveAttemptResult leaveAtomically(String userId, String eventId, Instant now) {
         synchronized (store) {
             final Event event = store.eventsById().get(eventId);
-            final LeaveEventDataAccessInterface.Outcome outcome;
-            if (event == null) {
-                outcome = LeaveEventDataAccessInterface.Outcome.EVENT_NOT_FOUND;
+            final String key = InMemoryCampusBuddyStore.participationKey(userId, eventId);
+            final LeaveEventDataAccessInterface.Outcome outcome = EventChangeRules.leave(event,
+                    store.participationsByKey().containsKey(key), userId, now);
+            List<String> remaining = List.of();
+            if (outcome == LeaveEventDataAccessInterface.Outcome.LEFT) {
+                store.participationsByKey().remove(key);
+                remaining = participantIds(eventId);
             }
-            else if (event.isCancelled()) {
-                outcome = LeaveEventDataAccessInterface.Outcome.CANCELLED;
-            }
-            else if (event.hasStartedAt(now)) {
-                outcome = LeaveEventDataAccessInterface.Outcome.ALREADY_STARTED;
-            }
-            else if (store.participationsByKey().remove(InMemoryCampusBuddyStore.participationKey(userId,
-                    eventId)) == null) {
-                outcome = LeaveEventDataAccessInterface.Outcome.NOT_JOINED;
-            }
-            else {
-                outcome = LeaveEventDataAccessInterface.Outcome.LEFT;
-            }
-            return new LeaveAttemptResult(outcome, event);
+            return new LeaveAttemptResult(outcome, event, remaining);
         }
     }
 
@@ -224,7 +224,7 @@ public final class InMemoryEventDataAccess
             List<String> notified = List.of();
             if (outcome == EditEventDataAccessInterface.Outcome.UPDATED) {
                 store.putEvent(stored.withDetails(edited.getTitle(), edited.getDescription(),
-                        edited.getCapacity(), edited.getStartsAt()));
+                        edited.getCapacity(), edited.getStartsAt(), edited.getEndsAt()));
                 notified = joined;
             }
             return new EditAttemptResult(outcome, joined.size(), notified);

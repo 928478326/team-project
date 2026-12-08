@@ -1,8 +1,5 @@
 package app;
 
-import java.time.Instant;
-import java.time.LocalDate;
-import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -14,16 +11,19 @@ import use_case.check_conflicts.ConflictEventSource;
 import use_case.join_event.JoinEventDataAccessInterface;
 import use_case.view_calendar.ViewCalendarDataAccessInterface;
 
-/** Adapts existing event query ports without coupling the use-case packages. */
+/**
+ * Adapts existing event query ports without coupling the use-case packages.
+ *
+ * <p>Every event has an end: the one its organizer chose, or {@link Event#DEFAULT_DURATION} after the
+ * start for an older event saved without one.
+ */
 final class ConflictEventSources implements ConflictEventSource {
     private final JoinEventDataAccessInterface events;
     private final ViewCalendarDataAccessInterface calendar;
-    private final ZoneId zone;
 
-    ConflictEventSources(JoinEventDataAccessInterface events, ViewCalendarDataAccessInterface calendar, ZoneId zone) {
+    ConflictEventSources(JoinEventDataAccessInterface events, ViewCalendarDataAccessInterface calendar) {
         this.events = events;
         this.calendar = calendar;
-        this.zone = zone;
     }
 
     @Override
@@ -31,20 +31,27 @@ final class ConflictEventSources implements ConflictEventSource {
         return events.findEventById(eventId).map(ConflictEventSources::fromEvent);
     }
 
+    /**
+     * Lists the joined events that could overlap the target: those starting before it ends and at most
+     * {@link Event#MAX_DURATION} before it starts, since no event lasts longer.
+     *
+     * @param userId student whose joined events are checked
+     * @param target event the student is about to join, with its end
+     * @return joined events that may overlap the target
+     */
     @Override
     public List<ConflictEvent> findJoinedCandidates(String userId, ConflictEvent target) {
-        final LocalDate date = target.getWindow().getStart().atZone(zone).toLocalDate();
-        final Instant start = date.atStartOfDay(zone).toInstant();
-        final Instant end = date.plusDays(1).atStartOfDay(zone).toInstant();
+        final TimeWindow window = target.getWindow();
         final List<ConflictEvent> candidates = new ArrayList<>();
-        for (Event event : calendar.findJoinedEventsBetween(userId, start, end)) {
+        for (Event event : calendar.findJoinedEventsBetween(userId, window.getStart().minus(Event.MAX_DURATION),
+                window.getEnd())) {
             candidates.add(fromEvent(event));
         }
         return candidates;
     }
 
     private static ConflictEvent fromEvent(Event event) {
-        // PR #23 stores startsAt only; do not pretend the event lasts for an arbitrary duration.
-        return new ConflictEvent(event.getEventId(), event.getTitle(), new TimeWindow(event.getStartsAt(), null));
+        return new ConflictEvent(event.getEventId(), event.getTitle(),
+                new TimeWindow(event.getStartsAt(), event.getEndsAt()));
     }
 }

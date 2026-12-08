@@ -21,15 +21,15 @@ class InMemoryBuddyRatingTest {
     private static final String EVENT = "e-midterm-hotpot";
     private final InMemoryCampusBuddyStore store = InMemoryCampusBuddyStore.createSeeded(password -> "demo-hash");
     private final InMemoryRatingDataAccess ratings = new InMemoryRatingDataAccess(store);
-    private final Instant start = store.eventsById().get(EVENT).getStartsAt();
+    private final Instant end = store.eventsById().get(EVENT).getEndsAt();
 
     @Test
-    void sharedEventBecomesRateableAtItsStart() {
-        final Instant before = start.minusMillis(1);
+    void sharedEventBecomesRateableAtItsEnd() {
+        final Instant before = end.minusMillis(1);
         assertTrue(ratings.findRateableBuddies(GRACIE, before).isEmpty());
         assertFalse(ratings.saveIfEligible(new BuddyRating(GRACIE, HENRY, EVENT, 4, true, "", before)));
-        assertFalse(ratings.saveIfEligible(new BuddyRating(GRACIE, "u-james", EVENT, 4, true, "", start)));
-        final List<RateableBuddyItem> peers = ratings.findRateableBuddies(GRACIE, start);
+        assertFalse(ratings.saveIfEligible(new BuddyRating(GRACIE, "u-james", EVENT, 4, true, "", end)));
+        final List<RateableBuddyItem> peers = ratings.findRateableBuddies(GRACIE, end);
         assertEquals(Set.of(HENRY, "u-alex"),
                 peers.stream().map(RateableBuddyItem::getBuddyUserId).collect(Collectors.toSet()));
         assertTrue(peers.stream().noneMatch(RateableBuddyItem::isAlreadyRated));
@@ -39,7 +39,7 @@ class InMemoryBuddyRatingTest {
     void aCancelledMeetupIsNeverRateable() {
         store.putEvent(store.eventsById().get(EVENT).cancel());
 
-        for (Instant asOf : List.of(start.minusSeconds(3600), start, start.plusSeconds(3600))) {
+        for (Instant asOf : List.of(end.minusSeconds(3600), end, end.plusSeconds(3600))) {
             assertTrue(ratings.findRateableBuddies(GRACIE, asOf).isEmpty());
             assertFalse(ratings.saveIfEligible(new BuddyRating(GRACIE, HENRY, EVENT, 4, true, "", asOf)));
         }
@@ -48,9 +48,9 @@ class InMemoryBuddyRatingTest {
     @Test
     void noMeetingCompletesOnlyMySurveyAndRemovesMyPriorScore() {
         final InMemoryRecommendationDataAccess history = new InMemoryRecommendationDataAccess(store);
-        assertTrue(ratings.saveIfEligible(new BuddyRating(GRACIE, HENRY, EVENT, 4, true, "Met", start)));
-        assertTrue(ratings.saveIfEligible(new BuddyRating(GRACIE, HENRY, EVENT, MeetupFeedback.notMet(), start)));
-        final RateableBuddyItem answer = ratings.findRateableBuddies(GRACIE, start).stream()
+        assertTrue(ratings.saveIfEligible(new BuddyRating(GRACIE, HENRY, EVENT, 4, true, "Met", end)));
+        assertTrue(ratings.saveIfEligible(new BuddyRating(GRACIE, HENRY, EVENT, MeetupFeedback.notMet(), end)));
+        final RateableBuddyItem answer = ratings.findRateableBuddies(GRACIE, end).stream()
                 .filter(peer -> HENRY.equals(peer.getBuddyUserId())).findFirst().orElseThrow();
         assertTrue(answer.isAnswered());
         assertFalse(answer.hasMet());
@@ -60,15 +60,15 @@ class InMemoryBuddyRatingTest {
 
     @Test
     void recommendationReaderSeesTheLatestRatingAndTheOtherAuthorsOriginalRating() {
-        final BuddyRating original = new BuddyRating(GRACIE, HENRY, EVENT, 2, false, "", start);
-        final BuddyRating edited = new BuddyRating(GRACIE, HENRY, EVENT, 5, true, "Great study partner", start);
+        final BuddyRating original = new BuddyRating(GRACIE, HENRY, EVENT, 2, false, "", end);
+        final BuddyRating edited = new BuddyRating(GRACIE, HENRY, EVENT, 5, true, "Great study partner", end);
         assertTrue(ratings.saveIfEligible(original));
         assertTrue(ratings.saveIfEligible(edited));
         final List<BuddyRating> feedback = new InMemoryRecommendationDataAccess(store).findAllRatings();
         assertEquals(2, feedback.size());
         assertTrue(feedback.contains(edited));
         assertTrue(feedback.stream().anyMatch(rating -> HENRY.equals(rating.getRaterId())));
-        final RateableBuddyItem row = ratings.findRateableBuddies(GRACIE, start).stream()
+        final RateableBuddyItem row = ratings.findRateableBuddies(GRACIE, end).stream()
                 .filter(peer -> HENRY.equals(peer.getBuddyUserId())).findFirst().orElseThrow();
         assertEquals(edited.getScore(), row.getExistingScore());
         assertEquals(edited.getComment(), row.getExistingComment());

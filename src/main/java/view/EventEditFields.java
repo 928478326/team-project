@@ -15,12 +15,14 @@ final class EventEditFields {
     private final String description;
     private final String capacity;
     private final String startsAt;
+    private final String endsAt;
 
-    EventEditFields(String title, String description, String capacity, String startsAt) {
+    EventEditFields(String title, String description, String capacity, String startsAt, String endsAt) {
         this.title = title;
         this.description = description;
         this.capacity = capacity;
         this.startsAt = startsAt;
+        this.endsAt = endsAt;
     }
 
     /**
@@ -31,7 +33,7 @@ final class EventEditFields {
      */
     static EventEditFields of(EventRow row) {
         return new EventEditFields(row.getTitle(), row.getDescription(), String.valueOf(row.getCapacity()),
-                START_FORMAT.format(row.getStartsAt()));
+                START_FORMAT.format(row.getStartsAt()), START_FORMAT.format(row.getEndsAt()));
     }
 
     String getTitle() {
@@ -48,5 +50,9 @@ final class EventEditFields {
 
     String getStartsAt() {
         return startsAt;
+    }
+
+    String getEndsAt() {
+        return endsAt;
     }
 }

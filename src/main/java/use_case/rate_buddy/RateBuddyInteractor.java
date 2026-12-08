@@ -47,7 +47,7 @@ public final class RateBuddyInteractor implements RateBuddyInputBoundary {
         final BuddyRating rating = new BuddyRating(input.getRaterId(), input.getRateeId(), input.getEventId(),
                 input.feedback(), clock.instant());
         if (!dataAccess.saveIfEligible(rating)) {
-            throw new IllegalArgumentException("You can only rate someone from a shared event that has started.");
+            throw new IllegalArgumentException("You can only rate someone from a shared event that has ended.");
         }
         String message = "Rating saved.";
         if (!rating.getFeedback().hasMet()) {

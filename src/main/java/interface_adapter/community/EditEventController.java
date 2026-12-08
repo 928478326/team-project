@@ -27,6 +27,7 @@ public final class EditEventController {
      * @param description raw description text
      * @param capacityText raw capacity text
      * @param startsAtLocalText raw start time text in Toronto time
+     * @param endsAtLocalText raw end time text in Toronto time
      */
     public void execute(
             String userId,
@@ -34,8 +35,9 @@ public final class EditEventController {
             String title,
             String description,
             String capacityText,
-            String startsAtLocalText) {
+            String startsAtLocalText,
+            String endsAtLocalText) {
         interactor.execute(new EditEventInputData(
-                userId, eventId, title, description, capacityText, startsAtLocalText));
+                userId, eventId, title, description, capacityText, startsAtLocalText, endsAtLocalText));
     }
 }

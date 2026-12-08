@@ -44,6 +44,7 @@ class MeetupRankingTest {
     private static final String EVENT = "study-meetup";
     private static final String TIME = "MON 09:00-12:00";
     private static final Instant START = Instant.parse("2026-11-30T13:00:00Z");
+    private static final Instant ENDS = START.plusSeconds(60);
 
     @Test
     void likedProfilesStayBrowsableUntilEitherStudentWithdraws(@TempDir Path folder) throws IOException {
@@ -242,7 +243,7 @@ class MeetupRankingTest {
     }
 
     private static void meetup(SqliteDataAccessBundle data, String peer) {
-        data.createEventDataAccess().saveEvent(new Event(EVENT, "study", VIEWER, "Study", "", 3, START));
+        data.createEventDataAccess().saveEvent(new Event(EVENT, "study", VIEWER, "Study", "", 3, START).endingAt(ENDS));
         for (String id : List.of(VIEWER, peer)) {
             data.joinEventDataAccess().joinAtomically(id, EVENT, START.minusSeconds(60));
         }
@@ -264,7 +265,7 @@ class MeetupRankingTest {
     private static void answer(SqliteDataAccessBundle data, String owner, String peer, String again, String focus) {
         final var model = new BuddyRatingViewModel();
         final var interactor = new RateBuddyInteractor(data.rateBuddyDataAccess(), new RateBuddyPresenter(model),
-                Clock.fixed(START.plusSeconds(60), ZoneOffset.UTC));
+                Clock.fixed(ENDS, ZoneOffset.UTC));
         new RateBuddyController(interactor).execute(owner, peer, EVENT,
                 new RateBuddyController.Answers(true, 4, again, focus, "", ""));
         assertEquals("", model.getState().getErrorMessage());

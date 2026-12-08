@@ -25,9 +25,11 @@ import use_case.cancel_event.CancelEventDataAccessInterface.CancelAttemptResult;
 import use_case.edit_event.EditEventDataAccessInterface;
 import use_case.edit_event.EditEventDataAccessInterface.EditAttemptResult;
 import use_case.join_event.JoinEventDataAccessInterface;
+import use_case.join_event.JoinEventDataAccessInterface.JoinAttemptResult;
 import use_case.leave_event.LeaveEventDataAccessInterface;
+import use_case.leave_event.LeaveEventDataAccessInterface.LeaveAttemptResult;
 
-/** The in-memory and SQLite stores give the same edit and cancel outcomes (LSP). */
+/** The in-memory and SQLite stores give the same publish, leave, edit and cancel outcomes (LSP). */
 class EventChangeStoresTest {
     private static final ZoneId TORONTO = ZoneId.of("America/Toronto");
     private static final Instant NOW = ZonedDateTime.of(2026, 11, 24, 12, 0, 0, 0, TORONTO).toInstant();
@@ -100,10 +102,16 @@ class EventChangeStoresTest {
         assertEquals(Community.STUDY_ID, stored.getCommunityId());
 
         assertEquals(EditEventDataAccessInterface.Outcome.UNCHANGED, edit.updateAtomically(stored, NOW).getOutcome());
+        final Event longer = stored.withDetails(stored.getTitle(), stored.getDescription(), 2, later,
+                later.plusSeconds(3 * 3600));
+        assertEquals(EditEventDataAccessInterface.Outcome.UPDATED, edit.updateAtomically(longer, NOW).getOutcome());
+        assertEquals(longer.getEndsAt(), edit.findEventById(EVENT).orElseThrow().getEndsAt());
         assertEquals(EditEventDataAccessInterface.Outcome.START_NOT_IN_FUTURE,
-                edit.updateAtomically(stored.withDetails("Moved", "", 2, NOW), NOW).getOutcome());
+                edit.updateAtomically(stored.withDetails("Moved", "", 2, NOW, NOW.plusSeconds(3600)), NOW)
+                        .getOutcome());
         assertEquals(EditEventDataAccessInterface.Outcome.ALREADY_STARTED,
-                edit.updateAtomically(stored.withDetails("Late", "", 2, later.plusSeconds(60)), later).getOutcome());
+                edit.updateAtomically(stored.withDetails("Late", "", 2, later.plusSeconds(60), later.plusSeconds(3600)),
+                        later).getOutcome());
         assertEquals(EditEventDataAccessInterface.Outcome.EVENT_NOT_FOUND,
                 edit.updateAtomically(event(MISSING), NOW).getOutcome());
     }
@@ -127,12 +135,100 @@ class EventChangeStoresTest {
         assertEquals(LeaveEventDataAccessInterface.Outcome.CANCELLED,
                 bundle.leaveEventDataAccess().leaveAtomically(FIRST, EVENT, NOW).getOutcome());
         assertEquals(EditEventDataAccessInterface.Outcome.CANCELLED,
-                bundle.editEventDataAccess().updateAtomically(event(EVENT).withDetails("New", "", 2, START), NOW)
+                bundle.editEventDataAccess()
+                        .updateAtomically(event(EVENT).withDetails("New", "", 2, START, AFTER_START), NOW)
                         .getOutcome());
         assertEquals(JoinEventDataAccessInterface.Outcome.EVENT_CLOSED,
                 bundle.joinEventDataAccess().joinAtomically(ORGANIZER, EVENT, NOW).getOutcome());
         assertEquals(CancelEventDataAccessInterface.Outcome.EVENT_NOT_FOUND,
                 cancel.cancelAtomically(MISSING, NOW).getOutcome());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {MEMORY, SQLITE})
+    void publishingJoinsTheOrganizerWhoCanNeitherJoinAgainNorLeave(String kind) {
+        final DataAccessBundle bundle = open(kind);
+        bundle.createEventDataAccess().saveEventWithOrganizer(event(EVENT), NOW);
+
+        assertEquals(1, bundle.browseEventsDataAccess().countParticipants(EVENT));
+        assertEquals(List.of(EVENT), bundle.viewCalendarDataAccess()
+                .findJoinedEventsBetween(ORGANIZER, NOW, AFTER_START).stream().map(Event::getEventId)
+                .collect(Collectors.toList()));
+        assertEquals(JoinEventDataAccessInterface.Outcome.ALREADY_JOINED,
+                bundle.joinEventDataAccess().joinAtomically(ORGANIZER, EVENT, NOW).getOutcome());
+        assertEquals(LeaveEventDataAccessInterface.Outcome.ORGANIZER,
+                bundle.leaveEventDataAccess().leaveAtomically(ORGANIZER, EVENT, NOW).getOutcome());
+
+        assertEquals(JoinEventDataAccessInterface.Outcome.JOINED,
+                bundle.joinEventDataAccess().joinAtomically(FIRST, EVENT, NOW).getOutcome());
+        assertEquals(LeaveEventDataAccessInterface.Outcome.LEFT,
+                bundle.leaveEventDataAccess().leaveAtomically(FIRST, EVENT, NOW).getOutcome());
+        assertEquals(LeaveEventDataAccessInterface.Outcome.NOT_JOINED,
+                bundle.leaveEventDataAccess().leaveAtomically(FIRST, EVENT, NOW).getOutcome());
+        assertEquals(1, bundle.browseEventsDataAccess().countParticipants(EVENT));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {MEMORY, SQLITE})
+    void aChosenEndIsKeptAndShownWithTheEvent(String kind) {
+        final DataAccessBundle bundle = open(kind);
+        final Instant end = START.plusSeconds(5 * 3600);
+        bundle.createEventDataAccess().saveEventWithOrganizer(event(EVENT).endingAt(end), NOW);
+
+        assertEquals(end, bundle.editEventDataAccess().findEventById(EVENT).orElseThrow().getEndsAt());
+        assertEquals(List.of(end), bundle.viewCalendarDataAccess().findJoinedEventsBetween(ORGANIZER, NOW, end)
+                .stream().map(Event::getEndsAt).collect(Collectors.toList()));
+        assertTrue(bundle.agendaEventsDataAccess().findUpcomingEvents(ORGANIZER, NOW, true).stream()
+                .anyMatch(item -> end.equals(item.getEndsAt())));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {MEMORY, SQLITE})
+    void ratingsOpenWhenTheEventEnds(String kind) {
+        final DataAccessBundle bundle = open(kind);
+        final Instant end = START.plusSeconds(3 * 3600);
+        bundle.createEventDataAccess().saveEventWithOrganizer(event(EVENT).endingAt(end), NOW);
+        bundle.joinEventDataAccess().joinAtomically(FIRST, EVENT, NOW);
+        final Instant justBefore = end.minusMillis(1);
+
+        assertTrue(bundle.viewRateableBuddiesDataAccess().findRateableBuddies(FIRST, justBefore).isEmpty());
+        assertFalse(bundle.rateBuddyDataAccess().saveIfEligible(
+                new BuddyRating(FIRST, ORGANIZER, EVENT, SCORE, true, "", justBefore)));
+        assertEquals(List.of(ORGANIZER), bundle.viewRateableBuddiesDataAccess().findRateableBuddies(FIRST, end)
+                .stream().map(item -> item.getBuddyUserId()).collect(Collectors.toList()));
+        assertTrue(bundle.rateBuddyDataAccess().saveIfEligible(
+                new BuddyRating(FIRST, ORGANIZER, EVENT, SCORE, true, "", end)));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {MEMORY, SQLITE})
+    void joiningAndLeavingReportEveryoneGoingAfterwards(String kind) {
+        final DataAccessBundle bundle = open(kind);
+        bundle.createEventDataAccess().saveEventWithOrganizer(event(EVENT), NOW);
+
+        final JoinAttemptResult joined = bundle.joinEventDataAccess().joinAtomically(FIRST, EVENT, NOW.plusSeconds(1));
+        assertEquals(EVENT, joined.getEvent().orElseThrow().getEventId());
+        assertEquals(List.of(ORGANIZER, FIRST), joined.getParticipantIds());
+        bundle.joinEventDataAccess().joinAtomically(SECOND, EVENT, NOW.plusSeconds(2));
+        final LeaveAttemptResult left = bundle.leaveEventDataAccess().leaveAtomically(FIRST, EVENT, NOW);
+        assertEquals(LeaveEventDataAccessInterface.Outcome.LEFT, left.getOutcome());
+        assertEquals(List.of(ORGANIZER, SECOND), left.getParticipantIds());
+
+        assertTrue(bundle.joinEventDataAccess().joinAtomically(SECOND, EVENT, NOW).getParticipantIds().isEmpty());
+        assertTrue(bundle.leaveEventDataAccess().leaveAtomically(FIRST, EVENT, NOW).getParticipantIds().isEmpty());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {MEMORY, SQLITE})
+    void anOrganizerWhoNeverJoinedAnOlderEventIsToldTheyHaveNotJoined(String kind) {
+        final DataAccessBundle bundle = open(kind);
+        publishAndJoin(bundle, EVENT, FIRST);
+        assertEquals(LeaveEventDataAccessInterface.Outcome.NOT_JOINED,
+                bundle.leaveEventDataAccess().leaveAtomically(ORGANIZER, EVENT, NOW).getOutcome());
+        assertEquals(JoinEventDataAccessInterface.Outcome.JOINED,
+                bundle.joinEventDataAccess().joinAtomically(ORGANIZER, EVENT, NOW).getOutcome());
+        assertEquals(LeaveEventDataAccessInterface.Outcome.ORGANIZER,
+                bundle.leaveEventDataAccess().leaveAtomically(ORGANIZER, EVENT, NOW).getOutcome());
     }
 
     @ParameterizedTest

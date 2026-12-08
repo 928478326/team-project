@@ -5,12 +5,12 @@ import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Locale;
 import java.util.Objects;
 import java.util.concurrent.Executor;
 
 import interface_adapter.SessionState;
 import interface_adapter.SessionViewModel;
+import interface_adapter.community.BrowseEventsPresenter;
 import use_case.view_calendar.ViewCalendarOutputBoundary;
 import use_case.view_calendar.ViewCalendarOutputData;
 
@@ -28,9 +28,6 @@ import use_case.view_calendar.ViewCalendarOutputData;
  */
 public final class ViewCalendarPresenter implements ViewCalendarOutputBoundary {
 
-    /** Example: {@code Thu Dec 3, 14:00}. English names regardless of the computer's language. */
-    private static final DateTimeFormatter EVENT_FORMATTER =
-            DateTimeFormatter.ofPattern("EEE MMM d, HH:mm", Locale.ENGLISH);
     private static final DateTimeFormatter TIME_FORMATTER = DateTimeFormatter.ofPattern("HH:mm");
 
     private final CalendarViewModel viewModel;
@@ -113,14 +110,9 @@ public final class ViewCalendarPresenter implements ViewCalendarOutputBoundary {
         final List<CalendarState.CalendarEventRow> eventRows = new ArrayList<>();
         for (ViewCalendarOutputData.CalendarEventItem item : outputData.getEvents()) {
             final ZonedDateTime local = item.getStartsAt().atZone(zone);
-            eventRows.add(
-                    new CalendarState.CalendarEventRow(
-                            item.getEventId(),
-                            local.format(EVENT_FORMATTER),
-                            item.getCommunityName(),
-                            item.getTitle(),
-                            local.getDayOfMonth(),
-                            local.format(TIME_FORMATTER), item.getStartsAt()));
+            eventRows.add(new CalendarState.CalendarEventRow(item,
+                    BrowseEventsPresenter.formatTimeRange(item.getStartsAt(), item.getEndsAt(), zone),
+                    local.getDayOfMonth(), local.format(TIME_FORMATTER)));
         }
         final List<CalendarState.HolidayRow> holidays = new ArrayList<>();
         for (ViewCalendarOutputData.HolidayItem holiday : outputData.getHolidays()) {

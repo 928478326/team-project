@@ -35,8 +35,10 @@ class EditEventInteractorTest {
     private static final String TITLE = "CSC207 Review";
     private static final String NOTES = "Bring notes";
     private static final String START_TEXT = "2026-12-03 14:00";
+    private static final String END_TEXT = "2026-12-03 15:00";
     private static final String NEW_TITLE = "Final review";
     private static final String NEW_START_TEXT = "2026-12-04 15:00";
+    private static final String NEW_END_TEXT = "2026-12-04 17:00";
     private static final String GRACIE = "u-gracie";
     private static final String HENRY = "u-henry";
 
@@ -58,7 +60,8 @@ class EditEventInteractorTest {
     }
 
     private void edit(Instant now, String userId, String title, String capacity, String start) {
-        interactorAt(now).execute(new EditEventInputData(userId, EVENT_ID, title, "Room 2", capacity, start));
+        interactorAt(now).execute(new EditEventInputData(userId, EVENT_ID, title, "Room 2", capacity, start,
+                NEW_END_TEXT));
     }
 
     @Test
@@ -71,6 +74,7 @@ class EditEventInteractorTest {
         assertEquals("Room 2", saved.getDescription());
         assertEquals(6, saved.getCapacity());
         assertEquals(ZonedDateTime.of(2026, 12, 4, 15, 0, 0, 0, TORONTO).toInstant(), saved.getStartsAt());
+        assertEquals(ZonedDateTime.of(2026, 12, 4, 17, 0, 0, 0, TORONTO).toInstant(), saved.getEndsAt());
         assertEquals(EVENT_ID, presenter.success.getEventId());
         assertEquals(NEW_TITLE, presenter.success.getTitle());
         assertEquals(6, presenter.success.getCapacity());
@@ -83,7 +87,8 @@ class EditEventInteractorTest {
 
     @Test
     void savingTheSameDetailsChangesNothing() {
-        interactorAt(NOW).execute(new EditEventInputData(ORGANIZER, EVENT_ID, TITLE, NOTES, "4", START_TEXT));
+        interactorAt(NOW).execute(new EditEventInputData(ORGANIZER, EVENT_ID, TITLE, NOTES, "4", START_TEXT,
+                END_TEXT));
 
         assertEquals("Nothing changed.", presenter.success.getMessage());
         assertEquals(0, presenter.success.getNotifiedCount());
@@ -93,12 +98,15 @@ class EditEventInteractorTest {
 
     @ParameterizedTest
     @CsvSource({
-        "CSC207 Review, New notes, 4, 2026-12-03 14:00",
-        "CSC207 Review, Bring notes, 5, 2026-12-03 14:00",
-        "CSC207 Review, Bring notes, 4, 2026-12-03 15:00"
+        "CSC207 Review, New notes, 4, 2026-12-03 14:00, 2026-12-03 15:00",
+        "CSC207 Review, Bring notes, 5, 2026-12-03 14:00, 2026-12-03 15:00",
+        "CSC207 Review, Bring notes, 4, 2026-12-03 13:00, 2026-12-03 15:00",
+        "CSC207 Review, Bring notes, 4, 2026-12-03 14:00, 2026-12-03 16:00"
     })
-    void changingAnySingleFieldIsSaved(String title, String description, String capacity, String start) {
-        interactorAt(NOW).execute(new EditEventInputData(ORGANIZER, EVENT_ID, title, description, capacity, start));
+    void changingAnySingleFieldIsSaved(String title, String description, String capacity, String start,
+                                       String end) {
+        interactorAt(NOW).execute(new EditEventInputData(ORGANIZER, EVENT_ID, title, description, capacity, start,
+                end));
 
         assertNotNull(events.updated);
         assertTrue(presenter.success.getMessage().startsWith("Saved changes to CSC207 Review."));
@@ -119,13 +127,12 @@ class EditEventInteractorTest {
 
     @Test
     void aStudentWhoJoinsBeforeTheSaveStillCountsAgainstTheNewCapacity() {
-        events.participants.remove(HENRY);
-        events.beforeUpdate = () -> events.participants.add(HENRY);
+        events.beforeUpdate = () -> events.participants.add("u-alex");
 
-        edit(NOW, ORGANIZER, NEW_TITLE, "1", NEW_START_TEXT);
+        edit(NOW, ORGANIZER, NEW_TITLE, "2", NEW_START_TEXT);
 
         assertNull(presenter.success);
-        assertEquals("Capacity cannot be lower than the 2 student(s) who already joined.", presenter.error);
+        assertEquals("Capacity cannot be lower than the 3 student(s) who already joined.", presenter.error);
         assertNull(events.updated);
         assertTrue(notifier.recipients.isEmpty());
     }
@@ -144,7 +151,7 @@ class EditEventInteractorTest {
     void twoIdenticalSavesNotifyTheParticipantsOnce() {
         final RecordingPresenter otherWindow = new RecordingPresenter();
         final EditEventInputData sameEdit =
-                new EditEventInputData(ORGANIZER, EVENT_ID, NEW_TITLE, "Room 2", "6", NEW_START_TEXT);
+                new EditEventInputData(ORGANIZER, EVENT_ID, NEW_TITLE, "Room 2", "6", NEW_START_TEXT, NEW_END_TEXT);
         events.beforeUpdate = () -> interactorAt(NOW, otherWindow).execute(sameEdit);
 
         interactorAt(NOW).execute(sameEdit);
@@ -186,7 +193,8 @@ class EditEventInteractorTest {
         final TickingClock clock = new TickingClock(noon.minusMillis(1));
 
         new EditEventInteractor(events, presenter, notifier, clock, TORONTO)
-                .execute(new EditEventInputData(ORGANIZER, EVENT_ID, TITLE, NOTES, "4", "2026-12-03 12:00"));
+                .execute(new EditEventInputData(ORGANIZER, EVENT_ID, TITLE, NOTES, "4", "2026-12-03 12:00",
+                        "2026-12-03 13:00"));
 
         assertEquals(List.of(noon.minusMillis(1), noon), clock.readings);
         assertNull(presenter.success);
@@ -223,7 +231,8 @@ class EditEventInteractorTest {
 
     @Test
     void anUnknownEventIsRejected() {
-        interactorAt(NOW).execute(new EditEventInputData(ORGANIZER, "e-missing", TITLE, "", "4", START_TEXT));
+        interactorAt(NOW).execute(new EditEventInputData(ORGANIZER, "e-missing", TITLE, "", "4", START_TEXT,
+                END_TEXT));
 
         assertEquals("This event no longer exists.", presenter.error);
     }
@@ -231,7 +240,7 @@ class EditEventInteractorTest {
     @ParameterizedTest
     @CsvSource({"'', e-review", "u-james, ''", "'   ', e-review"})
     void missingIdsAreRejectedBeforeTouchingStorage(String userId, String eventId) {
-        interactorAt(NOW).execute(new EditEventInputData(userId, eventId, TITLE, "", "4", START_TEXT));
+        interactorAt(NOW).execute(new EditEventInputData(userId, eventId, TITLE, "", "4", START_TEXT, END_TEXT));
 
         assertNull(presenter.success);
         assertNotNull(presenter.error);
@@ -244,7 +253,7 @@ class EditEventInteractorTest {
         "Final review, six, 2026-12-04 15:00, Capacity must be a whole number",
         "Final review, 0, 2026-12-04 15:00, Capacity must be a whole number",
         "Final review, 101, 2026-12-04 15:00, Capacity must be a whole number",
-        "Final review, 1, 2026-12-04 15:00, Capacity cannot be lower than the 2 student(s)",
+        "Final review, 1, 2026-12-04 15:00, Capacity must be a whole number from 2 to 100.",
         "Final review, 6, tomorrow afternoon, Enter the start time as yyyy-MM-dd HH:mm",
         "Final review, 6, 2027-03-14 02:30, daylight saving",
         "Final review, 6, 2026-11-20 09:00, The start time must be in the future."
@@ -254,6 +263,22 @@ class EditEventInteractorTest {
 
         assertNull(presenter.success);
         assertTrue(presenter.error.contains(expected), presenter.error);
+        assertNull(events.updated);
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+        "later, Enter the end time as yyyy-MM-dd HH:mm",
+        "2026-12-04 15:00, The end time must be after the start time.",
+        "2026-12-05 15:01, An event can last at most 24 hours.",
+        "2027-03-14 02:30, That end time does not exist in Toronto"
+    })
+    void invalidEndTimesKeepTheEventUnchanged(String end, String expected) {
+        interactorAt(NOW).execute(new EditEventInputData(ORGANIZER, EVENT_ID, NEW_TITLE, "", "6", NEW_START_TEXT,
+                end));
+
+        assertNull(presenter.success);
+        assertTrue(presenter.error.startsWith(expected), presenter.error);
         assertNull(events.updated);
     }
 
