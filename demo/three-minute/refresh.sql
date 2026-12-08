@@ -6,7 +6,8 @@ CREATE TEMP TABLE rehearsal (now INTEGER, friday TEXT);
 INSERT INTO rehearsal SELECT unixepoch(),date('now','localtime','+1 day','weekday 5');
 WITH dates(id, start_time, duration) AS (
   SELECT 'friday-early',unixepoch(friday || ' 16:30','utc'),3600 FROM rehearsal
-  UNION ALL SELECT 'friday-late',unixepoch(friday || ' 19:00','utc'),5400 FROM rehearsal
+  UNION ALL SELECT 'friday-late',unixepoch(friday || ' 19:00','utc'),3600 FROM rehearsal
+  UNION ALL SELECT 'saturday-catan',unixepoch(date(friday,'+1 day') || ' 19:00','utc'),5400 FROM rehearsal
   UNION ALL SELECT 'tennis',now-86400,3600 FROM rehearsal
   UNION ALL SELECT 'study',now+10800,2700 FROM rehearsal
 )
