@@ -20,7 +20,6 @@ import entity.Event;
 import entity.User;
 import use_case.browse_events.BrowseEventsInputData;
 import use_case.join_event.JoinEventDataAccessInterface;
-import use_case.leave_event.LeaveEventDataAccessInterface;
 import use_case.view_agenda.AgendaEvent;
 
 /**
@@ -215,20 +214,17 @@ public final class SqliteEventDataAccess
 
     @Override
     public void saveEvent(Event event) {
-        final String insert = "INSERT INTO events (event_id, community_id, creator_id, title, "
-                + "description, capacity, starts_at_ms, cancelled) VALUES (?, ?, ?, ?, ?, ?, ?, ?)";
-        try (Connection connection = database.openConnection();
-                PreparedStatement sql = connection.prepareStatement(insert)) {
-            final int next = bindStrings(sql, event.getEventId(), event.getCommunityId(), event.getCreatorId(),
-                    event.getTitle(), event.getDescription());
-            sql.setInt(next, event.getCapacity());
-            sql.setLong(next + 1, event.getStartsAt().toEpochMilli());
-            sql.setBoolean(next + 2, event.isCancelled());
-            sql.executeUpdate();
+        try (Connection connection = database.openConnection()) {
+            SqliteEventChanges.insertEvent(connection, event);
         }
         catch (SQLException ex) {
             throw new IllegalStateException("Could not save the event.", ex);
         }
+    }
+
+    @Override
+    public void saveEventWithOrganizer(Event event, Instant joinedAt) {
+        updateAttendance(connection -> SqliteEventChanges.publishIn(connection, event, joinedAt));
     }
 
     @Override
@@ -260,7 +256,7 @@ public final class SqliteEventDataAccess
 
     @Override
     public LeaveAttemptResult leaveAtomically(String userId, String eventId, Instant now) {
-        return updateAttendance(connection -> attemptLeave(connection, userId, eventId, now));
+        return updateAttendance(connection -> SqliteEventChanges.leaveIn(connection, userId, eventId, now));
     }
 
     @Override
@@ -295,34 +291,6 @@ public final class SqliteEventDataAccess
         }
     }
 
-    private static LeaveAttemptResult attemptLeave(Connection connection, String userId, String eventId,
-            Instant now) throws SQLException {
-        final Event event = findEventIn(connection, eventId).orElse(null);
-        final LeaveEventDataAccessInterface.Outcome outcome;
-        if (event == null) {
-            outcome = LeaveEventDataAccessInterface.Outcome.EVENT_NOT_FOUND;
-        }
-        else if (event.isCancelled()) {
-            outcome = LeaveEventDataAccessInterface.Outcome.CANCELLED;
-        }
-        else if (event.hasStartedAt(now)) {
-            outcome = LeaveEventDataAccessInterface.Outcome.ALREADY_STARTED;
-        }
-        else {
-            try (PreparedStatement remove = connection.prepareStatement(
-                    "DELETE FROM participations WHERE user_id=? AND event_id=?")) {
-                bindStrings(remove, userId, eventId);
-                if (remove.executeUpdate() == 1) {
-                    outcome = LeaveEventDataAccessInterface.Outcome.LEFT;
-                }
-                else {
-                    outcome = LeaveEventDataAccessInterface.Outcome.NOT_JOINED;
-                }
-            }
-        }
-        return new LeaveAttemptResult(outcome, event);
-    }
-
     private JoinAttemptResult attemptJoin(Connection connection, String userId, String eventId,
                                           Instant now) throws SQLException {
         final Optional<Event> found = findEventIn(connection, eventId);
@@ -354,8 +322,17 @@ public final class SqliteEventDataAccess
         return result;
     }
 
-    private static void insertParticipation(Connection connection, String userId, String eventId,
-                                            Instant now) throws SQLException {
+    /**
+     * Adds a student to an event.
+     *
+     * @param connection connection holding the write lock
+     * @param userId student joining
+     * @param eventId event ID
+     * @param now when the student joined
+     * @throws SQLException if the row cannot be written
+     */
+    static void insertParticipation(Connection connection, String userId, String eventId,
+                                    Instant now) throws SQLException {
         try (PreparedStatement insert = connection.prepareStatement(
                 "INSERT INTO participations (user_id, event_id, joined_at_ms) VALUES (?, ?, ?)")) {
             final int next = bindStrings(insert, userId, eventId);

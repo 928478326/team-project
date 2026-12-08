@@ -18,6 +18,7 @@ import org.junit.jupiter.params.provider.CsvSource;
 import data_access.in_memory.InMemoryCampusBuddyStore;
 import data_access.in_memory.InMemoryEventDataAccess;
 import entity.Event;
+import entity.Participation;
 
 class CreateEventInteractorTest {
 
@@ -49,16 +50,20 @@ class CreateEventInteractorTest {
     }
 
     @Test
-    void creatorIsNotAutomaticallyJoined() {
+    void creatorJoinsTheirOwnEventWhenPublishing() {
         interactor.execute(new CreateEventInputData(
                 "u-james", "food", "Hotpot", "", "5", "2026-12-10 18:30"));
 
         assertNotNull(presenter.success);
-        assertTrue(store.participationsByKey().isEmpty());
+        assertEquals(1, store.participationsByKey().size());
+        final Participation organizer = store.participationsByKey().get(
+                InMemoryCampusBuddyStore.participationKey("u-james", presenter.success.getEventId()));
+        assertNotNull(organizer);
+        assertEquals(NOW, organizer.getJoinedAt());
     }
 
     @ParameterizedTest
-    @CsvSource({"1", "100"})
+    @CsvSource({"2", "100"})
     void capacityBoundariesAreAccepted(String capacity) {
         interactor.execute(new CreateEventInputData(
                 "u-james", "sports", "Pickup basketball", "", capacity, "2026-12-01 09:00"));
@@ -76,6 +81,7 @@ class CreateEventInteractorTest {
         "u-james, study, Review, abc, 2026-12-03 14:00, non-numeric capacity",
         "u-james, study, Review, 2.5, 2026-12-03 14:00, decimal capacity",
         "u-james, study, Review, 0,   2026-12-03 14:00, capacity below minimum",
+        "u-james, study, Review, 1,   2026-12-03 14:00, no room besides the organizer",
         "u-james, study, Review, 101, 2026-12-03 14:00, capacity above maximum",
         "u-james, study, Review, 4,   2026/12/03 14:00, wrong date format",
         "u-james, study, Review, 4,   2026-02-30 14:00, impossible date",
@@ -104,6 +110,11 @@ class CreateEventInteractorTest {
 
             @Override
             public void saveEvent(Event event) {
+                throw new AssertionError("publishing must add the organizer in the same step");
+            }
+
+            @Override
+            public void saveEventWithOrganizer(Event event, Instant joinedAt) {
                 throw new IllegalStateException("database is locked");
             }
         };
@@ -113,7 +124,7 @@ class CreateEventInteractorTest {
         failing.execute(new CreateEventInputData("u-james", "study", "Review", "", "4", "2026-12-03 14:00"));
 
         assertNull(presenter.success);
-        assertNotNull(presenter.error);
+        assertEquals("Could not save the event. Please try again.", presenter.error);
     }
 
     @ParameterizedTest
@@ -162,6 +173,11 @@ class CreateEventInteractorTest {
 
             @Override
             public void saveEvent(Event event) {
+                throw new AssertionError("must not save when the community check failed");
+            }
+
+            @Override
+            public void saveEventWithOrganizer(Event event, Instant joinedAt) {
                 throw new AssertionError("must not save when the community check failed");
             }
         };

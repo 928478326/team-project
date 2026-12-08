@@ -147,7 +147,7 @@ public final class EditEventInteractor implements EditEventInputBoundary {
     private static String validateCapacity(String capacityText) {
         final String error;
         if (parseCapacity(capacityText).isEmpty()) {
-            error = "Capacity must be a whole number from " + Event.MIN_CAPACITY
+            error = "Capacity must be a whole number from " + Event.MIN_NEW_CAPACITY
                     + " to " + Event.MAX_CAPACITY + ".";
         }
         else {
@@ -303,7 +303,7 @@ public final class EditEventInteractor implements EditEventInputBoundary {
         Optional<Integer> result;
         try {
             final int capacity = Integer.parseInt(capacityText.trim());
-            if (capacity >= Event.MIN_CAPACITY && capacity <= Event.MAX_CAPACITY) {
+            if (capacity >= Event.MIN_NEW_CAPACITY && capacity <= Event.MAX_CAPACITY) {
                 result = Optional.of(capacity);
             }
             else {

@@ -10,7 +10,8 @@ import use_case.leave_event.LeaveEventDataAccessInterface.Outcome;
 /**
  * Interactor implementing the Leave Event use case.
  *
- * <p>A student can leave an event they joined until it starts. Leaving frees the spot at once and
+ * <p>A student can leave an event they joined until it starts. The organizer cannot leave their own
+ * event; they cancel it instead. Leaving frees the spot at once and
  * tells the organizer. If that notice cannot be sent, the student still leaves and is asked to tell
  * the organizer directly, as with editing and cancelling. A cancelled event cannot be left because it
  * no longer takes place.
@@ -91,6 +92,9 @@ public final class LeaveEventInteractor implements LeaveEventInputBoundary {
         }
         else if (outcome == Outcome.NOT_JOINED) {
             problem = "You have not joined this event.";
+        }
+        else if (outcome == Outcome.ORGANIZER) {
+            problem = "You are organizing this event, so you cannot leave it. Cancel the event instead.";
         }
         else if (outcome == Outcome.EVENT_NOT_FOUND) {
             problem = "This event no longer exists.";

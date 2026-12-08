@@ -18,7 +18,8 @@ import entity.Event;
  * Interactor implementing the Create Event use case.
  *
  * <p>Validates the raw form fields, converts the Toronto-local start time to a UTC instant,
- * and saves the event. By team rule the creator is NOT automatically added as a participant.
+ * and saves the event with its organizer as the first participant. The capacity counts the
+ * organizer, so a new event needs room for at least {@value Event#MIN_NEW_CAPACITY} people.
  *
  * <p><b>Owner: Track B (Community &amp; Calendar Lead)</b>
  */
@@ -87,7 +88,7 @@ public final class CreateEventInteractor implements CreateEventInputBoundary {
             error = "Enter an event title.";
         }
         else if (parseCapacity(inputData.getCapacityText()).isEmpty()) {
-            error = "Capacity must be a whole number from " + Event.MIN_CAPACITY
+            error = "Capacity must be a whole number from " + Event.MIN_NEW_CAPACITY
                     + " to " + Event.MAX_CAPACITY + ".";
         }
         else {
@@ -126,7 +127,7 @@ public final class CreateEventInteractor implements CreateEventInputBoundary {
                 toInstant(parseLocalStart(inputData.getStartsAtLocalText()).orElseThrow()));
         boolean saved;
         try {
-            dataAccess.saveEvent(event);
+            dataAccess.saveEventWithOrganizer(event, clock.instant());
             saved = true;
         }
         catch (IllegalStateException ex) {
@@ -159,7 +160,7 @@ public final class CreateEventInteractor implements CreateEventInputBoundary {
         Optional<Integer> result;
         try {
             final int capacity = Integer.parseInt(capacityText.trim());
-            if (capacity >= Event.MIN_CAPACITY && capacity <= Event.MAX_CAPACITY) {
+            if (capacity >= Event.MIN_NEW_CAPACITY && capacity <= Event.MAX_CAPACITY) {
                 result = Optional.of(capacity);
             }
             else {

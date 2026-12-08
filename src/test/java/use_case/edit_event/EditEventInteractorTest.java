@@ -119,13 +119,12 @@ class EditEventInteractorTest {
 
     @Test
     void aStudentWhoJoinsBeforeTheSaveStillCountsAgainstTheNewCapacity() {
-        events.participants.remove(HENRY);
-        events.beforeUpdate = () -> events.participants.add(HENRY);
+        events.beforeUpdate = () -> events.participants.add("u-alex");
 
-        edit(NOW, ORGANIZER, NEW_TITLE, "1", NEW_START_TEXT);
+        edit(NOW, ORGANIZER, NEW_TITLE, "2", NEW_START_TEXT);
 
         assertNull(presenter.success);
-        assertEquals("Capacity cannot be lower than the 2 student(s) who already joined.", presenter.error);
+        assertEquals("Capacity cannot be lower than the 3 student(s) who already joined.", presenter.error);
         assertNull(events.updated);
         assertTrue(notifier.recipients.isEmpty());
     }
@@ -244,7 +243,7 @@ class EditEventInteractorTest {
         "Final review, six, 2026-12-04 15:00, Capacity must be a whole number",
         "Final review, 0, 2026-12-04 15:00, Capacity must be a whole number",
         "Final review, 101, 2026-12-04 15:00, Capacity must be a whole number",
-        "Final review, 1, 2026-12-04 15:00, Capacity cannot be lower than the 2 student(s)",
+        "Final review, 1, 2026-12-04 15:00, Capacity must be a whole number from 2 to 100.",
         "Final review, 6, tomorrow afternoon, Enter the start time as yyyy-MM-dd HH:mm",
         "Final review, 6, 2027-03-14 02:30, daylight saving",
         "Final review, 6, 2026-11-20 09:00, The start time must be in the future."

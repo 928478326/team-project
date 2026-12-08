@@ -251,7 +251,7 @@ public final class CommunityEventsView extends JPanel implements PropertyChangeL
                 controller.execute(owner, selectedRow.getEventId());
                 refreshData();
             }
-        });
+        }, row -> owner.equals(row.getCreatorId()));
     }
 
     /**

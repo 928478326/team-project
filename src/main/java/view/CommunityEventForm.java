@@ -32,7 +32,7 @@ final class CommunityEventForm {
     private static final String BLANK_LABEL = " ";
     private static final int DESCRIPTION_ROWS = 3;
     private static final int DEFAULT_CAPACITY = 4;
-    private static final int MIN_CAPACITY = 1;
+    private static final int MIN_CAPACITY = 2;
     private static final int MAX_CAPACITY = 100;
     private static final int DEFAULT_START_HOUR = 19;
     private static final ZoneId TORONTO = ZoneId.of("America/Toronto");
@@ -67,7 +67,8 @@ final class CommunityEventForm {
         addFormRow(form, gbc, "Community", createCommunityCombo);
         addFormRow(form, gbc, "Title", titleField);
         addFormRow(form, gbc, "Description (optional)", new JScrollPane(descriptionArea));
-        addFormRow(form, gbc, "Max people (" + MIN_CAPACITY + "-" + MAX_CAPACITY + ")", capacitySpinner);
+        addFormRow(form, gbc, "Max people, including you (" + MIN_CAPACITY + "-" + MAX_CAPACITY + ")",
+                capacitySpinner);
         addFormRow(form, gbc, "Starts at (yyyy-MM-dd HH:mm, Toronto)", startsAtField);
 
         gbc.fill = GridBagConstraints.NONE;

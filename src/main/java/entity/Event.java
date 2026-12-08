@@ -14,6 +14,11 @@ public final class Event {
 
     /** Minimum allowed participant capacity for any event. */
     public static final int MIN_CAPACITY = 1;
+    /**
+     * Minimum capacity when an event is published or edited. The organizer takes one spot, so an
+     * event needs room for at least one more student. Older events may still hold capacity 1.
+     */
+    public static final int MIN_NEW_CAPACITY = 2;
     /** Maximum allowed participant capacity for MVP events. */
     public static final int MAX_CAPACITY = 100;
 

@@ -63,13 +63,15 @@ class LeaveEventInteractorTest {
     }
 
     @Test
-    void anOrganizerWhoJoinedTheirOwnEventIsNotNotified() {
+    void theOrganizerCannotLeaveTheirOwnEvent() {
         events.join(ORGANIZER, EVENT_ID);
 
         interactorAt(NOW).execute(new LeaveEventInputData(ORGANIZER, EVENT_ID));
 
-        assertEquals(LEFT, presenter.success.getMessage());
-        assertFalse(events.hasJoined(ORGANIZER, EVENT_ID));
+        assertNull(presenter.success);
+        assertEquals("You are organizing this event, so you cannot leave it. Cancel the event instead.",
+                presenter.error);
+        assertTrue(events.hasJoined(ORGANIZER, EVENT_ID));
         assertTrue(notifier.leavers.isEmpty());
     }
 
@@ -211,11 +213,15 @@ class LeaveEventInteractorTest {
             else if (event.hasStartedAt(now)) {
                 outcome = Outcome.ALREADY_STARTED;
             }
-            else if (participations.remove(userId + "|" + eventId)) {
-                outcome = Outcome.LEFT;
+            else if (!participations.contains(userId + "|" + eventId)) {
+                outcome = Outcome.NOT_JOINED;
+            }
+            else if (event.isOrganizer(userId)) {
+                outcome = Outcome.ORGANIZER;
             }
             else {
-                outcome = Outcome.NOT_JOINED;
+                participations.remove(userId + "|" + eventId);
+                outcome = Outcome.LEFT;
             }
             return new LeaveAttemptResult(outcome, event);
         }

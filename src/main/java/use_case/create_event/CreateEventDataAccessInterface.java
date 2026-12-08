@@ -1,5 +1,7 @@
 package use_case.create_event;
 
+import java.time.Instant;
+
 import entity.Event;
 
 /**
@@ -16,10 +18,19 @@ public interface CreateEventDataAccessInterface {
     boolean communityExists(String communityId);
 
     /**
-     * Persists a newly created {@link Event}.
-     * Note: by team rule, creating an event does NOT auto-insert a Participation for the creator.
+     * Stores an event as it is, without adding anyone to it. Used to seed demo and test data.
      *
      * @param event validated event entity
      */
     void saveEvent(Event event);
+
+    /**
+     * Publishes a new event with its organizer as the first participant, in one atomic step:
+     * either both are stored or neither is.
+     *
+     * @param event validated event entity
+     * @param joinedAt when the organizer joined, normally the publishing time
+     * @throws IllegalStateException if the event could not be stored
+     */
+    void saveEventWithOrganizer(Event event, Instant joinedAt);
 }

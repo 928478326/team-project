@@ -14,9 +14,11 @@ import use_case.cancel_event.CancelEventDataAccessInterface;
 import use_case.cancel_event.CancelEventDataAccessInterface.CancelAttemptResult;
 import use_case.edit_event.EditEventDataAccessInterface;
 import use_case.edit_event.EditEventDataAccessInterface.EditAttemptResult;
+import use_case.leave_event.LeaveEventDataAccessInterface;
+import use_case.leave_event.LeaveEventDataAccessInterface.LeaveAttemptResult;
 
 /**
- * Edit and cancel steps for {@link SqliteEventDataAccess}.
+ * Publish, leave, edit and cancel steps for {@link SqliteEventDataAccess}.
  *
  * <p>Each step receives the connection that already holds SQLite's write lock, the same
  * {@code BEGIN IMMEDIATE} transaction used for joining and leaving, so a join, leave, edit or cancel
@@ -27,7 +29,68 @@ final class SqliteEventChanges {
     private static final String PARTICIPANT_IDS =
             "SELECT user_id FROM participations WHERE event_id = ? ORDER BY joined_at_ms, user_id";
 
+    private static final String INSERT_EVENT = "INSERT INTO events (event_id, community_id, creator_id, title, "
+            + "description, capacity, starts_at_ms, cancelled) VALUES (?, ?, ?, ?, ?, ?, ?, ?)";
+
     private SqliteEventChanges() {
+    }
+
+    /**
+     * Stores an event row as it is.
+     *
+     * @param connection open connection
+     * @param event event to store
+     * @throws SQLException if the row cannot be written
+     */
+    static void insertEvent(Connection connection, Event event) throws SQLException {
+        try (PreparedStatement sql = connection.prepareStatement(INSERT_EVENT)) {
+            final int next = SqliteEventDataAccess.bindStrings(sql, event.getEventId(), event.getCommunityId(),
+                    event.getCreatorId(), event.getTitle(), event.getDescription());
+            sql.setInt(next, event.getCapacity());
+            sql.setLong(next + 1, event.getStartsAt().toEpochMilli());
+            sql.setBoolean(next + 2, event.isCancelled());
+            sql.executeUpdate();
+        }
+    }
+
+    /**
+     * Stores a new event and adds its organizer as the first participant.
+     *
+     * @param connection connection holding the write lock
+     * @param event event to publish
+     * @param joinedAt when the organizer joined
+     * @return the published event
+     * @throws SQLException if either row cannot be written; the caller rolls both back
+     */
+    static Event publishIn(Connection connection, Event event, Instant joinedAt) throws SQLException {
+        insertEvent(connection, event);
+        SqliteEventDataAccess.insertParticipation(connection, event.getCreatorId(), event.getEventId(), joinedAt);
+        return event;
+    }
+
+    /**
+     * Removes a student's participation if the rules allow it.
+     *
+     * @param connection connection holding the write lock
+     * @param userId student leaving
+     * @param eventId event ID
+     * @param now current instant
+     * @return the outcome and the event as stored
+     * @throws SQLException if the event cannot be read or the row cannot be removed
+     */
+    static LeaveAttemptResult leaveIn(Connection connection, String userId, String eventId, Instant now)
+            throws SQLException {
+        final Event event = SqliteEventDataAccess.findEventIn(connection, eventId).orElse(null);
+        final boolean joined = participantIds(connection, eventId).contains(userId);
+        final LeaveEventDataAccessInterface.Outcome outcome = EventChangeRules.leave(event, joined, userId, now);
+        if (outcome == LeaveEventDataAccessInterface.Outcome.LEFT) {
+            try (PreparedStatement remove = connection.prepareStatement(
+                    "DELETE FROM participations WHERE user_id = ? AND event_id = ?")) {
+                SqliteEventDataAccess.bindStrings(remove, userId, eventId);
+                remove.executeUpdate();
+            }
+        }
+        return new LeaveAttemptResult(outcome, event);
     }
 
     /**

@@ -2,6 +2,7 @@ package data_access.sqlite;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.nio.file.Path;
@@ -59,6 +60,16 @@ class SqliteEventChangesTest {
         assertTrue(reopened.cancelEventDataAccess().findEventById(EVENT).orElseThrow().isCancelled());
         assertEquals(Outcome.ALREADY_CANCELLED,
                 reopened.cancelEventDataAccess().cancelAtomically(EVENT, NOW).getOutcome());
+    }
+
+    @Test
+    void publishingForAnUnknownOrganizerSavesNothing() {
+        final SqliteDataAccessBundle bundle = new SqliteDataAccessBundle(dbPath());
+        final Event orphan = new Event(EVENT, Community.STUDY_ID, "u-nobody", "Review", "Notes", CAPACITY, START);
+        assertThrows(IllegalStateException.class,
+                () -> bundle.createEventDataAccess().saveEventWithOrganizer(orphan, NOW));
+        assertTrue(bundle.cancelEventDataAccess().findEventById(EVENT).isEmpty());
+        assertEquals(0, bundle.browseEventsDataAccess().countParticipants(EVENT));
     }
 
     @Test

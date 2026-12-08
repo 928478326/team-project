@@ -22,7 +22,8 @@ public interface LeaveEventDataAccessInterface {
      * <p>Inside that step the stored event is read. A missing event gives {@code EVENT_NOT_FOUND},
      * a cancelled one gives {@code CANCELLED} and one that has started at {@code now} gives
      * {@code ALREADY_STARTED}; in those cases the participation is kept. A student who had not
-     * joined gives {@code NOT_JOINED}. Otherwise the participation is removed, so the spot can be
+     * joined gives {@code NOT_JOINED}, and the organizer gives {@code ORGANIZER} because they host
+     * the event and can only cancel it. Otherwise the participation is removed, so the spot can be
      * taken right away, and the result is {@code LEFT}.
      *
      * @param userId student leaving the event
@@ -40,6 +41,7 @@ public interface LeaveEventDataAccessInterface {
         NOT_JOINED,
         CANCELLED,
         ALREADY_STARTED,
+        ORGANIZER,
         EVENT_NOT_FOUND
     }
 

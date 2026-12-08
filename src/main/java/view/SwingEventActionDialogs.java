@@ -40,7 +40,7 @@ final class SwingEventActionDialogs implements EventActionDialogs {
         form.add(title);
         form.add(new JLabel("Description"));
         form.add(new JScrollPane(description));
-        form.add(new JLabel("Capacity (1-100)"));
+        form.add(new JLabel("Capacity, including you (2-100)"));
         form.add(capacity);
         form.add(new JLabel("Starts at (yyyy-MM-dd HH:mm, Toronto)"));
         form.add(startsAt);

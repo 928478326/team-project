@@ -27,7 +27,7 @@ import use_case.edit_event.EditEventDataAccessInterface.EditAttemptResult;
 import use_case.join_event.JoinEventDataAccessInterface;
 import use_case.leave_event.LeaveEventDataAccessInterface;
 
-/** The in-memory and SQLite stores give the same edit and cancel outcomes (LSP). */
+/** The in-memory and SQLite stores give the same publish, leave, edit and cancel outcomes (LSP). */
 class EventChangeStoresTest {
     private static final ZoneId TORONTO = ZoneId.of("America/Toronto");
     private static final Instant NOW = ZonedDateTime.of(2026, 11, 24, 12, 0, 0, 0, TORONTO).toInstant();
@@ -133,6 +133,43 @@ class EventChangeStoresTest {
                 bundle.joinEventDataAccess().joinAtomically(ORGANIZER, EVENT, NOW).getOutcome());
         assertEquals(CancelEventDataAccessInterface.Outcome.EVENT_NOT_FOUND,
                 cancel.cancelAtomically(MISSING, NOW).getOutcome());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {MEMORY, SQLITE})
+    void publishingJoinsTheOrganizerWhoCanNeitherJoinAgainNorLeave(String kind) {
+        final DataAccessBundle bundle = open(kind);
+        bundle.createEventDataAccess().saveEventWithOrganizer(event(EVENT), NOW);
+
+        assertEquals(1, bundle.browseEventsDataAccess().countParticipants(EVENT));
+        assertEquals(List.of(EVENT), bundle.viewCalendarDataAccess()
+                .findJoinedEventsBetween(ORGANIZER, NOW, AFTER_START).stream().map(Event::getEventId)
+                .collect(Collectors.toList()));
+        assertEquals(JoinEventDataAccessInterface.Outcome.ALREADY_JOINED,
+                bundle.joinEventDataAccess().joinAtomically(ORGANIZER, EVENT, NOW).getOutcome());
+        assertEquals(LeaveEventDataAccessInterface.Outcome.ORGANIZER,
+                bundle.leaveEventDataAccess().leaveAtomically(ORGANIZER, EVENT, NOW).getOutcome());
+
+        assertEquals(JoinEventDataAccessInterface.Outcome.JOINED,
+                bundle.joinEventDataAccess().joinAtomically(FIRST, EVENT, NOW).getOutcome());
+        assertEquals(LeaveEventDataAccessInterface.Outcome.LEFT,
+                bundle.leaveEventDataAccess().leaveAtomically(FIRST, EVENT, NOW).getOutcome());
+        assertEquals(LeaveEventDataAccessInterface.Outcome.NOT_JOINED,
+                bundle.leaveEventDataAccess().leaveAtomically(FIRST, EVENT, NOW).getOutcome());
+        assertEquals(1, bundle.browseEventsDataAccess().countParticipants(EVENT));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {MEMORY, SQLITE})
+    void anOrganizerWhoNeverJoinedAnOlderEventIsToldTheyHaveNotJoined(String kind) {
+        final DataAccessBundle bundle = open(kind);
+        publishAndJoin(bundle, EVENT, FIRST);
+        assertEquals(LeaveEventDataAccessInterface.Outcome.NOT_JOINED,
+                bundle.leaveEventDataAccess().leaveAtomically(ORGANIZER, EVENT, NOW).getOutcome());
+        assertEquals(JoinEventDataAccessInterface.Outcome.JOINED,
+                bundle.joinEventDataAccess().joinAtomically(ORGANIZER, EVENT, NOW).getOutcome());
+        assertEquals(LeaveEventDataAccessInterface.Outcome.ORGANIZER,
+                bundle.leaveEventDataAccess().leaveAtomically(ORGANIZER, EVENT, NOW).getOutcome());
     }
 
     @ParameterizedTest

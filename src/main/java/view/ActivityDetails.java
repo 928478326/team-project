@@ -4,6 +4,7 @@ import java.awt.BorderLayout;
 import java.awt.Dimension;
 import java.awt.Insets;
 import java.util.function.Consumer;
+import java.util.function.Predicate;
 
 import javax.swing.BorderFactory;
 import javax.swing.JButton;
@@ -91,8 +92,8 @@ final class ActivityDetails extends JPanel {
         feedback.setVisible(message != null && !message.isBlank());
     }
 
-    void enableCancellation(Runnable cancel) {
-        attendance.enableCancellation(cancel);
+    void enableCancellation(Runnable cancel, Predicate<EventRow> hosted) {
+        attendance.enableCancellation(cancel, hosted);
     }
 
     /**
