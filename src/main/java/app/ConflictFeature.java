@@ -38,7 +38,7 @@ final class ConflictFeature {
         final ClassTimesPanel panel = installEditor(shell, session, bundle, worker);
         final CheckConflictsViewModel model = new CheckConflictsViewModel();
         final ConflictEventSources events = new ConflictEventSources(bundle.joinEventDataAccess(),
-                bundle.viewCalendarDataAccess(), zone);
+                bundle.viewCalendarDataAccess());
         final CheckConflictsInteractor interactor = new CheckConflictsInteractor(events,
                 bundle.classTimesDataAccess()::load, new CheckConflictsPresenter(model::setState), zone);
         final var controller = new CheckConflictsController(interactor);

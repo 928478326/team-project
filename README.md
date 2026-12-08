@@ -107,7 +107,7 @@ Run `app.Main --demo` for a seeded in-memory campus, or use `--sqlite` to demons
 CSC207H1F LEC0101 | MONDAY | 10:00 | 11:00 | 2026-09-01 | 2026-12-07
 ```
 
-The dates above illustrate the input format; adjust them for the actual demo date. Event records currently have start times but no end times, so the check cannot rule out all possible overlaps. Notifications open the relevant feature page rather than a specific activity, and previously generated event reminders may remain after rescheduling or cancellation.
+The dates above illustrate the input format; adjust them for the actual demo date. Notifications open the relevant feature page rather than a specific activity, and previously generated event reminders may remain after rescheduling or cancellation.
 
 ## Run the account demo
 
@@ -256,7 +256,7 @@ Representative entities from [the entity layer](src/main/java/entity):
 | Entity | Core fields | Domain behavior |
 | --- | --- | --- |
 | `User` | User ID, username, password hash, public/private profiles and internal persona | Normalize identity and return updated immutable profile copies. |
-| `Event` | Event ID, community ID, creator ID, title, capacity, start time, cancellation state | Validate capacity and title; determine whether an event is open, has started or has space; edit or cancel by returning a new value. |
+| `Event` | Event ID, community ID, creator ID, title, capacity, start and end time, cancellation state | Validate capacity, title and end time; determine whether an event is open, has started, has ended or has space; edit or cancel by returning a new value. |
 | `CourseEnrollment` | User ID, course code, lecture and tutorial sections | Normalize and validate course and section identifiers. |
 | `WeeklyClassTime` | Label, weekday, start/end times, first/last dates | Check overlap with an activity window in the given time zone. |
 | `Notification` | Notification ID, owner ID, type, message, target ID, creation time, read state | Validate required fields and return a read copy. |

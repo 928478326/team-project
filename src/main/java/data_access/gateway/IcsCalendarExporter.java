@@ -7,7 +7,6 @@ import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.time.Clock;
-import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
@@ -23,15 +22,12 @@ import use_case.view_calendar.CalendarExportGateway;
  * Google Calendar and Apple Calendar.
  *
  * <p>Times are written in UTC ({@code ...Z}), which every calendar app understands without a
- * separate time-zone definition; the app then shows them in the student's own zone. Events have
- * no end time in CampusBuddy, so each one is exported as {@link #DEFAULT_EVENT_DURATION} long.
+ * separate time-zone definition; the app then shows them in the student's own zone. Each event ends
+ * at its own end time; an older event saved without one ends {@link Event#DEFAULT_DURATION} after it starts.
  *
  * <p><b>Owner: Track B (Community &amp; Calendar Lead)</b>
  */
 public final class IcsCalendarExporter implements CalendarExportGateway {
-
-    /** Length given to every exported event, since CampusBuddy events only have a start time. */
-    public static final Duration DEFAULT_EVENT_DURATION = Duration.ofHours(1);
 
     /** RFC 5545 line terminator. */
     private static final String CRLF = "\r\n";
@@ -113,7 +109,7 @@ public final class IcsCalendarExporter implements CalendarExportGateway {
         line(ics, "UID:" + escapeText(event.getEventId()) + UID_DOMAIN);
         line(ics, "DTSTAMP:" + stamp);
         line(ics, "DTSTART:" + UTC_FORMAT.format(start));
-        line(ics, "DTEND:" + UTC_FORMAT.format(start.plus(DEFAULT_EVENT_DURATION)));
+        line(ics, "DTEND:" + UTC_FORMAT.format(event.getEndsAt()));
         line(ics, "SUMMARY:" + escapeText(event.getTitle()));
         if (!event.getDescription().isEmpty()) {
             line(ics, "DESCRIPTION:" + escapeText(event.getDescription()));

@@ -101,6 +101,17 @@ class IcsCalendarExporterTest {
     }
 
     @Test
+    void aChosenEndIsExportedAsTheEnd() {
+        final ZonedDateTime start = ZonedDateTime.of(2026, 12, 3, 22, 0, 0, 0, TORONTO);
+        final Event lateNight = event("e-1", "Stargazing", "", start).endingAt(start.plusHours(3).toInstant());
+
+        final List<String> lines = unfoldedLines(exporter.toIcs(List.of(lateNight), TORONTO));
+
+        assertTrue(lines.contains("DTSTART:20261204T030000Z"));
+        assertTrue(lines.contains("DTEND:20261204T060000Z"));
+    }
+
+    @Test
     void summerTimesUseDaylightSavingOffset() {
         final String ics = exporter.toIcs(
                 List.of(event("e-1", "Picnic", "", ZonedDateTime.of(2026, 7, 1, 12, 0, 0, 0, TORONTO))),
