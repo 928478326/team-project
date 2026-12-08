@@ -8,10 +8,15 @@ import java.time.Clock;
 import java.util.ArrayDeque;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
+import entity.Event;
 import interface_adapter.SessionState;
 import interface_adapter.SessionViewModel;
 import interface_adapter.community.CommunityEventsViewModel;
@@ -50,6 +55,39 @@ class IntentDeliveryTest {
         assertTrue(picks.getState().getEvents().get(0).getExplanation().contains("Matches the stated goal."));
     }
 
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    void ignoresLateRatingsAfterCancellationOrEdit(boolean cancel) {
+        final Clock clock = Clock.systemUTC();
+        final var campus = new InMemoryDataAccessBundle(clock);
+        final var event = new Event("walk", "chill", "host", "Weekly walk", "At the park", 5,
+                clock.instant().plusSeconds(3600));
+        campus.createEventDataAccess().saveEvent(event);
+        final var called = new AtomicBoolean();
+        final var refinement = IntentTestSupport.refinement(signedIn(), (surface, intent, texts) -> {
+            called.set(true);
+            Event changed = event.cancel();
+            if (!cancel) {
+                changed = event.withDetails("Film night", "At the cinema", event.getCapacity(), event.getStartsAt());
+            }
+            campus.createEventDataAccess().saveEvent(changed);
+            return Map.of(0, new Rating(5, "Walk at the park."));
+        });
+        final var picks = new CommunityEventsViewModel();
+        final var deliveries = new AtomicInteger();
+        picks.addPropertyChangeListener(change -> deliveries.incrementAndGet());
+        final var preferences = new ActivityPreferences(Set.of(), "", null);
+        final var feed = new PersonalizedActivityFeed(campus, (owner, now, items) -> {
+            final var walk = items.stream().filter(item -> event.getEventId().equals(item.getEventId()))
+                    .findFirst().orElseThrow();
+            return List.of(new RankedActivity(walk, preferences.match(walk.getCommunityId(), walk.getStartsAt()),
+                    false, 20));
+        }, clock, AppBuilder.TORONTO_ZONE, picks, actor -> true, refinement);
+        feed.execute("u-henry");
+        assertTrue(called.get());
+        assertEquals(1, deliveries.get());
+    }
+
     @Test
     void oldRequestCannotPublishAfterGoalChangeLogoutOrRelogin() {
         final var session = signedIn();
@@ -63,8 +101,9 @@ class IntentDeliveryTest {
         });
         final var refinement = new IntentRefinement(session, ranking, worker::add, ui::add);
         final Runnable submit = () -> {
-            refinement.submit("u-henry", Surface.EVENT, () -> List.of(new IntentOption<>("event", 10, "text")),
-                    rows -> deliveries.incrementAndGet());
+            refinement.submit("u-henry", (policy, goal) -> {
+                return policy.refine(Surface.EVENT, goal, List.of(new IntentOption<>("event", 10, "text")));
+            }, rows -> deliveries.incrementAndGet());
         };
         submit.run();
         session.setRecommendationIntent("a new goal");

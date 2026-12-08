@@ -57,20 +57,25 @@ public final class CommunityDirectoryPresenter {
 
     private void refine(CommunityDirectoryState local, List<RankedCandidate> ordered) {
         final var rows = local.getRows();
-        refinement.submit(local.getActor(), Surface.COMMUNITY, () -> {
+        refinement.submit(local.getActor(), (policy, intent) -> {
             final var evidence = activityEvidence.get();
-            final List<IntentOption<CommunityDirectoryState.Row>> options = new ArrayList<>();
-            for (int index = 0; index < rows.size(); index++) {
-                final var row = rows.get(index);
-                options.add(new IntentOption<>(row, ordered.get(index).getPoints(),
-                        evidence.getOrDefault(row.getId(), "")));
-            }
-            return options;
+            return policy.refine(Surface.COMMUNITY, intent, options(rows, ordered, evidence))
+                    .filter(result -> evidence.equals(activityEvidence.get()));
         }, result -> {
             if (model.getState() == local) {
                 publishRefined(local, result);
             }
         });
+    }
+
+    private static List<IntentOption<CommunityDirectoryState.Row>> options(List<CommunityDirectoryState.Row> rows,
+            List<RankedCandidate> ordered, Map<String, String> evidence) {
+        final List<IntentOption<CommunityDirectoryState.Row>> result = new ArrayList<>();
+        for (int index = 0; index < rows.size(); index++) {
+            final var row = rows.get(index);
+            result.add(new IntentOption<>(row, ordered.get(index).getPoints(), evidence.getOrDefault(row.getId(), "")));
+        }
+        return result;
     }
 
     private void publishRefined(CommunityDirectoryState local, List<IntentOption<CommunityDirectoryState.Row>> result) {

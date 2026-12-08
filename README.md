@@ -191,7 +191,7 @@ sequenceDiagram
 
 ## Track D profile enrichment
 
-Set `CAMPUSBUDDY_LLM_API_KEY` to generate a preference summary with Gemini. Requests contain the selected built-in weekend preset and recognized community IDs. Names, bios, custom weekend text, contact details, UTORids and previous summaries stay in the application.
+Set `CAMPUSBUDDY_LLM_API_KEY` to generate a preference summary with Gemini. For a profile summary, the app sends only the selected built-in weekend preset and recognized community IDs.
 
 Without a key or when the service fails, the app builds the summary locally from the same categories. If no category is selected, the saved summary is preserved. SQLite stores it with the profile across launches.
 
@@ -206,6 +206,8 @@ For a persistence demo, run with `--sqlite`, sign up or log in, and open **Profi
 The [shared recommendation design](docs/shared-recommendation-core.md) describes the behavior signals and score budget available to the event, buddy and community screens.
 
 As a student, I want to find people who share my goals and message the ones who also want to meet me.
+
+Choosing **Public card + buddy matching** allows the app to send your public bio and matching goals to Google Gemini when another student uses **Match with Gemini** to find people. The request labels candidates by number. Details you write in your bio can still identify you. To opt out of future people matching, open **Profile → Edit matching profile** and save **Public card only** or **Private card**.
 
 | Use case | In the app |
 | --- | --- |

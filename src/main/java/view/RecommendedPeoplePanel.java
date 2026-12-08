@@ -62,14 +62,14 @@ final class RecommendedPeoplePanel extends JPanel {
             if (pending == request) {
                 complete(people, error);
                 if (error == null && !people.isEmpty()) {
-                    refine(people, pending);
+                    refine(pending);
                 }
             }
         }, SwingUtilities::invokeLater);
     }
 
-    private void refine(List<PersonRow> people, int pending) {
-        ranking.refine(people, refined -> {
+    private void refine(int pending) {
+        ranking.refine(refined -> {
             if (pending == request) {
                 complete(refined, null);
             }

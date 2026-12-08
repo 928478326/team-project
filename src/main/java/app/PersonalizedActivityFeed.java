@@ -10,6 +10,7 @@ import java.util.stream.Collectors;
 
 import javax.swing.SwingUtilities;
 
+import entity.Event;
 import interface_adapter.community.BrowseEventsController;
 import interface_adapter.community.BrowseEventsPresenter;
 import interface_adapter.community.CommunityEventsState;
@@ -21,6 +22,7 @@ import use_case.intent_ranking.IntentOption;
 import use_case.intent_ranking.TwoStageRanking.Surface;
 import use_case.recommend_events.EventRanking;
 import use_case.recommend_events.RankedActivity;
+import use_case.recommend_events.RecommendEventsDataAccessInterface;
 import use_case.recommend_events.RecommendEventsInputBoundary;
 import use_case.recommend_events.RecommendEventsInteractor;
 import use_case.recommend_events.RecommendEventsOutputBoundary;
@@ -36,17 +38,21 @@ final class PersonalizedActivityFeed implements RecommendEventsInputBoundary, Re
     private final CommunityEventsViewModel target;
     private final IntentRefinement refinement;
     private final Predicate<String> current;
+    private final Clock clock;
+    private final RecommendEventsDataAccessInterface events;
     private int homeRequest;
 
     PersonalizedActivityFeed(DataAccessBundle campus, EventRanking ranking, Clock clock, ZoneId zone,
             CommunityEventsViewModel target, Predicate<String> current, IntentRefinement refinement) {
         this.refinement = refinement;
+        this.clock = clock;
+        events = campus.recommendEventsDataAccess();
         this.target = target;
         this.current = current;
         presenter = new RecommendEventsPresenter(target, zone);
         browse = new BrowseEventsController(new BrowseEventsInteractor(campus.browseEventsDataAccess(),
                 new BrowseEventsPresenter(catalog, zone), clock));
-        rank = output -> new RecommendEventsInteractor(campus.recommendEventsDataAccess(), ranking, output, clock);
+        rank = output -> new RecommendEventsInteractor(events, ranking, output, clock);
     }
 
     @Override
@@ -100,7 +106,10 @@ final class PersonalizedActivityFeed implements RecommendEventsInputBoundary, Re
         presenter.presentFeed(data, local, listing, false);
         if (current.test(data.getActor())) {
             final var displayed = target.getState().getEvents();
-            refinement.submit(data.getActor(), Surface.EVENT, () -> options(ranked), order -> {
+            refinement.submit(data.getActor(), (policy, intent) -> {
+                return policy.refine(Surface.EVENT, intent, options(ranked))
+                        .filter(order -> eventsStillCurrent(ranked));
+            }, order -> {
                 if (current.test(data.getActor()) && target.getState().getEvents() == displayed) {
                     final var picks = order.stream().limit(FEATURED).map(option -> {
                         return option.getItem().withReason(option.getReason());
@@ -109,6 +118,14 @@ final class PersonalizedActivityFeed implements RecommendEventsInputBoundary, Re
                 }
             });
         }
+    }
+
+    private boolean eventsStillCurrent(List<RankedActivity> ranked) {
+        final var byId = events.findEventsByCommunity("ALL").stream()
+                .collect(Collectors.toMap(Event::getEventId, Function.identity()));
+        final var now = clock.instant();
+        return ranked.stream().map(RankedActivity::getEvent)
+                .allMatch(item -> item.matchesOpenEvent(byId.get(item.getEventId()), now));
     }
 
     private static List<IntentOption<RankedActivity>> options(List<RankedActivity> ranked) {

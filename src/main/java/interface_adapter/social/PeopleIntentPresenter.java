@@ -3,6 +3,7 @@ package interface_adapter.social;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -29,15 +30,15 @@ public final class PeopleIntentPresenter {
 
     /**
      * Delivers current public summaries for a still-active list request.
-     * @param local previously delivered eligible people
      * @param display receives the completed list on the event thread
      */
-    public void refine(List<PersonRow> local, Consumer<List<PersonRow>> display) {
+    public void refine(Consumer<List<PersonRow>> display) {
         final String actor = session.getState().getUserId();
         refinement.submit(actor, (ranking, intent) -> {
-            final var options = local.stream().map(PersonRow::option).collect(Collectors.toList());
-            return ranking.refine(Surface.PEOPLE, intent, options)
-                    .map(order -> reconcile(order, discovery.recommendations(actor)));
+            final var options = discovery.recommendations(actor).stream().map(PersonRow::new).map(PersonRow::option)
+                    .collect(Collectors.toList());
+            final var order = ranking.refine(Surface.PEOPLE, intent, options).orElse(options);
+            return Optional.of(reconcile(order, discovery.recommendations(actor)));
         }, display);
     }
 
