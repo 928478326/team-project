@@ -68,7 +68,8 @@ class IntentDeliveryTest {
             called.set(true);
             Event changed = event.cancel();
             if (!cancel) {
-                changed = event.withDetails("Film night", "At the cinema", event.getCapacity(), event.getStartsAt());
+                changed = event.withDetails("Film night", "At the cinema", event.getCapacity(), event.getStartsAt(),
+                        event.getEndsAt());
             }
             campus.createEventDataAccess().saveEvent(changed);
             return Map.of(0, new Rating(5, "Walk at the park."));
