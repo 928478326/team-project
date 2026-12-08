@@ -28,11 +28,15 @@ public final class BuddyDiscoveryFeature {
      * @return the store for ranking, reserving and deciding current introductions
      */
     public static IntroductionStore store(DataAccessBundle campus) {
-        return new IntroductionStore(campus.socialTransactions(), (actor, now, history, candidates) -> {
+        return new IntroductionStore(campus.socialTransactions(), ranker());
+    }
+
+    static IntroductionStore.BuddyRanking ranker() {
+        return (actor, now, history, candidates) -> {
             final var presenter = new BuddyRankingPresenter();
             final var ranker = new RankCandidatesInteractor(history, Clock.fixed(now, ZoneOffset.UTC), presenter);
             ranker.execute(actor, candidates);
-            return presenter.getIds();
-        });
+            return presenter.getCandidates();
+        };
     }
 }

@@ -31,7 +31,7 @@ final class AgendaFeature {
     void install(MainShellView shell, SessionViewModel session, Consumer<String> openEvent, Runnable openForYou) {
         final var picks = new CommunityEventsViewModel();
         final var recommendations = ActivityFeedFeature.personalized(campus, clock, clock.getZone(), picks,
-                actor -> actor.equals(session.getState().getUserId()));
+                actor -> actor.equals(session.getState().getUserId()), session);
         final var view = new CampusAgendaView(shell, session, clock,
                 owner -> controller.load(owner, true), openEvent, picks, openForYou);
         shell.addFeatureTab(view.getViewName(), "Today", view, () -> {

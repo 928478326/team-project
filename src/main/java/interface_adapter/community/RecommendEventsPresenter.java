@@ -40,8 +40,8 @@ public final class RecommendEventsPresenter implements RecommendEventsOutputBoun
             final RecommendEventsOutputData.EventItem item = activity.getEvent();
             final String starts = BrowseEventsPresenter.formatTimeRange(item.getStartsAt(), item.getEndsAt(), zone);
             String reason = explain(activity.getMatch(), item.getCommunityName(), activity.isHistoryMatch());
-            if (online) {
-                reason += " Selected for you by Gemini.";
+            if (!activity.getReason().isEmpty()) {
+                reason += " " + activity.getReason();
             }
             rows.put(item.getEventId(), new CommunityEventsState.EventRow(item, starts, data.getActor(), reason));
         }

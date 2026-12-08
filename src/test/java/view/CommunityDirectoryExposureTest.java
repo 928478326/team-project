@@ -17,6 +17,7 @@ import javax.swing.SwingUtilities;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import app.IntentTestSupport;
 import app.RecommendationHistoryFeature;
 import app.SqliteDataAccessBundle;
 import data_access.social.CommunityCatalogStore;
@@ -80,8 +81,9 @@ class CommunityDirectoryExposureTest {
         final var history = new RecommendationHistoryFeature(campus, clock);
         final var catalog = new CommunityCatalogStore(campus.browseEventsDataAccess()::findAllCommunities,
                 campus.socialTransactions());
+        final var refinement = IntentTestSupport.refinement(session, (surface, intent, texts) -> java.util.Map.of());
         page.setController(new CommunityDirectoryController(new CommunitySuggestionsInteractor(catalog, clock),
-                history::ranker, new CommunityDirectoryPresenter(results)));
+                history::ranker, new CommunityDirectoryPresenter(results, refinement, java.util.Map::of)));
         page.enableImpressions(new VisibleImpressionController(history.impressions(), Surface.COMMUNITY),
                 foreground::get);
         return page;

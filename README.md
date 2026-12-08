@@ -196,7 +196,7 @@ sequenceDiagram
 
 ## Track D profile enrichment
 
-Set `CAMPUSBUDDY_LLM_API_KEY` to generate a preference summary with Gemini. Requests contain the selected built-in weekend preset and recognized community IDs. Names, bios, custom weekend text, contact details, UTORids and previous summaries stay in the application.
+Set `CAMPUSBUDDY_LLM_API_KEY` to generate a preference summary with Gemini. For a profile summary, the app sends only the selected built-in weekend preset and recognized community IDs.
 
 Without a key or when the service fails, the app builds the summary locally from the same categories. If no category is selected, the saved summary is preserved. SQLite stores it with the profile across launches.
 
@@ -212,13 +212,15 @@ The [shared recommendation design](docs/shared-recommendation-core.md) describes
 
 As a student, I want to find people who share my goals and message the ones who also want to meet me.
 
+Choosing **Public card + buddy matching** allows the app to send your public bio and matching goals to Google Gemini when another student uses **Match with Gemini** to find people. The request labels candidates by number. Details you write in your bio can still identify you. To opt out of future people matching, open **Profile → Edit matching profile** and save **Public card only** or **Private card**.
+
 | Use case | In the app |
 | --- | --- |
 | Complete registration | Choose current goals, interests, preferred group formats and card visibility. The options are private, public, or public with matching enabled. Registration resumes here after an interrupted first visit. |
 | Edit a card | Open **Profile → Edit matching profile**. Add an optional bio and up to five JPEG/PNG photos. Click a thumbnail to remove it. Public profiles open within the main window from introductions, messages, course buddies and activity rosters. Use the back button to return to the same person, conversation or activity. |
 | Add private availability | Enter weekly Toronto-time free blocks and an optional preferred meeting place. To preview free time from a UofT timetable, select a PDF, PNG or JPEG, confirm sending it to Gemini, then edit the proposed times before saving. Manual entry works offline. |
 | Meet people | Open **Find people** for the ranked profile list and shared interests. From **Today** or **Profile → Introductions**, resume up to three introductions from this sign-in and choose **Pass** or **Like**. |
-| Find activities | Set `CAMPUSBUDDY_LLM_API_KEY` before starting the app to enable Gemini picks in **Activities**. Gemini receives category and match signals for up to twelve eligible activities. Missing credentials, a timeout or an invalid answer use the local ranking. [Activity scoring and demo](docs/activity-recommendations.md) |
+| Find activities | Enter an optional goal on **Today**, **Activities**, or **Find people** and choose **Match with Gemini**. With `CAMPUSBUDDY_LLM_API_KEY` configured, activities, communities and people are refined using that goal and public descriptions from up to twelve eligible candidates. Local picks appear first and work offline. [Activity scoring and demo](docs/activity-recommendations.md) |
 | Send a message | After a mutual like, open **Messages** in the top navigation. Select a match, type a message and press Enter or **Send**. An open conversation refreshes as the other student replies. Pausing matching pauses new messages, and both participants retain their history. |
 
 ### Desktop walkthrough

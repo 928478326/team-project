@@ -5,6 +5,7 @@ import java.time.Clock;
 
 import javax.swing.JPanel;
 
+import data_access.social.CommunityActivityEvidence;
 import data_access.social.CommunityCatalogStore;
 import interface_adapter.SessionViewModel;
 import interface_adapter.ViewModel;
@@ -75,8 +76,11 @@ final class CommunityDirectoryFeature {
         final var history = new RecommendationHistoryFeature(campus, clock);
         final var catalog = new CommunityCatalogStore(campus.browseEventsDataAccess()::findAllCommunities,
                 campus.socialTransactions());
+        final var events = campus.browseEventsDataAccess();
+        final var evidence = new CommunityActivityEvidence(() -> events.findEventsByCommunity("ALL"), clock);
+        final var presenter = new CommunityDirectoryPresenter(results, IntentRankingFeature.create(session), evidence);
         directory.setController(new CommunityDirectoryController(new CommunitySuggestionsInteractor(catalog, clock),
-                history::ranker, new CommunityDirectoryPresenter(results)));
+                history::ranker, presenter));
         directory.enableImpressions(new VisibleImpressionController(history.impressions(), Surface.COMMUNITY));
         new CommunityFeedVisits(feed, session,
                 new RecommendationTracking(feed, session, new ActiveDwellController(history.views())));

@@ -18,6 +18,7 @@ import use_case.discover_people.IcebreakerGateway.Topic;
 import use_case.discover_people.RecommendedPerson;
 import use_case.recommendation_history.BehaviorHistoryGateway;
 import use_case.recommendation_history.CandidateInput;
+import use_case.recommendation_history.RankedCandidate;
 
 /** Reserves eligible introductions and records mutual decisions in one transaction. */
 public final class IntroductionStore implements DiscoveryDataAccessInterface {
@@ -47,9 +48,11 @@ public final class IntroductionStore implements DiscoveryDataAccessInterface {
         });
     }
 
-    private static RecommendedPerson summary(SocialRows rows, String peer, Set<String> interests) {
+    private static RecommendedPerson summary(SocialRows rows, RankedCandidate candidate, Set<String> interests) {
+        final String peer = candidate.getId();
         final String shared = rows.interests(peer).stream().filter(interests::contains).sorted().findFirst().orElse("");
-        return new RecommendedPerson(peer, rows.name(peer), rows.bio(peer), shared);
+        final String goals = String.join(", ", CardStore.list(CardStore.metadata(rows, peer).optJSONArray("goals")));
+        return new RecommendedPerson(peer, rows.name(peer), rows.bio(peer), shared, goals, candidate.getPoints());
     }
 
     @Override
@@ -65,6 +68,7 @@ public final class IntroductionStore implements DiscoveryDataAccessInterface {
                 lastShown.put(peer, Instant.parse(new JSONObject(snapshot).getString(START)));
             });
             batch = ranked(rows, actor, now, rows.entries(LIKES, actor).keySet()).stream()
+                    .map(RankedCandidate::getId)
                     .sorted(Comparator.comparing(peer -> lastShown.getOrDefault(peer, Instant.MIN)))
                     .limit(limit).collect(Collectors.toUnmodifiableList());
             final String previous = rows.entry(ROUND, actor, START);
@@ -81,7 +85,7 @@ public final class IntroductionStore implements DiscoveryDataAccessInterface {
         return batch;
     }
 
-    private List<String> ranked(SocialRows rows, String actor, Instant now, Set<String> excluded) {
+    private List<RankedCandidate> ranked(SocialRows rows, String actor, Instant now, Set<String> excluded) {
         final var signals = rows.meetupSignals(actor);
         final var history = new MeetupRanking(actor, signals, now);
         final Focus focus = MeetupRanking.latestFocus(actor, signals, now);
@@ -189,6 +193,7 @@ public final class IntroductionStore implements DiscoveryDataAccessInterface {
          * @param pool eligible candidates and their verified factors
          * @return candidate IDs in shared score order
          */
-        List<String> order(String actor, Instant now, BehaviorHistoryGateway history, Map<String, CandidateInput> pool);
+        List<RankedCandidate> order(String actor, Instant now, BehaviorHistoryGateway history,
+                Map<String, CandidateInput> pool);
     }
 }

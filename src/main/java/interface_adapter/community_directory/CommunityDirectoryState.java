@@ -4,6 +4,7 @@ import java.util.List;
 
 /** One account's directory rows in display order, or a message explaining why none are available. */
 public final class CommunityDirectoryState {
+    public static final String REFINED = "refinedCommunities";
     private final String actor;
     private final List<Row> rows;
     private final String message;

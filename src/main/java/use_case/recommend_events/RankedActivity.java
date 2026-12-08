@@ -9,12 +9,31 @@ public final class RankedActivity {
     private final Match match;
     private final boolean historyMatch;
     private final double points;
+    private final String reason;
 
     public RankedActivity(EventItem event, Match match, boolean historyMatch, double points) {
+        this(event, match, historyMatch, points, "");
+    }
+
+    private RankedActivity(EventItem event, Match match, boolean historyMatch, double points, String reason) {
+        this.reason = reason;
         this.points = points;
         this.event = event;
         this.match = match;
         this.historyMatch = historyMatch;
+    }
+
+    /**
+     * Attaches the supported intent match to this activity.
+     * @param explanation text for display
+     * @return activity with both rule and semantic evidence
+     */
+    public RankedActivity withReason(String explanation) {
+        return new RankedActivity(event, match, historyMatch, points, explanation);
+    }
+
+    public String getReason() {
+        return reason;
     }
 
     public EventItem getEvent() {
