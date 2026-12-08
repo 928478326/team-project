@@ -25,12 +25,22 @@ final class ProfileGallery extends JPanel {
         super(new BorderLayout());
         this.photos = photos;
         this.student = student;
+        setOpaque(false);
         setBackground(CampusStyle.MINT);
+        photo.setBorder(javax.swing.BorderFactory.createEmptyBorder(CampusStyle.GAP, CampusStyle.GAP,
+                CampusStyle.GAP, CampusStyle.GAP));
         add(photo);
         if (photos.size() > 1) {
-            final JPanel controls = CampusStyle.panel(CampusStyle.MINT, CampusStyle.GAP);
+            final JPanel controls = new JPanel(new BorderLayout(CampusStyle.GAP, 0));
+            controls.setOpaque(false);
+            controls.setBorder(javax.swing.BorderFactory.createEmptyBorder(0, CampusStyle.GAP, CampusStyle.GAP,
+                    CampusStyle.GAP));
+            previous.setIcon(new CampusIcon(CampusIcon.Shape.CHEVRON_LEFT, CampusStyle.BODY));
+            next.setIcon(new CampusIcon(CampusIcon.Shape.CHEVRON_RIGHT, CampusStyle.BODY));
+            next.setHorizontalTextPosition(SwingConstants.LEFT);
             controls.add(previous, BorderLayout.WEST);
             position.setHorizontalAlignment(SwingConstants.CENTER);
+            position.setForeground(CampusStyle.MUTED);
             controls.add(position);
             controls.add(next, BorderLayout.EAST);
             add(controls, BorderLayout.SOUTH);
@@ -58,5 +68,14 @@ final class ProfileGallery extends JPanel {
     public Dimension getPreferredSize() {
         final Dimension size = super.getPreferredSize();
         return new Dimension(EDGE, Math.max(MIN_HEIGHT, size.height));
+    }
+
+    @Override
+    protected void paintComponent(java.awt.Graphics graphics) {
+        final java.awt.Graphics2D pen = (java.awt.Graphics2D) graphics.create();
+        pen.setRenderingHint(java.awt.RenderingHints.KEY_ANTIALIASING, java.awt.RenderingHints.VALUE_ANTIALIAS_ON);
+        pen.setColor(getBackground());
+        pen.fillRoundRect(0, 0, getWidth(), getHeight(), CampusStyle.ARC + 2, CampusStyle.ARC + 2);
+        pen.dispose();
     }
 }

@@ -13,11 +13,9 @@ import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
-import javax.swing.BorderFactory;
-import javax.swing.Box;
+import javax.swing.JButton;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
-import javax.swing.JScrollPane;
 import javax.swing.SwingWorker;
 
 import interface_adapter.SessionViewModel;
@@ -28,15 +26,16 @@ import interface_adapter.community.CommunityEventsViewModel;
 /** Displays today's bookings and suggestions in campus time. */
 public final class CampusAgendaView extends JPanel {
     private static final DateTimeFormatter DATE = DateTimeFormatter.ofPattern("EEEE, MMMM d", Locale.ENGLISH);
-    private static final int SIDEBAR_WIDTH = 265;
-    private static final int PAGE_SIZE = 40;
+    private static final int SIDEBAR_WIDTH = 284;
+    private static final int HERO_SIZE = 26;
+    private static final int HERO_PAD = 26;
     private final SessionViewModel session;
     private final MainShellView shell;
     private final Clock clock;
     private final Function<String, AgendaSnapshot> loader;
     private final Consumer<String> open;
     private final JPanel body = CampusStyle.panel(CampusStyle.PAPER, 0);
-    private final JLabel date = CampusStyle.label("", CampusStyle.BODY, false);
+    private final JLabel date = CampusStyle.caption("");
     private int generation;
     private boolean loading;
 
@@ -49,19 +48,24 @@ public final class CampusAgendaView extends JPanel {
         this.clock = clock;
         this.loader = loader;
         this.open = open;
-        final JPanel page = CampusStyle.panel(CampusStyle.PAPER, CampusStyle.PAD);
-        final JPanel heading = CampusStyle.panel(CampusStyle.PAPER, 0);
-        heading.add(date, BorderLayout.NORTH);
-        heading.add(CampusStyle.label("Today on campus", PAGE_SIZE, true));
-        heading.add(action("Open my calendar", CampusRoute.CALENDAR), BorderLayout.EAST);
+        final JPanel page = CampusStyle.page();
+        final JPanel heading = new JPanel(new BorderLayout(CampusStyle.GAP, CampusStyle.SPACE));
+        heading.setOpaque(false);
+        final JPanel words = new JPanel(new Stack(2));
+        words.setOpaque(false);
+        date.setFont(CampusStyle.medium(CampusStyle.SMALL));
+        words.add(date);
+        words.add(CampusStyle.label("Today on campus", CampusStyle.LARGE, true));
+        heading.add(words, BorderLayout.CENTER);
+        final JButton calendar = link("Open my calendar", CampusRoute.CALENDAR);
+        calendar.setIcon(new CampusIcon(CampusIcon.Shape.CALENDAR, CampusStyle.BODY));
+        final JPanel shortcut = CampusStyle.panel(CampusStyle.PAPER, 0);
+        shortcut.add(calendar, BorderLayout.SOUTH);
+        heading.add(shortcut, BorderLayout.EAST);
         heading.add(new TodayForYou(picks, session, open, openForYou), BorderLayout.SOUTH);
         page.add(heading, BorderLayout.NORTH);
         page.add(body, BorderLayout.CENTER);
-        final JScrollPane scroll = new JScrollPane(page);
-        scroll.setHorizontalScrollBarPolicy(JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
-        scroll.setBorder(BorderFactory.createEmptyBorder());
-        scroll.getVerticalScrollBar().setUnitIncrement(CampusStyle.PAD);
-        add(scroll);
+        add(CampusStyle.scroll(page, CampusStyle.PAPER));
     }
 
     boolean isLoading() {
@@ -121,10 +125,12 @@ public final class CampusAgendaView extends JPanel {
     }
 
     private void render(AgendaSnapshot snapshot) {
-        final JPanel stack = AgendaCards.column();
+        final JPanel stack = new JPanel(new Stack(CampusStyle.SPACE));
+        stack.setOpaque(false);
         addToday(stack, snapshot);
         body.removeAll();
-        final JPanel columns = CampusStyle.panel(CampusStyle.PAPER, 0);
+        final JPanel columns = new JPanel(new BorderLayout(CampusStyle.PAD, 0));
+        columns.setOpaque(false);
         columns.add(stack, BorderLayout.CENTER);
         columns.add(sidebar(snapshot), BorderLayout.EAST);
         body.add(columns, BorderLayout.NORTH);
@@ -177,7 +183,8 @@ public final class CampusAgendaView extends JPanel {
 
     private JPanel sidebar(AgendaSnapshot snapshot) {
         final JPanel side = CampusStyle.panel(CampusStyle.PAPER, 0);
-        final JPanel stack = AgendaCards.column();
+        final JPanel stack = new JPanel(new Stack(CampusStyle.SPACE));
+        stack.setOpaque(false);
         final String day = LocalDate.now(clock).getDayOfWeek().getDisplayName(TextStyle.SHORT, Locale.ENGLISH)
                 .toUpperCase(Locale.ROOT);
         final String times = snapshot.freeTime().lines().filter(line -> line.startsWith(day + " "))
@@ -188,7 +195,8 @@ public final class CampusAgendaView extends JPanel {
         }
         final JPanel schedule = AgendaCards.section("Your free time",
                 AgendaCards.copy(detail, CampusStyle.BODY, CampusStyle.MUTED));
-        schedule.add(action("Edit free time", CampusRoute.COURSES), BorderLayout.SOUTH);
+        schedule.add(AgendaCards.actions(CampusStyle.tonal(link("Edit free time", CampusRoute.COURSES))),
+                BorderLayout.SOUTH);
         append(stack, schedule);
 
         side.add(stack, BorderLayout.NORTH);
@@ -196,24 +204,28 @@ public final class CampusAgendaView extends JPanel {
         return side;
     }
 
-    private JPanel action(String text, CampusRoute route) {
-        return AgendaCards.actions(CampusStyle.button(text, () -> shell.showTab(route.key()), false));
+    private JButton link(String text, CampusRoute route) {
+        return CampusStyle.button(text, () -> shell.showTab(route.key()), false);
     }
 
     private JPanel openDay() {
-        final JPanel panel = CampusStyle.panel(CampusStyle.FOREST, CampusStyle.LARGE);
-        final JLabel heading = CampusStyle.label("Your day is open", PAGE_SIZE, true);
+        final CampusCard panel = new CampusCard(CampusStyle.FOREST);
+        panel.setLayout(new BorderLayout(CampusStyle.GAP, CampusStyle.GAP));
+        panel.setBlend(CampusStyle.DEEP);
+        panel.setPadding(HERO_PAD);
+        panel.setArc(CampusStyle.HERO_ARC);
+        final JLabel heading = CampusStyle.label("Your day is open", HERO_SIZE, true);
         heading.setForeground(CampusStyle.WHITE);
         panel.add(heading, BorderLayout.NORTH);
         panel.add(AgendaCards.copy("Browse campus activities to find your next meetup.",
                 CampusStyle.BODY, CampusStyle.MINT));
-        panel.add(action("Browse activities", CampusRoute.EVENTS), BorderLayout.SOUTH);
+        final JButton browse = link("Browse activities", CampusRoute.EVENTS);
+        browse.setForeground(CampusStyle.FOREST);
+        panel.add(AgendaCards.actions(browse), BorderLayout.SOUTH);
         return panel;
     }
 
     private static void append(JPanel column, JPanel component) {
-        component.setAlignmentX(LEFT_ALIGNMENT);
         column.add(component);
-        column.add(Box.createVerticalStrut(CampusStyle.GAP));
     }
 }

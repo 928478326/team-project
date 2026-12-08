@@ -1,7 +1,6 @@
 package view;
 
 import java.awt.BorderLayout;
-import java.awt.FlowLayout;
 import java.awt.Rectangle;
 import java.util.ArrayList;
 import java.util.List;
@@ -29,6 +28,7 @@ import interface_adapter.recommendation_history.VisibleImpressionController;
 public final class CommunityDirectoryView extends JPanel {
     private static final int GAP = 8;
     private static final int MARGIN = 12;
+    private static final int HEAD_ROOM = MARGIN + 6;
     private final SessionViewModel session;
     private final DefaultTableModel model = new DefaultTableModel(new String[] {"Community", "Why it's listed"}, 0) {
         @Override
@@ -47,20 +47,26 @@ public final class CommunityDirectoryView extends JPanel {
 
     public CommunityDirectoryView(ViewModel<CommunityDirectoryState> results, SessionViewModel session,
             Consumer<String> browse, Runnable back) {
-        super(new BorderLayout(GAP, GAP));
+        super(new BorderLayout(0, CampusStyle.GAP + 2));
         this.session = session;
-        final JButton refresh = new JButton("Refresh communities");
-        final JButton returnButton = new JButton("Back to events");
-        final JPanel actions = new JPanel(new FlowLayout(FlowLayout.LEFT));
-        actions.add(open);
-        actions.add(refresh);
-        actions.add(returnButton);
-        actions.add(message);
-        refresh.addActionListener(event -> refreshData());
-        returnButton.addActionListener(event -> {
+        setBackground(CampusStyle.PAPER);
+        final JButton refresh = CampusStyle.button("Refresh communities", this::refreshData, false);
+        refresh.setIcon(new CampusIcon(CampusIcon.Shape.REFRESH, CampusStyle.BODY));
+        final JButton returnButton = CampusStyle.ghost("Back to events", () -> {
             clear();
             back.run();
         });
+        returnButton.setIcon(new CampusIcon(CampusIcon.Shape.ARROW_LEFT, CampusStyle.BODY));
+        CampusStyle.select(open, true);
+        CampusStyle.table(table);
+        message.putClientProperty("html.disable", true);
+        message.setFont(CampusStyle.medium(CampusStyle.SMALL));
+        message.setForeground(CampusStyle.MUTED);
+        final JPanel actions = new JPanel(new BorderLayout(CampusStyle.GAP, 0));
+        actions.setOpaque(false);
+        actions.add(AgendaCards.actions(open, refresh), BorderLayout.WEST);
+        actions.add(message, BorderLayout.CENTER);
+        // The refresh and return actions are attached where the buttons are created.
         open.addActionListener(event -> {
             final int selected = table.getSelectedRow();
             if (selected >= 0 && actor.equals(session.getState().getUserId())) {
@@ -73,10 +79,18 @@ public final class CommunityDirectoryView extends JPanel {
         table.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
         table.getTableHeader().setReorderingAllowed(false);
         table.getSelectionModel().addListSelectionListener(event -> open.setEnabled(table.getSelectedRow() >= 0));
-        setBorder(BorderFactory.createEmptyBorder(MARGIN, MARGIN, MARGIN, MARGIN));
-        add(new JLabel("Recommended communities"), BorderLayout.NORTH);
+        setBorder(BorderFactory.createEmptyBorder(HEAD_ROOM, CampusStyle.PAGE, MARGIN, CampusStyle.PAGE));
+        final JPanel top = new JPanel(new BorderLayout(CampusStyle.GAP, 0));
+        top.setOpaque(false);
+        top.add(CampusStyle.label("Recommended communities", CampusStyle.HEADLINE, true), BorderLayout.WEST);
+        top.add(returnButton, BorderLayout.EAST);
+        add(top, BorderLayout.NORTH);
         add(scroll, BorderLayout.CENTER);
         add(actions, BorderLayout.SOUTH);
+        listen(results, back);
+    }
+
+    private void listen(ViewModel<CommunityDirectoryState> results, Runnable back) {
         results.addPropertyChangeListener(event -> {
             final CommunityDirectoryState state = (CommunityDirectoryState) event.getNewValue();
             onEdt(() -> {

@@ -13,7 +13,6 @@ import javax.swing.JButton;
 import javax.swing.JComboBox;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
-import javax.swing.JScrollPane;
 
 import interface_adapter.course_match.CourseMatchState;
 import interface_adapter.course_match.CourseMatchState.EnrollmentRow;
@@ -23,6 +22,8 @@ import interface_adapter.course_match.CourseMatchState.MatchRow;
 final class CourseBuddiesPanel extends JPanel {
     private static final String ALL = "All my courses";
     private static final String[] MODES = {"ALL", "SAME_LEC", "SAME_TUT"};
+    private static final int FACE = 36;
+    private static final int CAPTION_INSET = 4;
     private final JComboBox<String> courses = new JComboBox<>();
     private final JComboBox<String> sections = new JComboBox<>(new String[]{"Any section", "Same lecture",
         "Same tutorial"});
@@ -32,22 +33,34 @@ final class CourseBuddiesPanel extends JPanel {
     private Consumer<String> openProfile;
 
     CourseBuddiesPanel(Runnable refresh) {
-        super(new BorderLayout(0, CampusStyle.GAP));
-        final JPanel filters = new JPanel(new FlowLayout(FlowLayout.LEFT));
-        filters.add(new JLabel("Course"));
+        super(new BorderLayout(0, CampusStyle.SECTION));
+        setOpaque(false);
+        final JPanel filters = new JPanel(new FlowLayout(FlowLayout.LEFT, CampusStyle.GAP, 0));
+        filters.setOpaque(false);
+        filters.setBorder(BorderFactory.createEmptyBorder(0, -CampusStyle.GAP, 0, 0));
+        filters.add(caption("Course"));
         filters.add(courses);
-        filters.add(new JLabel("Section"));
+        filters.add(caption("Section"));
         filters.add(sections);
-        filters.add(CampusStyle.button("Find matches", refresh, false));
-        add(filters, BorderLayout.NORTH);
+        final JButton find = CampusStyle.button("Find matches", refresh, true);
+        find.setIcon(new CampusIcon(CampusIcon.Shape.SEARCH, CampusStyle.BODY));
+        filters.add(find);
+        final JPanel bar = CampusStyle.panel(CampusStyle.WHITE, CampusStyle.SPACE);
+        bar.add(filters, BorderLayout.CENTER);
+        add(bar, BorderLayout.NORTH);
         final JPanel list = CampusStyle.panel(CampusStyle.PAPER, 0);
         list.add(cards, BorderLayout.NORTH);
-        final JScrollPane scroll = new JScrollPane(list);
-        scroll.setBorder(BorderFactory.createEmptyBorder());
-        scroll.getVerticalScrollBar().setUnitIncrement(CampusStyle.PAD);
-        add(scroll, BorderLayout.CENTER);
+        add(CampusStyle.scroll(list, CampusStyle.PAPER), BorderLayout.CENTER);
         courses.addActionListener(event -> renderCards());
         sections.addActionListener(event -> refresh.run());
+    }
+
+    private static JLabel caption(String text) {
+        final JLabel label = new JLabel(text);
+        label.setFont(CampusStyle.medium(CampusStyle.SMALL));
+        label.setForeground(CampusStyle.MUTED);
+        label.setBorder(BorderFactory.createEmptyBorder(0, CAPTION_INSET, 0, 0));
+        return label;
     }
 
     String mode() {
@@ -114,15 +127,27 @@ final class CourseBuddiesPanel extends JPanel {
     }
 
     private JPanel card(MatchRow row, List<String> overlaps) {
-        final JPanel details = CampusStyle.panel(CampusStyle.WHITE, 0);
+        final JPanel details = new JPanel(new Stack(CampusStyle.TIGHT));
+        details.setOpaque(false);
+        details.setBorder(BorderFactory.createEmptyBorder(0, FACE + CampusStyle.GAP + 2, 0, 0));
         details.add(AgendaCards.copy(String.join(", ", overlaps), CampusStyle.BODY, CampusStyle.INK));
         if (!row.getContactInfo().isBlank()) {
-            details.add(CampusStyle.label(row.getContactInfo(), CampusStyle.SMALL, false), BorderLayout.SOUTH);
+            details.add(CampusStyle.caption(row.getContactInfo()));
         }
-        final JPanel card = AgendaCards.section(row.getDisplayName(), details);
+        final JPanel card = CampusStyle.panel(CampusStyle.WHITE, CampusStyle.PAD - 2);
+        ((BorderLayout) card.getLayout()).setVgap(2);
+        final JLabel name = CampusStyle.label(row.getDisplayName(), CampusStyle.TITLE - 1, true);
+        name.setIcon(new AvatarIcon(row.getDisplayName(), FACE));
+        name.setIconTextGap(CampusStyle.GAP + 2);
+        card.add(name, BorderLayout.NORTH);
+        card.add(details, BorderLayout.CENTER);
         if (openProfile != null) {
-            final JButton open = CampusStyle.button("View profile", () -> openProfile.accept(row.getUserId()), false);
-            card.add(AgendaCards.actions(open), BorderLayout.EAST);
+            final JButton open = CampusStyle.tonal(CampusStyle.button("View profile",
+                    () -> openProfile.accept(row.getUserId()), false));
+            final JPanel side = new JPanel(new java.awt.GridBagLayout());
+            side.setOpaque(false);
+            side.add(open);
+            card.add(side, BorderLayout.EAST);
         }
         return card;
     }

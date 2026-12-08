@@ -3,7 +3,6 @@ package view;
 import java.awt.BorderLayout;
 import java.awt.Component;
 import java.awt.Dimension;
-import java.awt.Font;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -17,8 +16,6 @@ import javax.swing.JLabel;
 import javax.swing.JList;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
-import javax.swing.JScrollPane;
-import javax.swing.JSplitPane;
 import javax.swing.JTextField;
 import javax.swing.ListSelectionModel;
 import javax.swing.Timer;
@@ -27,9 +24,8 @@ import interface_adapter.social.SocialController;
 
 /** Match inbox with per-conversation drafts and an independently scrolling message pane. */
 final class InboxPanel extends JPanel {
-    private static final int MIN_LIST_WIDTH = 155;
-    private static final int LIST_WIDTH = 255;
-    private static final int CONTACT_HEIGHT = 72;
+    private static final int LIST_WIDTH = 280;
+    private static final int CONTACT_HEIGHT = 64;
     private static final int REFRESH_MILLIS = 3000;
     private final DefaultListModel<String> names = new DefaultListModel<>();
     private final JList<String> people = new JList<>(names) {
@@ -41,7 +37,7 @@ final class InboxPanel extends JPanel {
     private final List<String> ids = new ArrayList<>();
     private final Map<String, String> drafts = new HashMap<>();
     private Map<String, String> previews = Map.of();
-    private final JLabel heading = CampusStyle.label("Messages", CampusStyle.PAD, false);
+    private final JLabel heading = CampusStyle.label("Messages", CampusStyle.TITLE, true);
     private final JButton send = CampusStyle.button("Send", this::send, true);
     private final ChatComposer composer = new ChatComposer(send);
     private final JTextField draft = composer.field();
@@ -53,16 +49,14 @@ final class InboxPanel extends JPanel {
     private String active;
 
     InboxPanel(SocialController controller) {
-        super(new BorderLayout());
+        super(new BorderLayout(CampusStyle.SECTION, 0));
         this.controller = controller;
-        final JSplitPane split = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, inbox(), conversation());
-        split.setDividerSize(1);
-        split.setDividerLocation(LIST_WIDTH);
-        split.setBorder(BorderFactory.createLineBorder(CampusStyle.LINE));
-        split.setContinuousLayout(true);
         setBackground(CampusStyle.PAPER);
-        setBorder(BorderFactory.createEmptyBorder(CampusStyle.PAD, CampusStyle.PAD, CampusStyle.PAD, CampusStyle.PAD));
-        add(split);
+        setBorder(BorderFactory.createEmptyBorder(CampusStyle.PAGE_TOP, CampusStyle.PAGE, CampusStyle.PAGE_BOTTOM,
+                CampusStyle.PAGE));
+        send.setIcon(new CampusIcon(CampusIcon.Shape.SEND, CampusStyle.BODY));
+        add(inbox(), BorderLayout.WEST);
+        add(conversation(), BorderLayout.CENTER);
         refresh = new Timer(REFRESH_MILLIS, event -> reload());
         addHierarchyListener(event -> {
             if (isShowing()) {
@@ -76,12 +70,12 @@ final class InboxPanel extends JPanel {
     }
 
     private JPanel inbox() {
-        final JPanel result = CampusStyle.panel(CampusStyle.PAPER, 0);
-        result.setMinimumSize(new Dimension(MIN_LIST_WIDTH, 0));
-        final JLabel title = CampusStyle.label("Messages", CampusStyle.LARGE, true);
-        title.setBorder(BorderFactory.createEmptyBorder(CampusStyle.PAD, CampusStyle.PAD, 0, 0));
+        final JPanel result = CampusStyle.panel(CampusStyle.WHITE, CampusStyle.GAP + 2);
+        result.setPreferredSize(new Dimension(LIST_WIDTH, 0));
+        final JLabel title = CampusStyle.label("Messages", CampusStyle.TITLE + 2, true);
+        title.setBorder(BorderFactory.createEmptyBorder(CampusStyle.TIGHT, CampusStyle.GAP - 2, 2, 0));
         result.add(title, BorderLayout.NORTH);
-        people.setBackground(CampusStyle.PAPER);
+        people.setBackground(CampusStyle.WHITE);
         people.setFixedCellHeight(CONTACT_HEIGHT);
         people.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
         people.getAccessibleContext().setAccessibleName("Conversations");
@@ -91,44 +85,37 @@ final class InboxPanel extends JPanel {
                 showThread();
             }
         });
-        final JScrollPane list = new JScrollPane(people);
-        list.setBorder(BorderFactory.createEmptyBorder());
-        list.setHorizontalScrollBarPolicy(JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
-        result.add(list);
+        result.add(CampusStyle.scroll(people, CampusStyle.WHITE));
         return result;
     }
 
     private Component contact(JList<? extends String> list, String name, int index, boolean selected, boolean focus) {
-        final JPanel row = CampusStyle.panel(CampusStyle.PAPER, CampusStyle.GAP);
-        if (selected) {
-            row.setBackground(CampusStyle.MINT);
-        }
+        final JPanel row = new ContactRow(selected);
         final String id = ids.get(index);
         row.add(new JLabel(new ChatAvatar(id, name)), BorderLayout.WEST);
         final JPanel words = new JPanel(new java.awt.GridLayout(2, 1));
         words.setOpaque(false);
         final JLabel title = CampusStyle.label(name, CampusStyle.BODY, false);
-        title.setFont(title.getFont().deriveFont(Font.BOLD));
+        title.setFont(CampusStyle.medium(CampusStyle.BODY));
         words.add(title);
-        final JLabel preview = CampusStyle.label(previews.getOrDefault(id, "Start a conversation"), CampusStyle.SMALL,
-                false);
-        preview.setForeground(CampusStyle.MUTED);
-        words.add(preview);
+        words.add(CampusStyle.caption(previews.getOrDefault(id, "Start a conversation")));
         row.add(words);
         return row;
     }
 
     private JPanel conversation() {
-        final JPanel room = CampusStyle.panel(CampusStyle.WHITE, 0);
-        final JPanel top = CampusStyle.panel(CampusStyle.WHITE, CampusStyle.PAD);
+        final JPanel room = CampusStyle.panel(CampusStyle.WHITE, CampusStyle.GAP + 2);
+        final JPanel top = new JPanel(new BorderLayout(CampusStyle.GAP, 0));
+        top.setOpaque(false);
+        top.setBorder(BorderFactory.createEmptyBorder(2, CampusStyle.TIGHT, 2, 0));
         heading.setIconTextGap(CampusStyle.GAP);
         top.add(heading);
+        CampusStyle.tonal(profile);
+        profile.setIcon(new CampusIcon(CampusIcon.Shape.USER, CampusStyle.BODY));
         top.add(profile, BorderLayout.EAST);
         room.add(top, BorderLayout.NORTH);
         room.add(transcript);
-        final JPanel footer = CampusStyle.panel(CampusStyle.WHITE, CampusStyle.GAP);
-        footer.add(composer);
-        room.add(footer, BorderLayout.SOUTH);
+        room.add(composer, BorderLayout.SOUTH);
         return room;
     }
 
@@ -204,6 +191,32 @@ final class InboxPanel extends JPanel {
             catch (IllegalArgumentException | IllegalStateException ex) {
                 JOptionPane.showMessageDialog(this, ex.getMessage());
             }
+        }
+    }
+
+    /** One conversation in the list; the selected one sits on a rounded mint surface. */
+    private static final class ContactRow extends JPanel {
+        private final boolean selected;
+
+        ContactRow(boolean selected) {
+            super(new BorderLayout(CampusStyle.GAP, 0));
+            this.selected = selected;
+            setOpaque(false);
+            setBorder(BorderFactory.createEmptyBorder(CampusStyle.GAP - 2, CampusStyle.GAP - 2, CampusStyle.GAP - 2,
+                    CampusStyle.GAP - 2));
+        }
+
+        @Override
+        protected void paintComponent(java.awt.Graphics graphics) {
+            if (selected) {
+                final java.awt.Graphics2D pen = (java.awt.Graphics2D) graphics.create();
+                pen.setRenderingHint(java.awt.RenderingHints.KEY_ANTIALIASING,
+                        java.awt.RenderingHints.VALUE_ANTIALIAS_ON);
+                pen.setColor(CampusStyle.MINT);
+                pen.fillRoundRect(0, 1, getWidth(), getHeight() - 2, CampusStyle.ARC, CampusStyle.ARC);
+                pen.dispose();
+            }
+            super.paintComponent(graphics);
         }
     }
 }

@@ -19,7 +19,7 @@ final class ChatComposer extends JPanel {
         protected void paintComponent(Graphics graphics) {
             super.paintComponent(graphics);
             if (getText().isEmpty()) {
-                graphics.setColor(CampusStyle.MUTED);
+                graphics.setColor(CampusStyle.FAINT);
                 final var metrics = graphics.getFontMetrics();
                 graphics.drawString("Write a message...", 0, (getHeight() - metrics.getHeight()) / 2
                         + metrics.getAscent());
@@ -33,7 +33,7 @@ final class ChatComposer extends JPanel {
         setBorder(BorderFactory.createEmptyBorder(MARGIN, CampusStyle.PAD, MARGIN, MARGIN));
         input.setOpaque(false);
         input.setBorder(BorderFactory.createEmptyBorder());
-        input.setFont(CampusStyle.label("", CampusStyle.BODY, false).getFont());
+        input.setFont(CampusStyle.text(CampusStyle.BODY));
         input.getAccessibleContext().setAccessibleName("Write a message");
         input.addActionListener(event -> send.doClick(0));
         add(input);
@@ -48,6 +48,8 @@ final class ChatComposer extends JPanel {
     protected void paintComponent(Graphics graphics) {
         final Graphics2D pen = (Graphics2D) graphics.create();
         pen.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+        pen.setColor(CampusStyle.PAPER);
+        pen.fillRoundRect(0, 0, getWidth() - 1, getHeight() - 1, ARC, ARC);
         pen.setColor(CampusStyle.LINE);
         pen.drawRoundRect(0, 0, getWidth() - 1, getHeight() - 1, ARC, ARC);
         pen.dispose();

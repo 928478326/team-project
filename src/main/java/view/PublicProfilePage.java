@@ -21,8 +21,9 @@ import interface_adapter.social.SocialController;
 
 /** A student's public profile, shown within the feature from which the visitor arrived. */
 final class PublicProfilePage extends JPanel {
-    private static final int NAME_SIZE = 48;
+    private static final int NAME_SIZE = 40;
     private static final int INSET = 30;
+    private static final int IDENTITY_PAD = INSET - 12;
     private static final int TITLE_GAP = 18;
 
     private PublicProfilePage() {
@@ -65,7 +66,7 @@ final class PublicProfilePage extends JPanel {
 
     private void showMessage(String text, Runnable retry) {
         final JPanel message = CampusStyle.panel(CampusStyle.WHITE, INSET);
-        message.add(CampusStyle.label(text, CampusStyle.PAD, true), BorderLayout.NORTH);
+        message.add(CampusStyle.label(text, CampusStyle.TITLE, true), BorderLayout.NORTH);
         if (retry != null) {
             message.add(AgendaCards.actions(CampusStyle.button("Try again", retry, false)), BorderLayout.CENTER);
         }
@@ -77,25 +78,27 @@ final class PublicProfilePage extends JPanel {
 
     private void render(String name, String bio, List<String> photos, Collection<String> interests,
             Collection<String> goals, Collection<String> formats) {
-        final JPanel hero = CampusStyle.panel(CampusStyle.FOREST, 0);
+        final CampusCard hero = new CampusCard(CampusStyle.FOREST);
+        hero.setBlend(CampusStyle.DEEP);
+        hero.setArc(CampusStyle.HERO_ARC);
+        hero.setLayout(new BorderLayout(CampusStyle.PAD, 0));
+        hero.setPadding(CampusStyle.SPACE);
         hero.add(identity(name, bio));
         if (!photos.isEmpty()) {
             hero.add(new ProfileGallery(photos, name), BorderLayout.EAST);
         }
-        final JPanel facts = new JPanel(new GridLayout(1, 0, CampusStyle.GAP, 0));
+        final JPanel facts = new JPanel(new GridLayout(1, 0, CampusStyle.SPACE, 0));
         facts.setOpaque(false);
         addFact(facts, "Interests", interests);
         addFact(facts, "Looking for", goals);
         addFact(facts, "Meetup preferences", formats);
         final JPanel summary = CampusStyle.panel(CampusStyle.PAPER, 0);
+        ((BorderLayout) summary.getLayout()).setVgap(CampusStyle.SPACE);
         summary.add(hero, BorderLayout.NORTH);
         summary.add(facts, BorderLayout.CENTER);
         final JPanel paper = CampusStyle.panel(CampusStyle.PAPER, 0);
         paper.add(summary, BorderLayout.NORTH);
-        final JScrollPane scroll = new JScrollPane(paper);
-        scroll.setBorder(BorderFactory.createEmptyBorder());
-        scroll.setHorizontalScrollBarPolicy(JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
-        scroll.getVerticalScrollBar().setUnitIncrement(CampusStyle.PAD);
+        final JScrollPane scroll = CampusStyle.scroll(paper, CampusStyle.PAPER);
         removeAll();
         add(scroll);
         revalidate();
@@ -103,10 +106,13 @@ final class PublicProfilePage extends JPanel {
     }
 
     private static JPanel identity(String name, String bio) {
-        final JPanel identity = CampusStyle.panel(CampusStyle.FOREST, INSET);
+        final JPanel identity = new JPanel(new BorderLayout());
+        identity.setOpaque(false);
+        identity.setBorder(BorderFactory.createEmptyBorder(IDENTITY_PAD, IDENTITY_PAD, IDENTITY_PAD, IDENTITY_PAD));
         final JPanel words = AgendaCards.column();
         final JLabel kind = CampusStyle.label("Public profile", CampusStyle.BODY, false);
         kind.setForeground(CampusStyle.GOLD);
+        kind.setFont(CampusStyle.medium(CampusStyle.SMALL));
         words.add(kind);
         words.add(Box.createVerticalStrut(TITLE_GAP));
         final var title = AgendaCards.copy(name, NAME_SIZE, CampusStyle.WHITE);
@@ -126,9 +132,9 @@ final class PublicProfilePage extends JPanel {
     private static void addFact(JPanel facts, String label, Collection<String> values) {
         if (!values.isEmpty()) {
             final JPanel block = CampusStyle.panel(CampusStyle.WHITE, CampusStyle.PAD);
-            block.add(CampusStyle.label(label, CampusStyle.PAD, true), BorderLayout.NORTH);
+            block.add(CampusStyle.label(label, CampusStyle.TITLE - 1, true), BorderLayout.NORTH);
             final var text = AgendaCards.copy(String.join(", ", new TreeSet<>(values)),
-                    CampusStyle.BODY, CampusStyle.INK);
+                    CampusStyle.BODY, CampusStyle.MUTED);
             block.add(text);
             facts.add(block);
         }

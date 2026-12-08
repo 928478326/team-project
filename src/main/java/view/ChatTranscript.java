@@ -27,17 +27,22 @@ import interface_adapter.social.ChatLine;
 /** Directional, wrapping message bubbles with send times and date separators. */
 final class ChatTranscript extends JScrollPane {
     private static final int PADDING = 8;
+    private static final int STAMP_INSET = 4;
     private static final ZoneId ZONE = ZoneId.of("America/Toronto");
     private static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("EEEE, MMM d, yyyy", Locale.ENGLISH);
     private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("h:mm a", Locale.ENGLISH);
     private final JPanel stack = AgendaCards.column();
-    private final JPanel canvas = CampusStyle.panel(CampusStyle.WHITE, CampusStyle.GAP);
+    private final JPanel canvas = new JPanel(new BorderLayout());
     private int size = -1;
     private String active = "";
 
     ChatTranscript() {
+        stack.setOpaque(false);
+        canvas.setBackground(CampusStyle.WHITE);
+        canvas.setBorder(BorderFactory.createEmptyBorder(CampusStyle.GAP, 2, CampusStyle.GAP, 2));
         canvas.add(stack, BorderLayout.NORTH);
         setViewportView(canvas);
+        getViewport().setBackground(CampusStyle.WHITE);
         setBorder(BorderFactory.createEmptyBorder());
         setHorizontalScrollBarPolicy(HORIZONTAL_SCROLLBAR_NEVER);
         getVerticalScrollBar().setUnitIncrement(CampusStyle.PAD);
@@ -78,7 +83,7 @@ final class ChatTranscript extends JScrollPane {
                 avatar.setAlignmentX(CENTER_ALIGNMENT);
                 stack.add(avatar);
                 stack.add(Box.createVerticalStrut(CampusStyle.GAP));
-                final JLabel contact = CampusStyle.label(name, CampusStyle.PAD, true);
+                final JLabel contact = CampusStyle.label(name, CampusStyle.TITLE, true);
                 contact.setAlignmentX(CENTER_ALIGNMENT);
                 stack.add(contact);
                 note("Send your first message to " + name + ".");
@@ -89,8 +94,7 @@ final class ChatTranscript extends JScrollPane {
     }
 
     private void note(String text) {
-        final JLabel date = CampusStyle.label(text, CampusStyle.SMALL, false);
-        date.setForeground(CampusStyle.MUTED);
+        final JLabel date = CampusStyle.caption(text);
         date.setAlignmentX(CENTER_ALIGNMENT);
         date.setBorder(BorderFactory.createEmptyBorder(CampusStyle.GAP, 0, CampusStyle.GAP, 0));
         stack.add(date);
@@ -110,9 +114,10 @@ final class ChatTranscript extends JScrollPane {
         final JPanel group = new JPanel(new BorderLayout());
         group.setOpaque(false);
         group.add(bubble);
-        final JLabel stamp = CampusStyle.label(time, CampusStyle.SMALL, false);
+        final JLabel stamp = CampusStyle.label(time, CampusStyle.SMALL - 1, false);
         stamp.setHorizontalAlignment(timeAlign);
-        stamp.setForeground(CampusStyle.MUTED);
+        stamp.setForeground(CampusStyle.FAINT);
+        stamp.setBorder(BorderFactory.createEmptyBorder(2, STAMP_INSET, 0, STAMP_INSET));
         group.add(stamp, BorderLayout.SOUTH);
         final JPanel row = new JPanel(new FlowLayout(align, CampusStyle.GAP, 4));
         row.setOpaque(false);
@@ -133,7 +138,7 @@ final class ChatTranscript extends JScrollPane {
             setWrapStyleWord(true);
             setEditable(false);
             setOpaque(false);
-            setFont(CampusStyle.label("", CampusStyle.BODY, false).getFont());
+            setFont(CampusStyle.text(CampusStyle.BODY));
             setBorder(BorderFactory.createEmptyBorder(PADDING, INSET, PADDING, INSET));
             if (line.isOutgoing()) {
                 fill = CampusStyle.FOREST;

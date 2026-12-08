@@ -1,7 +1,6 @@
 package view;
 
 import java.awt.Component;
-import java.awt.GridLayout;
 import java.util.Optional;
 
 import javax.swing.JLabel;
@@ -15,6 +14,7 @@ import javax.swing.JTextField;
 final class SwingEventActionDialogs implements EventActionDialogs {
     private static final int TEXT_COLUMNS = 28;
     private static final int DESCRIPTION_ROWS = 4;
+    private static final int FIELD_GAP = 6;
 
     @Override
     public boolean confirm(Component parent, String title, String message) {
@@ -31,21 +31,21 @@ final class SwingEventActionDialogs implements EventActionDialogs {
         final JTextField capacity = new JTextField(fields.getCapacity(), TEXT_COLUMNS);
         final JTextField startsAt = new JTextField(fields.getStartsAt(), TEXT_COLUMNS);
         final JTextField endsAt = new JTextField(fields.getEndsAt(), TEXT_COLUMNS);
-        final JPanel form = new JPanel(new GridLayout(0, 1));
+        final JPanel form = new JPanel(new Stack(FIELD_GAP));
         if (!problem.isEmpty()) {
-            final JLabel error = new JLabel(problem);
+            final JLabel error = CampusStyle.caption(problem);
             error.setForeground(CampusStyle.ERROR);
             form.add(error);
         }
-        form.add(new JLabel("Title"));
+        form.add(CampusStyle.caption("Title"));
         form.add(title);
-        form.add(new JLabel("Description"));
+        form.add(CampusStyle.caption("Description"));
         form.add(new JScrollPane(description));
-        form.add(new JLabel("Capacity, including you (2-100)"));
+        form.add(CampusStyle.caption("Capacity, including you (2-100)"));
         form.add(capacity);
-        form.add(new JLabel("Starts at (yyyy-MM-dd HH:mm, Toronto)"));
+        form.add(CampusStyle.caption("Starts at (yyyy-MM-dd HH:mm, Toronto)"));
         form.add(startsAt);
-        form.add(new JLabel("Ends at (yyyy-MM-dd HH:mm, Toronto)"));
+        form.add(CampusStyle.caption("Ends at (yyyy-MM-dd HH:mm, Toronto)"));
         form.add(endsAt);
         Optional<EventEditFields> entered = Optional.empty();
         if (JOptionPane.showConfirmDialog(parent, form, "Edit activity", JOptionPane.OK_CANCEL_OPTION,

@@ -27,11 +27,12 @@ import interface_adapter.social.SocialController;
 /** Keeps the current introduction and its decisions together inside the main window. */
 final class DiscoveryDeck extends JPanel {
     private static final int PHOTO_EDGE = 290;
+    private static final int PHOTO_GAP = CampusStyle.PAD + 6;
     private final SocialController controller;
     private final Deque<String> remaining = new ArrayDeque<>();
-    private final JLabel photo = new JLabel("", SwingConstants.CENTER);
+    private final JLabel photo = new Portrait();
     private final JLabel position = CampusStyle.label("", CampusStyle.SMALL, false);
-    private final JLabel name = CampusStyle.label("", CampusStyle.LARGE, true);
+    private final JLabel name = CampusStyle.label("", CampusStyle.LARGE + 2, true);
     private final JTextArea interests = AgendaCards.copy("", CampusStyle.BODY, CampusStyle.MUTED);
     private final JTextArea bio = AgendaCards.copy("", CampusStyle.BODY, CampusStyle.INK);
     private final JLabel status = new JLabel(" ");
@@ -57,19 +58,15 @@ final class DiscoveryDeck extends JPanel {
         exposure = new RecommendationExposure(photo, session, impressions, this::visibleCard);
         exposure.delivered(session.getState().getUserId());
         setOpaque(false);
-        final JPanel card = CampusStyle.panel(CampusStyle.WHITE, CampusStyle.PAD);
+        final JPanel card = CampusStyle.panel(CampusStyle.WHITE, CampusStyle.PAD + 2);
+        ((BorderLayout) card.getLayout()).setHgap(PHOTO_GAP);
         photo.setPreferredSize(new Dimension(PHOTO_EDGE, PHOTO_EDGE));
-        photo.setOpaque(true);
-        photo.setBackground(CampusStyle.MINT);
         card.add(photo, BorderLayout.WEST);
-        final JPanel information = CampusStyle.panel(CampusStyle.WHITE, CampusStyle.GAP);
+        final JPanel information = new JPanel(new BorderLayout(CampusStyle.GAP, CampusStyle.GAP));
+        information.setOpaque(false);
+        information.setBorder(javax.swing.BorderFactory.createEmptyBorder(CampusStyle.TIGHT, 0, 2, 0));
         information.add(summary(), BorderLayout.NORTH);
-        final JPanel footer = CampusStyle.panel(CampusStyle.WHITE, 0);
-        footer.add(status, BorderLayout.NORTH);
-        CampusStyle.select(like, true);
-        footer.add(opener, BorderLayout.CENTER);
-        footer.add(AgendaCards.actions(pass, full, like, retry), BorderLayout.SOUTH);
-        information.add(footer, BorderLayout.SOUTH);
+        information.add(footer(), BorderLayout.SOUTH);
         card.add(information);
         add(card, BorderLayout.NORTH);
         full.addActionListener(event -> {
@@ -79,6 +76,31 @@ final class DiscoveryDeck extends JPanel {
         bind("LEFT", pass, false);
         bind("RIGHT", like, true);
         retry.addActionListener(event -> render());
+    }
+
+    private JPanel footer() {
+        final JPanel footer = new JPanel(new BorderLayout(0, CampusStyle.GAP));
+        footer.setOpaque(false);
+        status.putClientProperty("html.disable", true);
+        status.setFont(CampusStyle.medium(CampusStyle.SMALL));
+        status.setForeground(CampusStyle.FOREST);
+        footer.add(status, BorderLayout.NORTH);
+        CampusStyle.select(pass, false);
+        pass.setIcon(new CampusIcon(CampusIcon.Shape.CLOSE, CampusStyle.BODY));
+        CampusStyle.tonal(full);
+        full.setIcon(new CampusIcon(CampusIcon.Shape.USER, CampusStyle.BODY));
+        CampusStyle.select(like, true);
+        like.setIcon(new CampusIcon(CampusIcon.Shape.HEART, CampusStyle.BODY));
+        CampusStyle.select(retry, false);
+        final JLabel tip = CampusStyle.caption("Tip: the left and right arrow keys pass or like.");
+        tip.setForeground(CampusStyle.FAINT);
+        final JPanel controls = new JPanel(new Stack(CampusStyle.GAP));
+        controls.setOpaque(false);
+        controls.add(opener);
+        controls.add(AgendaCards.actions(pass, full, like, retry));
+        controls.add(tip);
+        footer.add(controls, BorderLayout.CENTER);
+        return footer;
     }
 
     private List<String> visibleCard() {
@@ -91,6 +113,8 @@ final class DiscoveryDeck extends JPanel {
 
     private JPanel summary() {
         final JPanel words = AgendaCards.column();
+        position.setFont(CampusStyle.medium(CampusStyle.SMALL));
+        position.setForeground(CampusStyle.FOREST);
         words.add(position);
         words.add(Box.createVerticalStrut(CampusStyle.GAP));
         words.add(name);
@@ -176,11 +200,48 @@ final class DiscoveryDeck extends JPanel {
         name.setText(card.getName());
         bio.setText(card.getBio());
         interests.setText(String.join(", ", card.getInterests()));
-        photo.setIcon(ProfilePhotos.icon(card.getPhotos().get(0), PHOTO_EDGE));
+        photo.setIcon(ProfilePhotos.icon(card.getPhotos().get(0), PHOTO_EDGE * 2));
         visibleId = card.getId();
         if (!card.getSharedPreference().isEmpty()) {
             status.setText("You both selected " + card.getSharedPreference() + ".");
         }
         exposure.refresh();
+    }
+
+    /** The current student's photo inside a soft rounded frame. */
+    private static final class Portrait extends JLabel {
+        private static final int ROUND = 28;
+
+        Portrait() {
+            super("", SwingConstants.CENTER);
+            setOpaque(false);
+        }
+
+        @Override
+        protected void paintComponent(java.awt.Graphics graphics) {
+            final java.awt.Graphics2D pen = (java.awt.Graphics2D) graphics.create();
+            pen.setRenderingHint(java.awt.RenderingHints.KEY_ANTIALIASING,
+                    java.awt.RenderingHints.VALUE_ANTIALIAS_ON);
+            final java.awt.Shape frame = new java.awt.geom.RoundRectangle2D.Float(0, 0, getWidth(), getHeight(),
+                    ROUND, ROUND);
+            pen.setColor(CampusStyle.MINT);
+            pen.fill(frame);
+            pen.clip(frame);
+            if (getIcon() instanceof javax.swing.ImageIcon) {
+                // Fill the frame and crop the overflow so every photo reads as a full portrait.
+                final java.awt.Image image = ((javax.swing.ImageIcon) getIcon()).getImage();
+                final double scale = Math.max((double) getWidth() / getIcon().getIconWidth(),
+                        (double) getHeight() / getIcon().getIconHeight());
+                final int width = (int) Math.ceil(getIcon().getIconWidth() * scale);
+                final int height = (int) Math.ceil(getIcon().getIconHeight() * scale);
+                pen.setRenderingHint(java.awt.RenderingHints.KEY_INTERPOLATION,
+                        java.awt.RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+                pen.drawImage(image, (getWidth() - width) / 2, (getHeight() - height) / 2, width, height, this);
+            }
+            else {
+                super.paintComponent(pen);
+            }
+            pen.dispose();
+        }
     }
 }

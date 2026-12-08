@@ -64,7 +64,8 @@ final class ProfileEditorPanel extends JPanel {
         pair.add(nameField);
         final JPanel styleField = ProfileLayout.field("Weekend Style", weekend);
         final JLabel hint = new JLabel("Choose a preset or type your own.");
-        hint.setForeground(ProfileLayout.MUTED);
+        hint.setForeground(CampusStyle.FAINT);
+        hint.setFont(CampusStyle.text(CampusStyle.SMALL - 1f));
         styleField.add(hint, BorderLayout.SOUTH);
         pair.add(styleField);
         ProfileLayout.append(rows, pair);
@@ -72,8 +73,9 @@ final class ProfileEditorPanel extends JPanel {
         bio.getAccessibleContext().setAccessibleName("Bio");
         ProfileLayout.append(rows, ProfileLayout.field("Bio", bioScroll));
         ProfileLayout.append(rows, ProfileLayout.field("Contact Info", contact));
-        final JPanel options = new JPanel(new FlowLayout(FlowLayout.LEADING, 0, 0));
+        final JPanel options = new JPanel(new FlowLayout(FlowLayout.LEADING, CampusStyle.GAP + 6, 0));
         options.setOpaque(false);
+        options.setBorder(BorderFactory.createEmptyBorder(0, -CampusStyle.SECTION, 0, 0));
         for (String id : List.of("study", "sports", "gaming", "food", "chill")) {
             final JCheckBox option = new JCheckBox(id);
             option.setOpaque(false);
@@ -92,6 +94,8 @@ final class ProfileEditorPanel extends JPanel {
         idRow.add(ProfileLayout.field("Saved identity status", identity));
         ProfileLayout.append(rows, idRow);
         share.setOpaque(false);
+        identity.setFont(CampusStyle.medium(CampusStyle.BODY));
+        identity.setForeground(CampusStyle.FOREST);
         share.setBorder(BorderFactory.createEmptyBorder(0, 0, 0, 0));
         ProfileLayout.append(rows, share);
         return ProfileLayout.card("Private Settings", rows);

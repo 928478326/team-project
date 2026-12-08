@@ -26,9 +26,10 @@ import interface_adapter.notifications.ViewNotificationsController;
 
 /** Swing notification center. All user actions pass through the corresponding controller. */
 public final class NotificationPanel extends JPanel {
-    private static final int PADDING = 12;
-    private static final int MESSAGE_WIDTH = 360;
-    private static final int ROW_HEIGHT = 28;
+    private static final int HEADING = 24;
+    private static final int SHEET = 6;
+    private static final int MESSAGE_WIDTH = 420;
+    private static final int ROW_HEIGHT = 40;
     private static final int MESSAGE_COLUMN = 2;
     private static final int REFRESH_INTERVAL_MS = 60_000;
     private final NotificationViewModel viewModel;
@@ -69,25 +70,50 @@ public final class NotificationPanel extends JPanel {
     }
 
     private void buildLayout() {
-        setLayout(new BorderLayout(PADDING, PADDING));
-        setBorder(BorderFactory.createEmptyBorder(PADDING, PADDING, PADDING, PADDING));
-        final JPanel header = new JPanel(new BorderLayout());
-        final JPanel actions = new JPanel(new FlowLayout(FlowLayout.RIGHT));
-        refreshButton.setName("refreshNotifications");
-        readButton.setName("markNotificationRead");
-        actions.add(refreshButton);
-        actions.add(readButton);
-        openButton.setName("openNotificationTarget");
-        actions.add(openButton);
+        setLayout(new BorderLayout(0, CampusStyle.PAD));
+        setBackground(CampusStyle.PAPER);
+        setBorder(BorderFactory.createEmptyBorder(CampusStyle.PAGE_TOP, CampusStyle.PAGE, CampusStyle.PAGE_BOTTOM,
+                CampusStyle.PAGE));
+        final JPanel header = new JPanel(new BorderLayout(CampusStyle.GAP, 0));
+        header.setOpaque(false);
+        summary.putClientProperty("html.disable", true);
+        summary.setFont(CampusStyle.display(HEADING));
+        summary.setForeground(CampusStyle.INK);
         header.add(summary, BorderLayout.CENTER);
-        header.add(actions, BorderLayout.EAST);
+        header.add(buildActions(), BorderLayout.EAST);
         table.setName("notificationTable");
         table.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
         table.setRowHeight(ROW_HEIGHT);
         table.getColumnModel().getColumn(MESSAGE_COLUMN).setPreferredWidth(MESSAGE_WIDTH);
+        CampusStyle.table(table);
+        final JScrollPane scroll = new JScrollPane(table);
+        scroll.setBorder(BorderFactory.createEmptyBorder());
+        scroll.getViewport().setBackground(CampusStyle.WHITE);
+        final JPanel sheet = CampusStyle.panel(CampusStyle.WHITE, SHEET);
+        sheet.add(scroll);
+        status.putClientProperty("html.disable", true);
+        status.setFont(CampusStyle.medium(CampusStyle.SMALL));
+        status.setForeground(CampusStyle.MUTED);
         add(header, BorderLayout.NORTH);
-        add(new JScrollPane(table), BorderLayout.CENTER);
+        add(sheet, BorderLayout.CENTER);
         add(status, BorderLayout.SOUTH);
+    }
+
+    private JPanel buildActions() {
+        final JPanel actions = new JPanel(new FlowLayout(FlowLayout.RIGHT, CampusStyle.GAP, 0));
+        actions.setOpaque(false);
+        refreshButton.setName("refreshNotifications");
+        readButton.setName("markNotificationRead");
+        openButton.setName("openNotificationTarget");
+        CampusStyle.select(refreshButton, false);
+        refreshButton.setIcon(new CampusIcon(CampusIcon.Shape.REFRESH, CampusStyle.BODY));
+        CampusStyle.tonal(readButton);
+        readButton.setIcon(new CampusIcon(CampusIcon.Shape.CHECK, CampusStyle.BODY));
+        CampusStyle.select(openButton, true);
+        actions.add(refreshButton);
+        actions.add(readButton);
+        actions.add(openButton);
+        return actions;
     }
 
     private void bindActions() {

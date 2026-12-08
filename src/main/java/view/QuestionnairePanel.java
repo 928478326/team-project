@@ -48,20 +48,35 @@ final class QuestionnairePanel extends JPanel {
     private QuestionnaireState original;
 
     QuestionnairePanel(SocialController controller, Consumer<QuestionnaireState> saved) {
-        super(new BorderLayout());
+        super(new BorderLayout(0, CampusStyle.SPACE));
         this.controller = controller;
+        setOpaque(false);
+        add(CampusStyle.heading("Your matching profile",
+                "Tell us what you are looking for so introductions fit you. You can update this any time."),
+                BorderLayout.NORTH);
         buildTabs();
-        add(tabs, BorderLayout.CENTER);
+        final JPanel sheet = CampusStyle.panel(CampusStyle.WHITE, CampusStyle.GAP - 2);
+        tabs.setBackground(CampusStyle.WHITE);
+        sheet.add(tabs);
+        add(sheet, BorderLayout.CENTER);
         add(footer(saved), BorderLayout.SOUTH);
         load();
     }
 
     private JPanel footer(Consumer<QuestionnaireState> saved) {
         final JButton save = new JButton("Save matching profile");
+        CampusStyle.select(save, true);
         save.addActionListener(event -> save(saved));
-        final JPanel footer = new JPanel(new BorderLayout());
+        final JPanel footer = new JPanel(new BorderLayout(CampusStyle.GAP, 0));
+        footer.setOpaque(false);
+        status.putClientProperty("html.disable", true);
+        status.setFont(CampusStyle.medium(CampusStyle.SMALL));
+        status.setForeground(CampusStyle.ERROR);
         footer.add(status, BorderLayout.CENTER);
-        final JPanel actions = new JPanel();
+        final JPanel actions = new JPanel(new FlowLayout(FlowLayout.RIGHT, CampusStyle.GAP - 2, 0));
+        actions.setOpaque(false);
+        actions.setBorder(BorderFactory.createEmptyBorder(0, 0, 0, 2 - CampusStyle.GAP));
+        CampusStyle.select(reload, false);
         reload.setVisible(false);
         reload.addActionListener(event -> {
             try {
@@ -78,30 +93,63 @@ final class QuestionnairePanel extends JPanel {
     }
 
     private void buildTabs() {
+        tabs.addTab("Matching preferences", sheet(preferences()));
+        tabs.addTab("Public card", sheet(publicCard()));
+        tabs.addTab("Free time", sheet(freeTime()));
+    }
+
+    private JPanel preferences() {
         final JPanel fields = AgendaCards.column();
         fields.add(choices("What are you here for? (required)", Answers.GOALS, goals));
         fields.add(choices("Which communities interest you? (required)", Answers.INTERESTS, interests));
         fields.add(choices("How do you like to participate? (required)", Answers.FORMATS, formats));
         fields.add(field("Who may see your card and match with you? (required)", visibility));
-        fields.add(new JLabel("<html>With buddy matching on, another student's match request can send your "
+        final JLabel privacy = new JLabel("<html>With buddy matching on, another student's match request can send your "
                 + "public bio and matching goals<br>to Google Gemini. Details you write in your bio "
-                + "could identify you.</html>"));
-        tabs.addTab("Matching preferences", new JScrollPane(fields));
+                + "could identify you.</html>");
+        privacy.setFont(CampusStyle.text(CampusStyle.SMALL));
+        privacy.setForeground(CampusStyle.MUTED);
+        privacy.setAlignmentX(LEFT_ALIGNMENT);
+        fields.add(privacy);
+        return fields;
+    }
+
+    private JPanel publicCard() {
         final JPanel card = AgendaCards.column();
         card.add(field("Public bio (optional)", new JScrollPane(bio)));
         final JButton upload = new JButton("Add photos");
+        CampusStyle.tonal(upload);
+        upload.setIcon(new CampusIcon(CampusIcon.Shape.PLUS, CampusStyle.BODY));
         upload.addActionListener(event -> addPhotos());
         card.add(field("Profile photos (up to five, click a thumbnail to remove)", upload));
+        gallery.setOpaque(false);
+        gallery.setAlignmentX(LEFT_ALIGNMENT);
         card.add(gallery);
-        tabs.addTab("Public card", new JScrollPane(card));
+        return card;
+    }
+
+    private JPanel freeTime() {
         final JPanel schedule = AgendaCards.column();
         schedule.add(field("Private weekly free time in Toronto (optional, one line such as MON 09:00-12:00)",
                 new JScrollPane(times)));
         final JButton timetable = new JButton("Import UofT timetable...");
+        CampusStyle.select(timetable, false);
+        timetable.setIcon(new CampusIcon(CampusIcon.Shape.DOWNLOAD, CampusStyle.BODY));
         timetable.addActionListener(event -> TimetableImport.select(timetable, controller, times::setText));
-        schedule.add(timetable);
+        final JPanel importer = field("Already have a timetable file?", timetable);
+        schedule.add(importer);
         schedule.add(field("Private preferred campus or meeting place (optional)", place));
-        tabs.addTab("Free time", new JScrollPane(schedule));
+        return schedule;
+    }
+
+    private static JScrollPane sheet(JPanel column) {
+        column.setOpaque(false);
+        final JPanel top = new JPanel(new BorderLayout());
+        top.setBackground(CampusStyle.WHITE);
+        top.setBorder(BorderFactory.createEmptyBorder(CampusStyle.GAP - 2, CampusStyle.GAP, CampusStyle.GAP,
+                CampusStyle.GAP));
+        top.add(column, BorderLayout.NORTH);
+        return CampusStyle.scroll(top, CampusStyle.WHITE);
     }
 
     static void edit(Component parent, SocialController controller, Consumer<QuestionnaireState> saved) {
@@ -197,16 +245,33 @@ final class QuestionnairePanel extends JPanel {
     }
 
     private static JPanel field(String label, Component content) {
-        final JPanel panel = new JPanel(new BorderLayout());
-        panel.setBorder(BorderFactory.createTitledBorder(label));
-        panel.add(content);
+        final JPanel panel = new JPanel(new BorderLayout(0, CampusStyle.ICON_GAP));
+        panel.setOpaque(false);
+        panel.setAlignmentX(LEFT_ALIGNMENT);
+        panel.setBorder(BorderFactory.createEmptyBorder(CampusStyle.GAP, 0, CampusStyle.GAP - 2, 0));
+        final JLabel caption = CampusStyle.label(label, CampusStyle.BODY, false);
+        caption.setFont(CampusStyle.medium(CampusStyle.BODY));
+        panel.add(caption, BorderLayout.NORTH);
+        if (content instanceof JButton || content instanceof JComboBox) {
+            final JPanel left = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
+            left.setOpaque(false);
+            left.add(content);
+            panel.add(left, BorderLayout.CENTER);
+        }
+        else {
+            panel.add(content, BorderLayout.CENTER);
+        }
         return panel;
     }
 
     private static JPanel choices(String label, List<String> options, Map<String, JCheckBox> boxes) {
-        final JPanel row = new JPanel(new FlowLayout(FlowLayout.LEFT));
+        final int gap = CampusStyle.GAP + 8;
+        final JPanel row = new JPanel(new FlowLayout(FlowLayout.LEFT, gap, 0));
+        row.setOpaque(false);
+        row.setBorder(BorderFactory.createEmptyBorder(0, -gap, 0, 0));
         for (String option : options) {
             final JCheckBox box = new JCheckBox(option);
+            box.setOpaque(false);
             boxes.put(option, box);
             row.add(box);
         }

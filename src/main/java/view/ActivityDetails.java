@@ -18,11 +18,14 @@ import interface_adapter.social.SocialController;
 
 /** Readable detail pane shared by the directory and links from the user's agenda. */
 final class ActivityDetails extends JPanel {
-    private static final int IMAGE_HEIGHT = 188;
+    private static final int IMAGE_HEIGHT = 208;
     private static final int READING_WIDTH = 840;
+    private static final int TITLE_SIZE = 26;
+    private static final int PADDING = 26;
+    private static final int FACE = 26;
     private final JPanel cover = CampusStyle.panel(CampusStyle.PAPER, 0);
     private final JLabel community = CampusStyle.label("Activity details", CampusStyle.SMALL, false);
-    private final JTextArea title = AgendaCards.copy("", CampusStyle.LARGE, CampusStyle.INK);
+    private final JTextArea title = AgendaCards.copy("", TITLE_SIZE, CampusStyle.INK);
     private final JTextArea description = AgendaCards.copy("", CampusStyle.BODY, CampusStyle.MUTED);
     private final JLabel time = CampusStyle.label("", CampusStyle.BODY, false);
     private final JLabel host = CampusStyle.label("", CampusStyle.SMALL, false);
@@ -36,10 +39,12 @@ final class ActivityDetails extends JPanel {
 
     ActivityDetails(JButton back, JButton join) {
         super(new BorderLayout(0, CampusStyle.GAP));
+        setOpaque(false);
         attendance = new ActivityAttendance(join, plans, organizer);
         add(AgendaCards.actions(back), BorderLayout.NORTH);
-        final JPanel content = CampusStyle.panel(CampusStyle.WHITE, 0);
-        content.setBorder(BorderFactory.createLineBorder(CampusStyle.LINE));
+        final JPanel content = new JPanel(new BorderLayout(0, CampusStyle.SECTION));
+        content.setOpaque(false);
+        cover.setOpaque(false);
         content.add(cover, BorderLayout.NORTH);
         content.add(buildCard());
         final JPanel page = new JPanel(new BorderLayout()) {
@@ -49,10 +54,12 @@ final class ActivityDetails extends JPanel {
                 return new Dimension(1, super.getPreferredSize().height);
             }
         };
+        page.setBackground(CampusStyle.PAPER);
         page.add(content, BorderLayout.NORTH);
         scroll = new JScrollPane(page, JScrollPane.VERTICAL_SCROLLBAR_AS_NEEDED,
                 JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
         scroll.setBorder(null);
+        scroll.getViewport().setBackground(CampusStyle.PAPER);
         scroll.getVerticalScrollBar().setUnitIncrement(CampusStyle.PAD);
         add(scroll);
     }
@@ -64,23 +71,43 @@ final class ActivityDetails extends JPanel {
     }
 
     private JPanel buildCard() {
-        final JPanel card = CampusStyle.panel(CampusStyle.WHITE, CampusStyle.PAD);
-        final JPanel heading = CampusStyle.panel(CampusStyle.WHITE, 0);
-        heading.add(community, BorderLayout.NORTH);
-        title.setFont(CampusStyle.label("", CampusStyle.LARGE, true).getFont());
-        heading.add(title, BorderLayout.CENTER);
-        heading.add(time, BorderLayout.SOUTH);
-        card.add(heading, BorderLayout.NORTH);
-        final JPanel body = CampusStyle.panel(CampusStyle.WHITE, 0);
+        final CampusCard card = new CampusCard(CampusStyle.WHITE);
+        card.setLayout(new BorderLayout(0, CampusStyle.SECTION));
+        card.setPadding(PADDING);
+        card.add(buildHeading(), BorderLayout.NORTH);
+        final JPanel body = new JPanel(new BorderLayout(0, CampusStyle.GAP + 2));
+        body.setOpaque(false);
+        body.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createMatteBorder(1, 0, 0, 0, CampusStyle.LINE),
+                BorderFactory.createEmptyBorder(CampusStyle.SECTION, 0, 0, 0)));
+        host.setForeground(CampusStyle.INK);
+        host.setFont(CampusStyle.medium(CampusStyle.SMALL));
+        host.setIconTextGap(CampusStyle.GAP);
         body.add(host, BorderLayout.NORTH);
         body.add(description, BorderLayout.CENTER);
         card.add(body, BorderLayout.CENTER);
-        final JPanel footer = CampusStyle.panel(CampusStyle.WHITE, 0);
+        final JPanel footer = new JPanel(new BorderLayout(0, CampusStyle.GAP - 2));
+        footer.setOpaque(false);
         footer.add(attendance, BorderLayout.NORTH);
+        feedback.setFont(CampusStyle.medium(CampusStyle.SMALL));
         feedback.setVisible(false);
         footer.add(feedback, BorderLayout.SOUTH);
         card.add(footer, BorderLayout.SOUTH);
         return card;
+    }
+
+    private JPanel buildHeading() {
+        final JPanel heading = new JPanel(new Stack(CampusStyle.TIGHT));
+        heading.setOpaque(false);
+        community.setForeground(CampusStyle.FOREST);
+        community.setFont(CampusStyle.display(CampusStyle.SMALL));
+        time.setForeground(CampusStyle.MUTED);
+        time.setIcon(new CampusIcon(CampusIcon.Shape.CLOCK, CampusStyle.BODY + 1));
+        time.setIconTextGap(CampusStyle.ICON_GAP);
+        heading.add(community);
+        heading.add(title);
+        heading.add(time);
+        return heading;
     }
 
     void showFeedback(String message, boolean error) {
@@ -105,7 +132,7 @@ final class ActivityDetails extends JPanel {
      */
     void setEventActions(Consumer<EventRow> onShown, JButton... actions) {
         for (JButton action : actions) {
-            CampusButtonStyle.install(action);
+            CampusStyle.select(action, false);
             attendance.add(action);
         }
         if (shownListener == null) {
@@ -149,15 +176,17 @@ final class ActivityDetails extends JPanel {
             title.setText("Select an activity");
             time.setText("");
             host.setText("");
+            host.setIcon(null);
             description.setText("");
         }
         else {
-            cover.add(new ActivityCover(row.getCommunityId(), IMAGE_HEIGHT));
+            cover.add(new ActivityCover(row.getCommunityId(), IMAGE_HEIGHT).rounded(CampusStyle.HERO_ARC, true));
             community.setText(row.getCommunityName());
             title.setText(row.getTitle());
             time.setText(row.getStartsAtDisplay() + " (Toronto)");
             host.setText("Hosted by " + row.getCreatorDisplayName() + "    /    " + row.getJoinedCount()
                     + " of " + row.getCapacity() + " going");
+            host.setIcon(new AvatarIcon(row.getCreatorDisplayName(), FACE));
             String text = row.getDescription();
             if (!row.getExplanation().isEmpty()) {
                 text = text + "\n\n" + row.getExplanation();
