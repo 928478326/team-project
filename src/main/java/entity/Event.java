@@ -1,8 +1,12 @@
 package entity;
 
 import java.time.Instant;
+import java.util.Collection;
+import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
+import java.util.Set;
 
 /**
  * Domain entity representing a community event invitation with a participant capacity limit.
@@ -154,6 +158,22 @@ public final class Event {
      */
     public boolean isOrganizer(String userId) {
         return creatorId.equals(userId);
+    }
+
+    /**
+     * Lists who hears that a student joined or left: the organizer and everyone going, each once,
+     * without the student who joined or left.
+     *
+     * @param participantIds students going after the change, in the order to notify them
+     * @param actorId student who joined or left
+     * @return the organizer first, then the others in the given order
+     */
+    public List<String> noticeRecipients(Collection<String> participantIds, String actorId) {
+        final Set<String> recipients = new LinkedHashSet<>();
+        recipients.add(creatorId);
+        recipients.addAll(participantIds);
+        recipients.remove(actorId);
+        return List.copyOf(recipients);
     }
 
     /**

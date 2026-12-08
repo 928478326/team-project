@@ -62,6 +62,7 @@ final class BehaviorStoreFixture {
     void join(String actor, Instant joined) {
         final var model = new CommunityEventsViewModel();
         new JoinEventInteractor(bundle.joinEventDataAccess(), new JoinEventPresenter(model),
+                (event, student, told) -> { },
                 Clock.fixed(joined, ZoneOffset.UTC)).execute(new JoinEventInputData(actor, EVENT));
         assertEquals("", model.getState().getErrorMessage());
     }

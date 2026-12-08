@@ -192,7 +192,8 @@ public final class InMemoryEventDataAccess
         }
         else {
             store.putParticipation(new Participation(userId, eventId, now));
-            result = new JoinAttemptResult(JoinEventDataAccessInterface.Outcome.JOINED, count + 1, capacity, now);
+            result = new JoinAttemptResult(JoinEventDataAccessInterface.Outcome.JOINED, count + 1, capacity, now,
+                    event, participantIds(eventId));
         }
         return result;
     }
@@ -204,10 +205,12 @@ public final class InMemoryEventDataAccess
             final String key = InMemoryCampusBuddyStore.participationKey(userId, eventId);
             final LeaveEventDataAccessInterface.Outcome outcome = EventChangeRules.leave(event,
                     store.participationsByKey().containsKey(key), userId, now);
+            List<String> remaining = List.of();
             if (outcome == LeaveEventDataAccessInterface.Outcome.LEFT) {
                 store.participationsByKey().remove(key);
+                remaining = participantIds(eventId);
             }
-            return new LeaveAttemptResult(outcome, event);
+            return new LeaveAttemptResult(outcome, event, remaining);
         }
     }
 

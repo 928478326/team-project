@@ -12,10 +12,11 @@ import java.time.ZoneId;
 import java.time.ZonedDateTime;
 import java.util.ArrayList;
 import java.util.HashMap;
-import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -50,7 +51,9 @@ class LeaveEventInteractorTest {
     }
 
     @Test
-    void leavingFreesTheSpotAndTellsTheOrganizer() {
+    void leavingFreesTheSpotAndTellsTheOrganizerAndEveryoneStillGoing() {
+        events.join("u-henry", EVENT_ID);
+
         interactorAt(NOW).execute(new LeaveEventInputData(STUDENT, EVENT_ID));
 
         assertNull(presenter.error);
@@ -58,7 +61,7 @@ class LeaveEventInteractorTest {
         assertEquals("CSC207 Review", presenter.success.getTitle());
         assertEquals(LEFT, presenter.success.getMessage());
         assertFalse(events.hasJoined(STUDENT, EVENT_ID));
-        assertEquals(List.of(STUDENT), notifier.leavers);
+        assertEquals(List.of(STUDENT + " -> [u-james, u-henry]"), notifier.leavers);
         assertEquals(EVENT_ID, notifier.event.getEventId());
     }
 
@@ -161,7 +164,7 @@ class LeaveEventInteractorTest {
         interactorAt(NOW).execute(new LeaveEventInputData(STUDENT, EVENT_ID));
 
         assertNull(presenter.error);
-        assertEquals(LEFT + " Could not notify the organizer, so please let them know directly.",
+        assertEquals(LEFT + " Could not notify the others going, so please let them know directly.",
                 presenter.success.getMessage());
         assertFalse(events.hasJoined(STUDENT, EVENT_ID));
     }
@@ -174,7 +177,7 @@ class LeaveEventInteractorTest {
      */
     private static final class FakeEvents implements LeaveEventDataAccessInterface {
         private final Map<String, Event> byId = new HashMap<>();
-        private final Set<String> participations = new HashSet<>();
+        private final Set<String> participations = new LinkedHashSet<>();
         private Runnable beforeLeave = () -> { };
         private boolean failing;
 
@@ -223,7 +226,16 @@ class LeaveEventInteractorTest {
                 participations.remove(userId + "|" + eventId);
                 outcome = Outcome.LEFT;
             }
-            return new LeaveAttemptResult(outcome, event);
+            return new LeaveAttemptResult(outcome, event, going(eventId, outcome));
+        }
+
+        private List<String> going(String eventId, Outcome outcome) {
+            List<String> going = List.of();
+            if (outcome == Outcome.LEFT) {
+                going = participations.stream().filter(key -> key.endsWith("|" + eventId))
+                        .map(key -> key.substring(0, key.indexOf('|'))).collect(Collectors.toList());
+            }
+            return going;
         }
     }
 
@@ -252,12 +264,12 @@ class LeaveEventInteractorTest {
         private boolean failing;
 
         @Override
-        public void participantLeft(Event leftEvent, String participantId) {
+        public void participantLeft(Event leftEvent, String participantId, List<String> recipientIds) {
             if (failing) {
                 throw new IllegalStateException("notifications unavailable");
             }
             event = leftEvent;
-            leavers.add(participantId);
+            leavers.add(participantId + " -> " + recipientIds);
         }
     }
 }

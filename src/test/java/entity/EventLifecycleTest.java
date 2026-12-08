@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.time.Instant;
+import java.util.List;
 
 import org.junit.jupiter.api.Test;
 
@@ -72,6 +73,14 @@ class EventLifecycleTest {
         assertThrows(IllegalArgumentException.class, () -> event.withDetails(" ", "", 4, STARTS_AT));
         assertThrows(IllegalArgumentException.class, () -> event.withDetails(TITLE, "", 0, STARTS_AT));
         assertThrows(IllegalArgumentException.class, () -> event.withDetails(TITLE, "", 101, STARTS_AT));
+    }
+
+    @Test
+    void joinAndLeaveNoticesGoToTheOrganizerAndEveryoneGoingExceptTheStudentWhoActed() {
+        assertEquals(List.of(ORGANIZER, "u-alex"),
+                event.noticeRecipients(List.of("u-alex", ORGANIZER, "u-gracie"), "u-gracie"));
+        assertEquals(List.of(ORGANIZER), event.noticeRecipients(List.of(), "u-gracie"));
+        assertEquals(List.of("u-alex"), event.noticeRecipients(List.of(ORGANIZER, "u-alex"), ORGANIZER));
     }
 
     @Test

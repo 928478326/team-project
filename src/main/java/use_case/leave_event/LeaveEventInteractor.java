@@ -1,6 +1,7 @@
 package use_case.leave_event;
 
 import java.time.Clock;
+import java.util.List;
 import java.util.Objects;
 
 import entity.Event;
@@ -11,10 +12,9 @@ import use_case.leave_event.LeaveEventDataAccessInterface.Outcome;
  * Interactor implementing the Leave Event use case.
  *
  * <p>A student can leave an event they joined until it starts. The organizer cannot leave their own
- * event; they cancel it instead. Leaving frees the spot at once and
- * tells the organizer. If that notice cannot be sent, the student still leaves and is asked to tell
- * the organizer directly, as with editing and cancelling. A cancelled event cannot be left because it
- * no longer takes place.
+ * event; they cancel it instead. Leaving frees the spot at once and tells the organizer and everyone
+ * still going. If that notice cannot be sent, the student still leaves and is asked to tell them
+ * directly. A cancelled event cannot be left because it no longer takes place.
  *
  * <p>Whether the student may leave is decided by one atomic storage step
  * ({@link LeaveEventDataAccessInterface#leaveAtomically}). A cancellation saved at the same moment
@@ -60,7 +60,7 @@ public final class LeaveEventInteractor implements LeaveEventInputBoundary {
             final String problem = problemFor(result.getOutcome());
             if (problem.isEmpty()) {
                 final Event event = result.getEvent().orElseThrow();
-                final boolean delivered = notifyOrganizer(event, userId);
+                final boolean delivered = tellOthers(event, userId, result.getParticipantIds());
                 outputBoundary.prepareSuccessView(new LeaveEventOutputData(
                         event.getEventId(),
                         event.getTitle(),
@@ -106,22 +106,21 @@ public final class LeaveEventInteractor implements LeaveEventInputBoundary {
     }
 
     /**
-     * Tells the organizer that the student left.
+     * Tells the organizer and everyone still going that the student left.
      *
      * @param event the event as stored when the student left
      * @param userId student who left
-     * @return false only when the organizer had to be told and the notice could not be sent
+     * @param remaining everyone still going
+     * @return false when the notice could not be sent
      */
-    private boolean notifyOrganizer(Event event, String userId) {
+    private boolean tellOthers(Event event, String userId, List<String> remaining) {
         boolean delivered = true;
-        if (!event.isOrganizer(userId)) {
-            try {
-                notifier.participantLeft(event, userId);
-            }
-            catch (IllegalStateException ex) {
-                // The spot is already free, so a missed notice is reported but does not undo the leave.
-                delivered = false;
-            }
+        try {
+            notifier.participantLeft(event, userId, event.noticeRecipients(remaining, userId));
+        }
+        catch (IllegalStateException ex) {
+            // The spot is already free, so a missed notice is reported but does not undo the leave.
+            delivered = false;
         }
         return delivered;
     }
@@ -129,7 +128,7 @@ public final class LeaveEventInteractor implements LeaveEventInputBoundary {
     /**
      * Describes a missed notice in the student's confirmation.
      *
-     * @param delivered whether the organizer was told, or did not need to be
+     * @param delivered whether the others were told
      * @return the sentence to append, starting with a space, or an empty string
      */
     private static String noticeSummary(boolean delivered) {
@@ -138,7 +137,7 @@ public final class LeaveEventInteractor implements LeaveEventInputBoundary {
             summary = "";
         }
         else {
-            summary = " Could not notify the organizer, so please let them know directly.";
+            summary = " Could not notify the others going, so please let them know directly.";
         }
         return summary;
     }

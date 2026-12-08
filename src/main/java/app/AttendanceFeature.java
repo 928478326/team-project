@@ -1,9 +1,7 @@
 package app;
 
 import java.time.Clock;
-import java.util.UUID;
 
-import entity.NotificationType;
 import interface_adapter.community.CommunityEventsViewModel;
 import interface_adapter.community.JoinEventController;
 import interface_adapter.community.JoinEventPresenter;
@@ -20,14 +18,13 @@ final class AttendanceFeature {
 
     static void install(CommunityEventsView view, CommunityEventsViewModel model, DataAccessBundle campus,
             Clock clock) {
-        final var join = new JoinEventInteractor(campus.joinEventDataAccess(), new JoinEventPresenter(model), clock);
+        final var notices = new EventChangeNotices(
+                new NotificationDelivery(campus.reminderNotificationStore(), clock), clock);
+        final var join = new JoinEventInteractor(campus.joinEventDataAccess(), new JoinEventPresenter(model),
+                notices, clock);
         view.setJoinEventController(new JoinEventController(join));
-        final var notices = new NotificationDelivery(campus.reminderNotificationStore(), clock);
         final var leave = new LeaveEventInteractor(campus.leaveEventDataAccess(), new LeaveEventPresenter(model),
-                (event, student) -> {
-                    notices.eventChanged(UUID.randomUUID().toString(), event.getCreatorId(),
-                            NotificationType.EVENT_LEFT, event.getEventId(), event.getTitle());
-                }, clock);
+                notices, clock);
         view.setLeaveEventController(new LeaveEventController(leave));
     }
 }

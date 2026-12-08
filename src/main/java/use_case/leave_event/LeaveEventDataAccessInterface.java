@@ -1,6 +1,7 @@
 package use_case.leave_event;
 
 import java.time.Instant;
+import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 
@@ -29,7 +30,7 @@ public interface LeaveEventDataAccessInterface {
      * @param userId student leaving the event
      * @param eventId target event ID
      * @param now current instant from the injected clock
-     * @return the outcome and the event as stored in that step
+     * @return the outcome, the event as stored in that step and, after {@code LEFT}, everyone still going
      */
     LeaveAttemptResult leaveAtomically(String userId, String eventId, Instant now);
 
@@ -52,16 +53,19 @@ public interface LeaveEventDataAccessInterface {
 
         private final Outcome outcome;
         private final Event event;
+        private final List<String> participantIds;
 
         /**
          * Creates a result.
          *
          * @param outcome what the atomic step decided
          * @param event the event as stored in that step, or null for {@code EVENT_NOT_FOUND}
+         * @param participantIds everyone still going after {@code LEFT}, earliest first; otherwise empty
          */
-        public LeaveAttemptResult(Outcome outcome, Event event) {
+        public LeaveAttemptResult(Outcome outcome, Event event, List<String> participantIds) {
             this.outcome = Objects.requireNonNull(outcome, "outcome must not be null");
             this.event = event;
+            this.participantIds = List.copyOf(participantIds);
         }
 
         public Outcome getOutcome() {
@@ -70,6 +74,10 @@ public interface LeaveEventDataAccessInterface {
 
         public Optional<Event> getEvent() {
             return Optional.ofNullable(event);
+        }
+
+        public List<String> getParticipantIds() {
+            return participantIds;
         }
     }
 }

@@ -316,7 +316,7 @@ public final class SqliteEventDataAccess
             else {
                 insertParticipation(connection, userId, eventId, now);
                 result = new JoinAttemptResult(JoinEventDataAccessInterface.Outcome.JOINED, count + 1,
-                        event.getCapacity(), now);
+                        event.getCapacity(), now, event, SqliteEventChanges.participantIds(connection, eventId));
             }
         }
         return result;

@@ -25,7 +25,9 @@ import use_case.cancel_event.CancelEventDataAccessInterface.CancelAttemptResult;
 import use_case.edit_event.EditEventDataAccessInterface;
 import use_case.edit_event.EditEventDataAccessInterface.EditAttemptResult;
 import use_case.join_event.JoinEventDataAccessInterface;
+import use_case.join_event.JoinEventDataAccessInterface.JoinAttemptResult;
 import use_case.leave_event.LeaveEventDataAccessInterface;
+import use_case.leave_event.LeaveEventDataAccessInterface.LeaveAttemptResult;
 
 /** The in-memory and SQLite stores give the same publish, leave, edit and cancel outcomes (LSP). */
 class EventChangeStoresTest {
@@ -157,6 +159,24 @@ class EventChangeStoresTest {
         assertEquals(LeaveEventDataAccessInterface.Outcome.NOT_JOINED,
                 bundle.leaveEventDataAccess().leaveAtomically(FIRST, EVENT, NOW).getOutcome());
         assertEquals(1, bundle.browseEventsDataAccess().countParticipants(EVENT));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {MEMORY, SQLITE})
+    void joiningAndLeavingReportEveryoneGoingAfterwards(String kind) {
+        final DataAccessBundle bundle = open(kind);
+        bundle.createEventDataAccess().saveEventWithOrganizer(event(EVENT), NOW);
+
+        final JoinAttemptResult joined = bundle.joinEventDataAccess().joinAtomically(FIRST, EVENT, NOW.plusSeconds(1));
+        assertEquals(EVENT, joined.getEvent().orElseThrow().getEventId());
+        assertEquals(List.of(ORGANIZER, FIRST), joined.getParticipantIds());
+        bundle.joinEventDataAccess().joinAtomically(SECOND, EVENT, NOW.plusSeconds(2));
+        final LeaveAttemptResult left = bundle.leaveEventDataAccess().leaveAtomically(FIRST, EVENT, NOW);
+        assertEquals(LeaveEventDataAccessInterface.Outcome.LEFT, left.getOutcome());
+        assertEquals(List.of(ORGANIZER, SECOND), left.getParticipantIds());
+
+        assertTrue(bundle.joinEventDataAccess().joinAtomically(SECOND, EVENT, NOW).getParticipantIds().isEmpty());
+        assertTrue(bundle.leaveEventDataAccess().leaveAtomically(FIRST, EVENT, NOW).getParticipantIds().isEmpty());
     }
 
     @ParameterizedTest

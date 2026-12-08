@@ -75,22 +75,26 @@ final class SqliteEventChanges {
      * @param userId student leaving
      * @param eventId event ID
      * @param now current instant
-     * @return the outcome and the event as stored
+     * @return the outcome, the event as stored and, after leaving, everyone still going
      * @throws SQLException if the event cannot be read or the row cannot be removed
      */
     static LeaveAttemptResult leaveIn(Connection connection, String userId, String eventId, Instant now)
             throws SQLException {
         final Event event = SqliteEventDataAccess.findEventIn(connection, eventId).orElse(null);
-        final boolean joined = participantIds(connection, eventId).contains(userId);
-        final LeaveEventDataAccessInterface.Outcome outcome = EventChangeRules.leave(event, joined, userId, now);
+        final List<String> joined = participantIds(connection, eventId);
+        final LeaveEventDataAccessInterface.Outcome outcome =
+                EventChangeRules.leave(event, joined.contains(userId), userId, now);
+        List<String> remaining = List.of();
         if (outcome == LeaveEventDataAccessInterface.Outcome.LEFT) {
             try (PreparedStatement remove = connection.prepareStatement(
                     "DELETE FROM participations WHERE user_id = ? AND event_id = ?")) {
                 SqliteEventDataAccess.bindStrings(remove, userId, eventId);
                 remove.executeUpdate();
             }
+            remaining = new ArrayList<>(joined);
+            remaining.remove(userId);
         }
-        return new LeaveAttemptResult(outcome, event);
+        return new LeaveAttemptResult(outcome, event, remaining);
     }
 
     /**
@@ -150,7 +154,15 @@ final class SqliteEventChanges {
         }
     }
 
-    private static List<String> participantIds(Connection connection, String eventId) throws SQLException {
+    /**
+     * Lists who joined an event, earliest first, so notices go out in a stable order.
+     *
+     * @param connection open connection
+     * @param eventId event ID
+     * @return IDs of the students who joined
+     * @throws SQLException if the participations cannot be read
+     */
+    static List<String> participantIds(Connection connection, String eventId) throws SQLException {
         final List<String> ids = new ArrayList<>();
         try (PreparedStatement sql = connection.prepareStatement(PARTICIPANT_IDS)) {
             sql.setString(1, eventId);
