@@ -10,7 +10,6 @@ import use_case.edit_profile.LlmProfileEnrichmentGateway;
 import use_case.edit_schedule.CourseCatalogGateway;
 import use_case.edit_schedule.EditScheduleDataAccessInterface;
 import use_case.join_event.JoinEventDataAccessInterface;
-import use_case.leave_event.LeaveEventDataAccessInterface;
 import use_case.login.LoginDataAccessInterface;
 import use_case.match_course_buddies.MatchCourseBuddiesDataAccessInterface;
 import use_case.rate_buddy.RateBuddyDataAccessInterface;
@@ -33,7 +32,7 @@ import use_case.view_rateable_buddies.ViewRateableBuddiesDataAccessInterface;
  * (Day-1 parallel development &amp; fast testing) and {@link SqliteDataAccessBundle} (production)
  * without modifying a single Interactor, Presenter, Controller, or View (DIP + Abstract Factory).
  */
-public interface DataAccessBundle extends NotificationDataAccessBundle {
+public interface DataAccessBundle extends NotificationDataAccessBundle, EventChangeDataAccessBundle {
 
     /**
      * Provides password hashing for account creation and login.
@@ -82,12 +81,6 @@ public interface DataAccessBundle extends NotificationDataAccessBundle {
      * @return the atomic event participation store
      */
     JoinEventDataAccessInterface joinEventDataAccess();
-
-    /**
-     * Releases a student's place at an upcoming event.
-     * @return the atomic withdrawal store
-     */
-    LeaveEventDataAccessInterface leaveEventDataAccess();
 
     /**
      * Loads events joined by a student.

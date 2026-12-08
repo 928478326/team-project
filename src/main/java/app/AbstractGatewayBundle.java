@@ -107,6 +107,16 @@ abstract class AbstractGatewayBundle implements DataAccessBundle {
     }
 
     @Override
+    public EventDataAccess editEventDataAccess() {
+        return eventDataAccess();
+    }
+
+    @Override
+    public EventDataAccess cancelEventDataAccess() {
+        return eventDataAccess();
+    }
+
+    @Override
     public CreateEventDataAccessInterface createEventDataAccess() {
         return eventDataAccess();
     }

@@ -56,7 +56,7 @@ final class ActivityAttendance extends JPanel {
         setVisible(row != null);
         Color surface = CampusStyle.PAPER;
         Color ink = CampusStyle.MUTED;
-        if (joined) {
+        if (joined && !row.isCancelled()) {
             surface = CampusStyle.MINT;
             ink = CampusStyle.FOREST;
         }
@@ -72,7 +72,10 @@ final class ActivityAttendance extends JPanel {
 
     private static String statusMessage(EventRow row, boolean checking) {
         String message = "";
-        if (row != null && row.isJoinedByCurrentUser()) {
+        if (row != null && row.isCancelled()) {
+            message = "Cancelled";
+        }
+        else if (row != null && row.isJoinedByCurrentUser()) {
             message = "\u2713" + "  You're going";
         }
         else if (row != null && !row.isOpenForJoin()) {

@@ -9,12 +9,15 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 
+import data_access.EventChangeRules;
 import data_access.EventDataAccess;
 import entity.Community;
 import entity.Event;
 import entity.Participation;
 import entity.User;
 import use_case.browse_events.BrowseEventsInputData;
+import use_case.cancel_event.CancelEventDataAccessInterface;
+import use_case.edit_event.EditEventDataAccessInterface;
 import use_case.join_event.JoinEventDataAccessInterface;
 import use_case.leave_event.LeaveEventDataAccessInterface;
 import use_case.view_agenda.AgendaEvent;
@@ -212,6 +215,59 @@ public final class InMemoryEventDataAccess
     }
 
     @Override
+    public EditAttemptResult updateAtomically(Event edited, Instant now) {
+        synchronized (store) {
+            final Event stored = store.eventsById().get(edited.getEventId());
+            final List<String> joined = participantIds(edited.getEventId());
+            final EditEventDataAccessInterface.Outcome outcome =
+                    EventChangeRules.edit(stored, edited, joined.size(), now);
+            List<String> notified = List.of();
+            if (outcome == EditEventDataAccessInterface.Outcome.UPDATED) {
+                store.putEvent(stored.withDetails(edited.getTitle(), edited.getDescription(),
+                        edited.getCapacity(), edited.getStartsAt()));
+                notified = joined;
+            }
+            return new EditAttemptResult(outcome, joined.size(), notified);
+        }
+    }
+
+    @Override
+    public CancelAttemptResult cancelAtomically(String eventId, Instant now) {
+        synchronized (store) {
+            Event event = store.eventsById().get(eventId);
+            final CancelEventDataAccessInterface.Outcome outcome = EventChangeRules.cancel(event, now);
+            List<String> joined = List.of();
+            if (outcome == CancelEventDataAccessInterface.Outcome.CANCELLED) {
+                event = event.cancel();
+                store.putEvent(event);
+                joined = participantIds(eventId);
+            }
+            return new CancelAttemptResult(outcome, event, joined);
+        }
+    }
+
+    /**
+     * Lists who joined an event, earliest first, so notices go out in a stable order.
+     *
+     * @param eventId event ID
+     * @return IDs of the students who joined
+     */
+    private List<String> participantIds(String eventId) {
+        final List<Participation> joined = new ArrayList<>();
+        for (Participation participation : store.participationsByKey().values()) {
+            if (participation.getEventId().equals(eventId)) {
+                joined.add(participation);
+            }
+        }
+        joined.sort(Comparator.comparing(Participation::getJoinedAt).thenComparing(Participation::getUserId));
+        final List<String> ids = new ArrayList<>();
+        for (Participation participation : joined) {
+            ids.add(participation.getUserId());
+        }
+        return ids;
+    }
+
+    @Override
     public List<Event> findJoinedEventsBetween(
             String userId, Instant inclusiveStart, Instant exclusiveEnd) {
         synchronized (store) {
@@ -221,7 +277,7 @@ public final class InMemoryEventDataAccess
                     continue;
                 }
                 final Event event = store.eventsById().get(participation.getEventId());
-                if (event != null
+                if (event != null && !event.isCancelled()
                         && !event.getStartsAt().isBefore(inclusiveStart)
                         && event.getStartsAt().isBefore(exclusiveEnd)) {
                     result.add(event);

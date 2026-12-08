@@ -17,6 +17,7 @@ public class EventListing {
     private final Instant startsAt;
     private final boolean joinedByCurrentUser;
     private final boolean openForJoin;
+    private final boolean cancelled;
 
     protected EventListing(Event event, String communityName, String creatorDisplayName, int joinedCount,
             boolean joinedByCurrentUser, boolean openForJoin) {
@@ -32,6 +33,7 @@ public class EventListing {
         this.startsAt = event.getStartsAt();
         this.joinedByCurrentUser = joinedByCurrentUser;
         this.openForJoin = openForJoin;
+        this.cancelled = event.isCancelled();
     }
 
     public String getEventId() {
@@ -80,5 +82,14 @@ public class EventListing {
 
     public boolean isOpenForJoin() {
         return openForJoin;
+    }
+
+    /**
+     * Tells whether the organizer cancelled this event. A cancelled event is never open for joining.
+     *
+     * @return {@code true} if the event was cancelled
+     */
+    public boolean isCancelled() {
+        return cancelled;
     }
 }
