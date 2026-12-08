@@ -98,6 +98,7 @@ final class ActivityDetails extends JPanel {
 
     /**
      * Adds buttons to the attendance actions and reports every activity shown from now on.
+     * Each call adds to the buttons and listeners from earlier calls.
      *
      * @param onShown called with the activity shown, or {@code null} when none is
      * @param actions buttons placed after the attendance actions
@@ -107,7 +108,12 @@ final class ActivityDetails extends JPanel {
             CampusButtonStyle.install(action);
             attendance.add(action);
         }
-        shownListener = onShown;
+        if (shownListener == null) {
+            shownListener = onShown;
+        }
+        else {
+            shownListener = shownListener.andThen(onShown);
+        }
         onShown.accept(shown);
     }
 

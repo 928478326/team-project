@@ -1,6 +1,7 @@
 package view;
 
 import java.awt.BorderLayout;
+import java.awt.Component;
 import java.awt.Dimension;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
@@ -16,7 +17,7 @@ import javax.swing.SwingUtilities;
 import interface_adapter.calendar.CalendarRosterLoader;
 import interface_adapter.social.SocialController;
 
-/** Event details and profile links inside the calendar's navigation context. */
+/** Event details and who is going, opened from the calendar or from an activity's details. */
 final class CalendarActivityPage extends JPanel {
     private static final int PEOPLE_WIDTH = 360;
     private final JTextArea about = AgendaCards.copy("", CampusStyle.BODY, CampusStyle.MUTED);
@@ -57,9 +58,20 @@ final class CalendarActivityPage extends JPanel {
     static CalendarActivityPage open(CalendarView source, String owner, String id, String title, String when,
             SocialController social, CalendarRosterLoader loader) {
         final var roster = new CalendarActivityPage(owner, title, when, social);
-        MainShellView.containing(source).showDetail(roster, "Back to calendar");
-        roster.load(id, loader);
+        roster.place(source, "Back to calendar", id, loader);
         return roster;
+    }
+
+    static CalendarActivityPage openFromActivity(Component source, String owner, String id, String title,
+            String when, SocialController social, CalendarRosterLoader loader) {
+        final var roster = new CalendarActivityPage(owner, title, when, social);
+        roster.place(source, "Back to activity", id, loader);
+        return roster;
+    }
+
+    private void place(Component source, String backLabel, String id, CalendarRosterLoader loader) {
+        MainShellView.containing(source).showDetail(this, backLabel);
+        load(id, loader);
     }
 
     void setFeedbackAction(Runnable action) {

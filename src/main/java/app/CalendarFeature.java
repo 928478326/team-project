@@ -10,6 +10,7 @@ import java.util.function.Consumer;
 import javax.swing.SwingUtilities;
 
 import interface_adapter.SessionViewModel;
+import interface_adapter.calendar.CalendarRosterLoader;
 import interface_adapter.calendar.CalendarRosterState;
 import interface_adapter.calendar.CalendarViewModel;
 import interface_adapter.calendar.ViewCalendarController;
@@ -37,6 +38,18 @@ final class CalendarFeature {
                 calendarView::refreshData);
     }
 
+    /**
+     * Opens who is going to an activity, for its organizer or a student who joined it.
+     *
+     * @param dataAccessBundle data access
+     * @return loads an activity's organizer and participants
+     */
+    static CalendarRosterLoader rosterLoader(DataAccessBundle dataAccessBundle) {
+        return (owner, event) -> {
+            return new CalendarRosterState(EventRoster.load(dataAccessBundle.calendarPeopleDataAccess(), owner, event));
+        };
+    }
+
     void openActivityMonth(Instant start) {
         calendarView.prepareMonth(YearMonth.from(start.atZone(calendarViewModel.getState().getDisplayZone())));
         shell.showTab(calendarView.getViewName());
@@ -52,9 +65,7 @@ final class CalendarFeature {
 
     void wire(DataAccessBundle dataAccessBundle, ZoneId zoneId, SessionViewModel sessionViewModel,
             Consumer<String> manage) {
-        calendarView.setActivitySources((owner, event) -> {
-            return new CalendarRosterState(EventRoster.load(dataAccessBundle.calendarPeopleDataAccess(), owner, event));
-        }, manage);
+        calendarView.setActivitySources(rosterLoader(dataAccessBundle), manage);
         final var calendarPresenter =
                 new ViewCalendarPresenter(calendarViewModel, sessionViewModel, SwingUtilities::invokeLater);
         final var calendarInteractor = new ViewCalendarInteractor(
