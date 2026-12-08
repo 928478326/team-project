@@ -83,6 +83,9 @@ final class QuestionnairePanel extends JPanel {
         fields.add(choices("Which communities interest you? (required)", Answers.INTERESTS, interests));
         fields.add(choices("How do you like to participate? (required)", Answers.FORMATS, formats));
         fields.add(field("Who may see your card and match with you? (required)", visibility));
+        fields.add(new JLabel("<html>With buddy matching on, another student's match request can send your "
+                + "public bio and matching goals<br>to Google Gemini. Details you write in your bio "
+                + "could identify you.</html>"));
         tabs.addTab("Matching preferences", new JScrollPane(fields));
         final JPanel card = AgendaCards.column();
         card.add(field("Public bio (optional)", new JScrollPane(bio)));

@@ -42,7 +42,8 @@ class TodayActivityPicksTest {
             return List.of();
         };
         final var feed = new PersonalizedActivityFeed(new InMemoryDataAccessBundle(clock), ranking, clock,
-                AppBuilder.TORONTO_ZONE, model, owner -> owner.equals(actor.get()));
+                AppBuilder.TORONTO_ZONE, model, owner -> owner.equals(actor.get()),
+                IntentRankingFeature.create(new interface_adapter.SessionViewModel()));
         final Deque<Runnable> queued = new ArrayDeque<>();
         onEdt(() -> {
             feed.loadHomePicks("first", queued::addLast);

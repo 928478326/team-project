@@ -28,6 +28,7 @@ public final class MainShellView extends JPanel implements PropertyChangeListene
     private final JPanel content = new JPanel(layout);
     private final Map<String, Runnable> callbacks = new LinkedHashMap<>();
     private final CampusNavigation navigation;
+    private final RecommendationIntentBar intentBar;
     private final JPanel todayNotice = new JPanel(new BorderLayout());
     private final Deque<JPanel> details = new ArrayDeque<>();
     private LogoutController logout;
@@ -45,6 +46,9 @@ public final class MainShellView extends JPanel implements PropertyChangeListene
         });
         final JPanel header = new JPanel(new BorderLayout());
         header.add(navigation, BorderLayout.NORTH);
+        intentBar = new RecommendationIntentBar(session, () -> showTab(active));
+        header.add(intentBar, BorderLayout.CENTER);
+        intentBar.setVisible(false);
         header.add(todayNotice, BorderLayout.SOUTH);
         todayNotice.setVisible(false);
         add(header, BorderLayout.NORTH);
@@ -204,6 +208,7 @@ public final class MainShellView extends JPanel implements PropertyChangeListene
         }
         else {
             owner = userId;
+            intentBar.clear();
             clearDetails();
             if (callbacks.containsKey(CampusRoute.TODAY.key())) {
                 active = CampusRoute.TODAY.key();
@@ -225,6 +230,9 @@ public final class MainShellView extends JPanel implements PropertyChangeListene
     }
 
     private void updateNotice() {
+        final boolean recommend = CampusRoute.TODAY.key().equals(active) || CampusRoute.EVENTS.key().equals(active)
+                || CampusRoute.ADD_PEOPLE.key().equals(active);
+        intentBar.setVisible(recommend && session.getState().isLoggedIn() && registration == null && details.isEmpty());
         todayNotice.setVisible(CampusRoute.TODAY.key().equals(active) && registration == null
                 && details.isEmpty() && todayNotice.getComponentCount() > 0);
     }

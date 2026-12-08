@@ -80,8 +80,9 @@ public final class CommunityDirectoryView extends JPanel {
         results.addPropertyChangeListener(event -> {
             final CommunityDirectoryState state = (CommunityDirectoryState) event.getNewValue();
             onEdt(() -> {
-                if (state == results.getState()) {
-                    display(state);
+                final boolean refined = CommunityDirectoryState.REFINED.equals(event.getPropertyName());
+                if (state == results.getState() && (!refined || actor.equals(state.getActor()))) {
+                    display(state, refined);
                 }
             });
         });
@@ -130,16 +131,43 @@ public final class CommunityDirectoryView extends JPanel {
         }
     }
 
-    private void display(CommunityDirectoryState state) {
-        clear();
+    private void display(CommunityDirectoryState state, boolean refined) {
+        final int selection = table.getSelectedRow();
+        String selectedId = "";
+        if (refined && selection >= 0) {
+            selectedId = rows.get(selection).getId();
+        }
+        if (refined) {
+            model.setRowCount(0);
+        }
+        else {
+            clear();
+        }
         if (session.getState().isLoggedIn() && state.getActor().equals(session.getState().getUserId())) {
             actor = state.getActor();
             rows = state.getRows();
-            for (Row row : rows) {
-                model.addRow(new Object[] {row.getName(), row.getReason()});
-            }
+            showRows(selectedId);
             message.setText(state.getMessage());
-            if (exposure != null && !rows.isEmpty()) {
+            trackDelivery(refined);
+        }
+    }
+
+    private void showRows(String selectedId) {
+        for (Row row : rows) {
+            model.addRow(new Object[] {row.getName(), row.getReason()});
+            if (row.getId().equals(selectedId)) {
+                final int index = model.getRowCount() - 1;
+                table.setRowSelectionInterval(index, index);
+            }
+        }
+    }
+
+    private void trackDelivery(boolean refined) {
+        if (exposure != null && !rows.isEmpty()) {
+            if (refined) {
+                exposure.refresh();
+            }
+            else {
                 exposure.delivered(actor);
             }
         }

@@ -1,5 +1,6 @@
 package use_case.recommend_events;
 
+import java.time.Instant;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -34,8 +35,21 @@ public final class RecommendEventsOutputData {
 
     /** An activity the requesting student can still join. */
     public static final class EventItem extends EventListing {
+        private final Event snapshot;
+
         public EventItem(Event event, String communityName, String creatorDisplayName, int joinedCount) {
             super(event, communityName, creatorDisplayName, joinedCount, false, true);
+            snapshot = event;
+        }
+
+        /**
+         * Checks the published details used for ranking against the latest catalog entry.
+         * @param current current event for this ID, or null if removed
+         * @param now time of the catalog check
+         * @return whether the original details still describe an open event
+         */
+        public boolean matchesOpenEvent(Event current, Instant now) {
+            return current != null && current.isOpenAt(now) && snapshot.hasSameDetailsAs(current);
         }
     }
 }
