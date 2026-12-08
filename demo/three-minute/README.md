@@ -6,6 +6,8 @@ From the repository root on macOS or Linux, run the following with JDK 11, Maven
 ./demo/three-minute/start.sh
 ```
 
+**Match with Gemini** needs a Gemini API key. Export `CAMPUSBUDDY_LLM_API_KEY` before launching, or put the line `CAMPUSBUDDY_LLM_API_KEY=<your key>` in a `.env` file at the repository root. Git ignores that file. Without a key the launcher prints a warning and the lists keep their local ranking.
+
 Start the timer when Gracie’s profile appears. Each launch copies the prepared SQLite campus into a new temporary directory and dates the activities for that rehearsal in Toronto time. The launcher signs in through the normal Swing login and fills the course form. The presenter submits the change live.
 
 | Time | Click through | What to show |

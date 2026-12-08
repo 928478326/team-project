@@ -17,12 +17,13 @@ import okhttp3.Request;
 import okhttp3.RequestBody;
 import okhttp3.Response;
 
-/** Bounded Gemini generateContent request returning a completed structured answer. */
+/** Bounded Gemini generateContent request, retried once after a transient failure, returning a structured answer. */
 final class GeminiJsonClient {
     private static final String DEFAULT_MODEL = "gemini-3.1-flash-lite";
     private static final String PARTS = "parts";
     private static final String TEXT = "text";
-    private static final int TIMEOUT_SECONDS = 5;
+    private static final int TIMEOUT_SECONDS = 8;
+    private static final int SERVER_ERROR = 500;
     private static final int MAX_RESPONSE_BYTES = 16384;
     private static final String JSON_TYPE = "application/json";
     private final String key;
@@ -72,8 +73,28 @@ final class GeminiJsonClient {
                 .put("contents", new JSONArray().put(content(input.toString()))).put("generationConfig", config);
         final Request request = new Request.Builder().url(endpoint).header("x-goog-api-key", key)
                 .post(RequestBody.create(payload.toString(), MediaType.get(JSON_TYPE))).build();
+        Optional<String> result;
+        try {
+            result = send(request);
+        }
+        catch (IOException unavailable) {
+            result = send(request);
+        }
+        return result;
+    }
+
+    /**
+     * Sends one attempt.
+     * @param request prepared generateContent call
+     * @return the completed answer, or empty when the service declined the request
+     * @throws IOException when the attempt timed out, lost its connection or met a server error
+     */
+    private Optional<String> send(Request request) throws IOException {
         Optional<String> result = Optional.empty();
         try (Response response = client.newCall(request).execute()) {
+            if (response.code() >= SERVER_ERROR) {
+                throw new IOException("Gemini is temporarily unavailable: HTTP " + response.code());
+            }
             if (response.isSuccessful() && response.body() != null) {
                 final byte[] bytes = response.peekBody(MAX_RESPONSE_BYTES + 1).bytes();
                 if (bytes.length <= MAX_RESPONSE_BYTES) {
