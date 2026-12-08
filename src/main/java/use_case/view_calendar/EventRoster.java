@@ -1,5 +1,6 @@
 package use_case.view_calendar;
 
+import java.util.HashMap;
 import java.util.Map;
 
 import entity.Event;
@@ -11,12 +12,16 @@ public final class EventRoster {
     private final String organizerName;
     private final String description;
     private final Map<String, String> participants;
+    private final Map<String, String> guests;
 
     private EventRoster(Event event, String organizerName, Map<String, String> participants) {
         this.organizerId = event.getCreatorId();
         this.description = event.getDescription();
         this.organizerName = organizerName;
         this.participants = Map.copyOf(participants);
+        final Map<String, String> others = new HashMap<>(participants);
+        others.remove(organizerId);
+        this.guests = Map.copyOf(others);
     }
 
     /**
@@ -52,7 +57,19 @@ public final class EventRoster {
         return description;
     }
 
+    /**
+     * Everyone registered for the event, including the organizer when they are registered.
+     * @return student ID to display name
+     */
     public Map<String, String> getParticipants() {
         return participants;
+    }
+
+    /**
+     * Registered students other than the organizer, so a guest list can show the organizer once on their own.
+     * @return student ID to display name
+     */
+    public Map<String, String> getGuests() {
+        return guests;
     }
 }

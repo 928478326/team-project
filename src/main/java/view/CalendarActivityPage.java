@@ -15,6 +15,7 @@ import javax.swing.JTextArea;
 import javax.swing.SwingUtilities;
 
 import interface_adapter.calendar.CalendarRosterLoader;
+import interface_adapter.calendar.CalendarRosterState;
 import interface_adapter.social.SocialController;
 
 /** Event details and who is going, opened from the calendar or from an activity's details. */
@@ -91,8 +92,7 @@ final class CalendarActivityPage extends JPanel {
         list.repaint();
         CompletableFuture.supplyAsync(() -> source.load(owner, eventId)).whenCompleteAsync((roster, error) -> {
             if (isDisplayable() && error == null) {
-                showPeople(roster.getDescription(), roster.getOrganizerId(), roster.getOrganizerName(),
-                        roster.getParticipants());
+                showPeople(roster);
             }
             else if (isDisplayable()) {
                 loadFailed(() -> load(eventId, source));
@@ -108,17 +108,16 @@ final class CalendarActivityPage extends JPanel {
         list.repaint();
     }
 
-    private void showPeople(String description, String organizerId, String organizer,
-            Map<String, String> participants) {
+    private void showPeople(CalendarRosterState roster) {
         list.removeAll();
-        about.setText(description);
-        if (feedback != null && participants.size() > 1) {
+        about.setText(roster.getDescription());
+        if (feedback != null && roster.getParticipants().size() > 1) {
             setActivityAction("Meetup feedback", feedback);
         }
         label("Organizer");
-        person(organizerId, organizer);
-        label("Participants (" + participants.size() + ")");
-        participants.entrySet().stream()
+        person(roster.getOrganizerId(), roster.getOrganizerName());
+        label("Guests (" + roster.getGuests().size() + ")");
+        roster.getGuests().entrySet().stream()
                 .sorted(Map.Entry.<String, String>comparingByValue(String.CASE_INSENSITIVE_ORDER)
                         .thenComparing(Map.Entry.comparingByKey()))
                 .forEach(entry -> person(entry.getKey(), entry.getValue()));

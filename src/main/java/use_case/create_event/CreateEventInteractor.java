@@ -22,6 +22,9 @@ import entity.Event;
  * and last at most {@code Event.MAX_DURATION}. The capacity counts the
  * organizer, so a new event needs room for at least {@value Event#MIN_NEW_CAPACITY} people.
  *
+ * <p>Publishing does not check the organizer's timetable for conflicts. The organizer chose the time
+ * themselves, and only joining someone else's event asks about overlaps.
+ *
  * <p><b>Owner: Track B (Community &amp; Calendar Lead)</b>
  */
 public final class CreateEventInteractor implements CreateEventInputBoundary {

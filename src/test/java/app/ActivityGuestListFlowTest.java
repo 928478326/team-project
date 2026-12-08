@@ -1,5 +1,6 @@
 package app;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -29,20 +30,7 @@ class ActivityGuestListFlowTest {
 
     @Test
     void aStudentGoingOpensTheGuestListFromTheActivityAndComesBack() throws Exception {
-        final InMemoryDataAccessBundle campus = new InMemoryDataAccessBundle();
-        campus.createEventDataAccess().saveEvent(new Event(EVENT, Community.STUDY_ID, "u-gracie", "Reading group",
-                "Chapter 4", 4, NOW.plusSeconds(86_400)));
-        campus.joinEventDataAccess().joinAtomically("u-alex", EVENT, NOW);
-        final SessionViewModel session = new SessionViewModel();
-        final MainShellView shell = SwingTestSupport.onEdt(() -> {
-            final MainShellView view = new MainShellView(session);
-            final CommunityFeature feature = new CommunityFeature(view, session);
-            feature.wire(campus, Clock.fixed(NOW, ZoneOffset.UTC), AppBuilder.TORONTO_ZONE);
-            session.setState(SessionState.loggedIn("u-alex", "alex", "Alex"));
-            session.firePropertyChanged();
-            feature.openActivity(EVENT);
-            return view;
-        });
+        final MainShellView shell = openAsAlex(false);
 
         SwingTestSupport.awaitControl(() -> onScreen(button(shell, PEOPLE), shell));
         SwingTestSupport.onEdt(() -> {
@@ -56,8 +44,63 @@ class ActivityGuestListFlowTest {
         });
     }
 
+    @Test
+    void aNewlyPublishedActivityListsItsOrganizerOnce() throws Exception {
+        final MainShellView shell = openAsAlex(true);
+
+        SwingTestSupport.awaitControl(() -> onScreen(button(shell, PEOPLE), shell));
+        SwingTestSupport.onEdt(() -> {
+            button(shell, PEOPLE).doClick();
+            return null;
+        });
+        SwingTestSupport.awaitControl(() -> showsLabel(shell, "Guests (1)"));
+        SwingTestSupport.onEdt(() -> {
+            assertEquals(1, people(shell, "Gracie"), "The organizer is going but must be listed once.");
+            assertEquals(1, people(shell, "Alex (you)"));
+            return null;
+        });
+    }
+
+    private static MainShellView openAsAlex(boolean displayable) throws Exception {
+        final InMemoryDataAccessBundle campus = new InMemoryDataAccessBundle();
+        campus.createEventDataAccess().saveEventWithOrganizer(new Event(EVENT, Community.STUDY_ID, "u-gracie",
+                "Reading group", "Chapter 4", 4, NOW.plusSeconds(86_400)), NOW);
+        campus.joinEventDataAccess().joinAtomically("u-alex", EVENT, NOW);
+        final SessionViewModel session = new SessionViewModel();
+        return SwingTestSupport.onEdt(() -> {
+            final MainShellView view = new MainShellView(session);
+            if (displayable) {
+                view.addNotify();
+            }
+            showActivity(view, session, campus);
+            return view;
+        });
+    }
+
+    private static void showActivity(MainShellView view, SessionViewModel session, InMemoryDataAccessBundle campus) {
+        final CommunityFeature feature = new CommunityFeature(view, session);
+        feature.wire(campus, Clock.fixed(NOW, ZoneOffset.UTC), AppBuilder.TORONTO_ZONE);
+        session.setState(SessionState.loggedIn("u-alex", "alex", "Alex"));
+        session.firePropertyChanged();
+        feature.openActivity(EVENT);
+    }
+
     private static JButton button(Container root, String name) {
         return SwingTestSupport.find(root, JButton.class, item -> name.equals(item.getName()));
+    }
+
+    private static int people(Container root, String caption) {
+        int count = 0;
+        for (Component child : root.getComponents()) {
+            if (child instanceof JButton && (caption + " - View profile")
+                    .equals(((JButton) child).getAccessibleContext().getAccessibleName())) {
+                count++;
+            }
+            else if (child instanceof Container) {
+                count += people((Container) child, caption);
+            }
+        }
+        return count;
     }
 
     private static boolean showsLabel(Container root, String text) {

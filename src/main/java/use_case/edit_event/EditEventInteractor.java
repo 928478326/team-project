@@ -24,6 +24,9 @@ import use_case.edit_event.EditEventDataAccessInterface.Outcome;
  * of students who already joined, and participants are told about the change. Saving the same
  * details again changes nothing and sends no notice.
  *
+ * <p>A new time is not checked against anyone's timetable. Participants receive the change notice
+ * and can cancel their RSVP if the new time no longer suits them.
+ *
  * <p>The form fields are checked here. Whether the event is still open, whether the new start is
  * still in the future, whether the details differ from the stored ones, and the capacity against the
  * current participants are checked by the atomic storage step
