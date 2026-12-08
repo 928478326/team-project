@@ -2,6 +2,8 @@
 
 CampusBuddy is a Java Swing app for University of Toronto students to find people to study with or join for campus activities.
 
+[Run the three-minute presentation demo](demo/three-minute/README.md) with a fresh copy of the prepared SQLite campus.
+
 ## Team and MVP ownership
 
 | Track | Member (GitHub) | Lead use cases |
